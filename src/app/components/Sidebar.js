@@ -440,7 +440,7 @@ export default function Sidebar() {
 
                     {payrollButtonPermissions.viewSalary && (
                       <button
-                        onClick={() => handleItemClick(item, "viewsalary")}
+                        onClick={() => handleItemClick(item, "Payslip")}
                         className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
                           activeItem === "viewsalary"
                             ? "bg-indigo-600 text-white"
@@ -448,7 +448,7 @@ export default function Sidebar() {
                         }`}
                       >
                         <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
-                        <span className="ml-2">View Salary</span>
+                        <span className="ml-2">Payslips</span>
                       </button>
                     )}
                   </div>
