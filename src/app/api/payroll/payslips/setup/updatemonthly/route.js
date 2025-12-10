@@ -12,7 +12,7 @@ export async function POST(req) {
     const {
       userId,
       year,
-      month, // coming as 1–12
+      month, // coming as 0–11 from UI: 0=Jan, 11=Dec
       basicSalary,
       allowances = [],
       deductions = [],
@@ -41,18 +41,26 @@ export async function POST(req) {
     const objectId = new mongoose.Types.ObjectId(userId);
 
     // ================================
-    // FIXED: Correct month indexing
-    // month comes as 1–12 → convert to JS month (0–11)
+    // Month from UI is 0-based (0=Jan), so use directly
     // ================================
-    const jsMonth = month - 1;
+    const jsMonth = month;
 
-    // Store setupdate with today's date
-    const pkDate = new Date(
+    // ========== Get current date in Pakistan ==========
+    const nowPK = new Date(
       new Date().toLocaleString("en-US", { timeZone: "Asia/Karachi" })
     );
-    const today = pkDate.getDate(); // current day in Pakistan
 
-    const setupdate = new Date(year, jsMonth, today);
+    // Set setupdate to current PK date, but month comes from parameter
+    const setupdate = new Date(
+      nowPK.getFullYear(),
+      jsMonth,
+      nowPK.getDate(),
+      nowPK.getHours(),
+      nowPK.getMinutes(),
+      nowPK.getSeconds(),
+      nowPK.getMilliseconds()
+    );
+
     // Calculate totals
     const totalAllowances = allowances.reduce(
       (sum, item) => sum + (item.amount || 0),
@@ -82,13 +90,13 @@ export async function POST(req) {
       })),
       grossSalary,
       netAmount,
-      updatedAt: new Date(),
+      updatedAt: setupdate, // match setupdate exactly
     };
 
     const collection = mongoose.connection.collection("payrollmonthlysetup");
 
     // ================================
-    // FIXED: Correct month range for lookup
+    // Lookup: start and end of the month
     // ================================
     const startDate = new Date(year, jsMonth, 1);
     const endDate = new Date(year, jsMonth + 1, 1);
@@ -111,7 +119,7 @@ export async function POST(req) {
       // INSERT NEW
       result = await collection.insertOne({
         ...payrollDoc,
-        createdAt: new Date(),
+        createdAt: setupdate,
       });
     }
 

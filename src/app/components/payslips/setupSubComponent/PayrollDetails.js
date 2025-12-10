@@ -191,7 +191,7 @@ export const YearMonthSelector = ({ year, setYear, month, setMonth }) => {
                 key={m}
                 onClick={() => setMonth(idx)}
                 className={`p-2 rounded-full text-sm font-semibold transition-all duration-200 border flex justify-center items-center ${
-                  month === idx
+                  month === idx 
                     ? "bg-indigo-600 text-white border-indigo-700 shadow-md scale-105"
                     : "bg-gray-100 text-gray-700 border-gray-300 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-300"
                 }`}

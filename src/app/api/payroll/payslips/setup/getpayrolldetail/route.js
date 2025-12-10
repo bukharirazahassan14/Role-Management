@@ -27,7 +27,7 @@ export async function GET(req) {
 
     const objectId = new mongoose.Types.ObjectId(userId);
     const year = parseInt(yearParam, 10);
-    const month = parseInt(monthParam, 10) - 1; // JS months are 0-based
+    const month = parseInt(monthParam, 10); // JS months are 0-based
 
     // ===============================
     // Helper: Pakistan timezone dates
