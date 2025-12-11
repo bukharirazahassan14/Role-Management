@@ -9,6 +9,7 @@ import {
   Text,
   StyleSheet,
 } from "@react-pdf/renderer";
+import { useState, useEffect } from "react"; // <-- Import useState and useEffect
 
 // -------------------- Payslip List Item --------------------
 const PayslipListItem = ({ item, isDeduction, formatCurrency }) => {
@@ -296,6 +297,12 @@ export default function PayslipPreview({
   formatCurrency,
   calculateTotals,
 }) {
+  const [isClient, setIsClient] = useState(false); // State to track mounting
+
+  useEffect(() => {
+    setIsClient(true); // Set state to true after component mounts on client
+  }, []);
+
   if (!payslip || (Array.isArray(payslip) && payslip.length === 0)) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[300px] bg-white border border-gray-200 rounded-xl p-10 text-center">
@@ -443,8 +450,9 @@ export default function PayslipPreview({
         );
       })}
 
-      {/* DOWNLOAD BUTTON */}
-      {payslipsArray.length > 0 && (
+      {/* DOWNLOAD BUTTON (FIXED) */}
+      {/* Only render PDFDownloadLink if the component is mounted on the client */}
+      {payslipsArray.length > 0 && isClient && (
         <div className="mt-6">
           <PDFDownloadLink
             document={
@@ -460,6 +468,12 @@ export default function PayslipPreview({
             {({ loading }) => (loading ? "Preparing PDF..." : "Download PDF")}
           </PDFDownloadLink>
         </div>
+      )}
+      {/* Show a placeholder or loading state if not yet client-mounted */}
+      {payslipsArray.length > 0 && !isClient && (
+         <div className="mt-6 w-full px-4 py-2 bg-gray-200 text-gray-600 font-semibold rounded-md text-center">
+            Loading PDF Button...
+         </div>
       )}
     </div>
   );

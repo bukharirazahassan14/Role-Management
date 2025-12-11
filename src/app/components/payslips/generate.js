@@ -8,7 +8,8 @@ import PayslipPreview from "../payslips/generateSubcomponent/PayslipPreview";
 import StatCard from "../payslips/generateSubcomponent/StatCard";
 
 const months = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
 export default function Generate() {
@@ -17,7 +18,7 @@ export default function Generate() {
   const [month, setMonth] = useState("Dec");
   const [year, setYear] = useState(currentYear);
   const [generated, setGenerated] = useState(false);
-  const [loading, setLoading] = useState(false); // loader state for the button
+  const [loading, setLoading] = useState(false);
 
   const [employees, setEmployees] = useState([]);
   const [payslipData, setPayslipData] = useState([]);
@@ -31,7 +32,6 @@ export default function Generate() {
         const monthNumber = months.indexOf(month) + 1;
         const res = await fetch(`/api/payroll/generate/userlist?year=${year}&month=${monthNumber}`);
         const data = await res.json();
-
         setEmployees(data || []);
         setSelectedIds([]);
         setGenerated(false);
@@ -56,15 +56,12 @@ export default function Generate() {
   const handleGeneratePayslips = async () => {
     if (!selectedIds.length) return;
 
-    setLoading(true); // show button loader
-
+    setLoading(true);
     const monthNumber = months.indexOf(month) + 1;
 
     const generatedPayslips = await Promise.all(
       selectedIds.map(async (id) => {
         const emp = employees.find((e) => e.id === id);
-
-        // CALL API TO CREATE/UPDATE PAYSLIP INVOICE
         await fetch("/api/payroll/generate/createinvoices", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -78,7 +75,6 @@ export default function Generate() {
             attendanceDeductions: emp.attendanceDeduction || 0,
           }),
         });
-
         return {
           name: emp.name,
           title: emp.title,
@@ -96,13 +92,16 @@ export default function Generate() {
 
     setPayslipData(generatedPayslips);
     setGenerated(true);
-    setLoading(false); // hide button loader
+    setLoading(false);
   };
 
   // --------------------- UTILITIES ---------------------
   const formatCurrency = (amount) => {
     const safeAmount = isFinite(amount) ? amount : 0;
-    return safeAmount.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + ".00";
+    return safeAmount.toLocaleString("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }) + ".00";
   };
 
   const calculateTotals = (payslip) => {
@@ -118,32 +117,33 @@ export default function Generate() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-8 lg:p-12 relative">
-      {/* Removed the full-screen loader overlay, as requested */}
 
       {/* STATS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+
         <StatCard
-          icon={<Calendar className="h-5 w-5 text-blue-600" />}
+          icon={<Calendar className="h-5 w-5 text-white" />}
           title="Total Employees"
           value={totalEmployees}
-          color="text-blue-600"
         />
+
         <StatCard
-          icon={<CheckCircle className="h-5 w-5 text-indigo-600" />}
+          icon={<CheckCircle className="h-5 w-5 text-white" />}
           title="Selected"
           value={selectedIds.length}
-          color="text-indigo-600"
         />
+
         <StatCard
-          icon={<Zap className="h-5 w-5 text-orange-600" />}
+          icon={<Zap className="h-5 w-5 text-white" />}
           title="Payslips Generated"
           value={generated ? selectedIds.length : 0}
-          color="text-orange-600"
         />
+
       </div>
 
       {/* CONTROLS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 p-4 rounded-xl border border-gray-100 bg-white space-y-4 md:space-y-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 p-4 rounded-xl border border-gray-100 bg-white shadow-sm space-y-4 md:space-y-0">
+        
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
@@ -159,10 +159,10 @@ export default function Generate() {
             <button
               key={m}
               onClick={() => setMonth(m)}
-              className={`px-3 py-1.5 text-sm rounded-full font-medium transition-colors ${
+              className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out ${
                 month === m
-                  ? "bg-indigo-600 text-white"
-                  : "bg-white text-gray-800 border border-gray-200 hover:bg-gray-100"
+                  ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg scale-105 animate-pulse"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:scale-105 hover:shadow-md"
               }`}
             >
               {m}
@@ -183,13 +183,12 @@ export default function Generate() {
           >
             Deselect All
           </button>
-          {/* MODIFIED: The button now shows a loader when `loading` is true */}
           <button
             onClick={handleGeneratePayslips}
             disabled={selectedIds.length === 0 || loading}
             className={`px-4 py-2 text-white font-semibold rounded-md transition-colors flex items-center justify-center gap-2 
-              ${loading ? 'bg-indigo-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'} 
-              disabled:bg-indigo-300`}
+              ${loading ? "bg-indigo-400 cursor-not-allowed" : "bg-indigo-600 hover:bg-indigo-700"} 
+              disabled:bg-indigo-300 shadow`}
           >
             {loading ? (
               <>
@@ -205,6 +204,8 @@ export default function Generate() {
 
       {/* MAIN GRID */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        {/* Employee List */}
         <div className="lg:col-span-6 space-y-3 p-2">
           {employees.map((emp) => (
             <EmployeeListItem
@@ -216,6 +217,7 @@ export default function Generate() {
           ))}
         </div>
 
+        {/* Payslip Preview */}
         <div className="lg:col-span-6 p-2">
           <PayslipPreview
             payslip={payslipData}
@@ -223,6 +225,7 @@ export default function Generate() {
             calculateTotals={calculateTotals}
           />
         </div>
+
       </div>
     </div>
   );

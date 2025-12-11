@@ -1,26 +1,589 @@
 "use client";
 
-export default function Payslip() {
+import { useState, useEffect } from "react";
+import {
+  Download,
+  Search,
+  Calendar,
+  DollarSign,
+  BarChart3,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import {
+  PDFDownloadLink,
+  Document,
+  Page,
+  View,
+  Text,
+  StyleSheet,
+} from "@react-pdf/renderer";
+
+// -------------------- PDF Styles --------------------
+const createStyles = () =>
+  StyleSheet.create({
+    page: { padding: 30, fontSize: 10, fontFamily: "Helvetica" },
+    payslipContainer: {
+      borderWidth: 1,
+      borderColor: "#e5e7eb",
+      borderRadius: 8,
+      padding: 20,
+      backgroundColor: "#fff",
+      marginBottom: 20,
+    },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      borderBottomWidth: 1,
+      borderBottomColor: "#e5e7eb",
+      paddingBottom: 10,
+      marginBottom: 10,
+    },
+    headerLeft: { flexDirection: "column" },
+    name: { fontSize: 14, fontWeight: "bold" },
+    title: { fontSize: 10, color: "#6b7280" },
+    period: {
+      fontSize: 10,
+      fontWeight: "medium",
+      textAlign: "right",
+    },
+    summaryGrid: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      marginBottom: 10,
+    },
+    summaryItem: {
+      width: "32%",
+      padding: 8,
+      borderWidth: 1,
+      borderColor: "#e5e7eb",
+      borderRadius: 6,
+      backgroundColor: "#fff",
+    },
+    summaryTitle: { fontSize: 8, color: "#4b5563", marginBottom: 2 },
+    summaryValue: { fontSize: 12, fontWeight: "bold" },
+    detailSection: {
+      padding: 8,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: "#e5e7eb",
+      marginBottom: 10,
+    },
+    detailHeader: {
+      fontSize: 10,
+      fontWeight: "bold",
+      borderBottomWidth: 1,
+      borderBottomColor: "#f3f4f6",
+      paddingBottom: 4,
+      marginBottom: 4,
+    },
+    listItem: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      paddingVertical: 4,
+      borderBottomWidth: 1,
+      borderBottomColor: "#f3f4f6",
+    },
+    listItemLabel: { fontSize: 9, color: "#374151" },
+    listItemValue: {
+      fontSize: 9,
+      fontWeight: "bold",
+      width: 60,
+      textAlign: "right",
+    },
+    allowanceColor: { color: "#10b981" },
+    deductionColor: { color: "#dc2626" },
+    netPayContainer: {
+      padding: 10,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: "#9ca3af",
+      marginTop: 10,
+    },
+    netPayRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+    },
+    netPayLabel: { fontSize: 12, fontWeight: "bold" },
+    netPayValue: { fontSize: 18, fontWeight: "bold" },
+  });
+
+// -------------------- PDF DOC --------------------
+const PayslipPDF = ({ payslip, formatAmount }) => {
+  const styles = createStyles();
+
+  const renderPDFListItem = (item, isDeduction, key) => (
+    <View style={styles.listItem} key={key}>
+      <Text style={styles.listItemLabel}>
+        {isDeduction ? "(-) " : "(+) "}
+        {item.name}
+      </Text>
+      <Text
+        style={[
+          styles.listItemValue,
+          isDeduction ? styles.deductionColor : styles.allowanceColor,
+        ]}
+      >
+        {formatAmount(item.amount || 0)}
+      </Text>
+    </View>
+  );
+
+  const allowances = payslip.allowances || [];
+  const deductions = payslip.deductions || [];
+  const basicSalary = payslip.basicSalary || 0;
+  const totals = {
+    grossPay: payslip.grossSalary || 0,
+    netPay: payslip.netAmount || 0,
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
-      <div className="max-w-lg w-full bg-white shadow-xl rounded-2xl p-10 text-center border border-gray-100">
-        <h1 className="text-3xl font-bold text-gray-800 mb-4">
-          Welcome to the Payslip Module
-        </h1>
+    <Document>
+      <Page size="A4" style={styles.page}>
+        <View style={{ textAlign: "center", marginBottom: 15 }}>
+          <Text style={{ fontSize: 18, fontWeight: "bold" }}>Payslip</Text>
+          <Text style={{ fontSize: 12, marginTop: 4 }}>
+            Greyloops (Pvt. Ltd.)
+          </Text>
+          <Text style={{ fontSize: 10, marginTop: 2 }}>
+            59-B Khayaban-e-Firdausi, Block B Phase 1 Johar Town, Lahore, Punjab
+            54000
+          </Text>
+        </View>
 
-        <p className="text-gray-600 text-lg leading-relaxed">
-          Manage monthly payroll, generate payslips, and access invoice history
-          for all employees with ease.
-        </p>
+        <View style={styles.payslipContainer}>
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.name}>{payslip.name}</Text>
+              <Text style={styles.title}>{payslip.dept}</Text>
+            </View>
+            <Text style={styles.period}>{payslip.period}</Text>
+          </View>
 
-        <div className="mt-8">
-          <button
-            className="px-6 py-3 bg-indigo-600 text-white font-medium rounded-xl
-                       hover:bg-indigo-700 transition-all shadow-md hover:shadow-lg"
+          <View style={styles.summaryGrid}>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryTitle}>Allowances</Text>
+              <Text style={styles.summaryValue}>
+                {formatAmount(
+                  allowances.reduce((sum, a) => sum + (a.amount || 0), 0)
+                )}
+              </Text>
+            </View>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryTitle}>Deductions</Text>
+              <Text style={styles.summaryValue}>
+                {formatAmount(
+                  deductions.reduce((sum, a) => sum + (a.amount || 0), 0)
+                )}
+              </Text>
+            </View>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryTitle}>Gross Pay</Text>
+              <Text style={styles.summaryValue}>
+                {formatAmount(totals.grossPay)}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.detailSection}>
+            <Text style={styles.detailHeader}>Basic Salary</Text>
+            {renderPDFListItem(
+              { name: "Monthly Basic", amount: basicSalary },
+              false,
+              "basic"
+            )}
+          </View>
+
+          <View style={styles.detailSection}>
+            <Text style={styles.detailHeader}>Additional Allowances</Text>
+            {allowances.length > 0 ? (
+              allowances.map((item, idx) => renderPDFListItem(item, false, idx))
+            ) : (
+              <Text>No Allowances</Text>
+            )}
+          </View>
+
+          <View style={styles.detailSection}>
+            <Text style={styles.detailHeader}>Deductions</Text>
+            {deductions.length > 0 ? (
+              deductions.map((item, idx) => renderPDFListItem(item, true, idx))
+            ) : (
+              <Text>No Deductions</Text>
+            )}
+          </View>
+
+          <View style={styles.netPayContainer}>
+            <View style={styles.netPayRow}>
+              <Text style={styles.netPayLabel}>NET PAY</Text>
+              <Text style={styles.netPayValue}>
+                {formatAmount(totals.netPay)}
+              </Text>
+            </View>
+          </View>
+
+          {/* SIGNATURES SECTION */}
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                marginTop: 40,
+                paddingHorizontal: 20,
+              }}
+            >
+              <View>
+                <Text style={{ fontSize: 12, textDecoration: "underline" }}>
+                  Employer Signature
+                </Text>
+              </View>
+
+              <View>
+                <Text style={{ fontSize: 12, textDecoration: "underline" }}>
+                  Employee Signature
+                </Text>
+              </View>
+            </View>  
+
+        </View>
+      </Page>
+    </Document>
+  );
+};
+
+// -------------------- PayrollList Component --------------------
+export default function PayrollList() {
+  const currentYear = new Date().getFullYear();
+  const [year, setYear] = useState(currentYear);
+  const [activeMonth, setActiveMonth] = useState("Dec");
+  const [search, setSearch] = useState("");
+  const [expandedRows, setExpandedRows] = useState({});
+  const [invoices, setInvoices] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const toggleRow = (idx) =>
+    setExpandedRows({ ...expandedRows, [idx]: !expandedRows[idx] });
+
+  const yearOptions = Array.from({ length: 10 }, (_, i) => currentYear - i);
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+
+  const formatAmount = (amount) => {
+    const safeAmount = isFinite(amount) ? amount : 0;
+    return safeAmount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  };
+
+  useEffect(() => {
+    const months = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+    async function fetchInvoices() {
+      setLoading(true);
+      try {
+        const monthIndex = months.indexOf(activeMonth) + 1;
+        const res = await fetch(
+          `/api/payroll/generate/invoiceshistory?year=${year}&month=${monthIndex}`
+        );
+        const data = await res.json();
+        setInvoices(data || []);
+      } catch (err) {
+        console.error("❌ Fetch error:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchInvoices();
+  }, [year, activeMonth]);
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 space-y-6 md:space-y-8 text-gray-900 bg-[#f9fafb] transition-colors duration-300">
+      {/* Stats Section */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+        {[
+          {
+            icon: <Calendar size={28} />,
+            label: "Total Invoices",
+            value: invoices.length,
+          },
+          {
+            icon: <DollarSign size={28} />,
+            label: "Total Paid",
+            value: formatAmount(
+              invoices.reduce((acc, i) => acc.netAmount + acc, 0)
+            ),
+          },
+          {
+            icon: <BarChart3 size={28} />,
+            label: "Average Payroll",
+            value: formatAmount(
+              invoices.reduce((acc, i) => acc + i.netAmount, 0) /
+                (invoices.length || 1)
+            ),
+          },
+        ].map((card, idx) => (
+          <div
+            key={idx}
+            className="rounded-xl bg-white p-4 sm:p-6 md:p-6 border border-gray-100 shadow-sm flex items-center gap-3 md:gap-4 
+              transition transform duration-200 ease-in-out hover:scale-105 hover:shadow-lg hover:-translate-y-1"
           >
-            Get Started
-          </button>
+            <div className="p-2 sm:p-3 md:p-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-center transition-transform duration-300 hover:-translate-y-1 hover:rotate-3">
+              {card.icon}
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm md:text-sm text-gray-500">
+                {card.label}
+              </p>
+              <p className="text-xl sm:text-2xl md:text-3xl font-semibold mt-1 tracking-tight">
+                {card.value}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters Section */}
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-100 shadow-sm flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+        <select
+          value={year}
+          onChange={(e) => setYear(parseInt(e.target.value))}
+          className="px-3 sm:px-4 py-1 sm:py-2 rounded-lg border border-gray-300 bg-white text-gray-900 shadow-sm text-sm sm:text-base"
+        >
+          {yearOptions.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+
+        <div className="flex gap-1 sm:gap-2 flex-wrap w-full sm:w-auto">
+          {months.map((m, i) => (
+            <button
+              key={i}
+              onClick={() => setActiveMonth(m)}
+              className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out ${
+                activeMonth === m
+                  ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg scale-105 animate-pulse"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:scale-105 hover:shadow-md"
+              }`}
+            >
+              {m}
+            </button>
+          ))}
         </div>
+
+        <div className="relative flex-1 sm:flex-none w-full sm:w-auto mt-2 sm:mt-0">
+          <Search
+            className="absolute left-3 top-2.5 text-indigo-600"
+            size={18}
+          />
+          <input
+            placeholder="Search..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 shadow-sm placeholder-gray-500 w-full sm:w-auto text-sm sm:text-base"
+          />
+        </div>
+      </div>
+
+      {/* Table Section */}
+      <div className="bg-white p-4 sm:p-6 rounded-xl border border-gray-100 shadow-sm">
+        {/* Desktop Table */}
+        <div className="hidden md:block">
+          <table className="w-full table-fixed">
+            <thead>
+              <tr className="text-xs sm:text-sm md:text-sm text-gray-400 border-b border-gray-200">
+                <th className="text-left py-2 sm:py-3 w-1/5">Employee</th>
+                <th className="text-left py-2 sm:py-3 w-1/6">Period</th>
+                <th className="text-left py-2 sm:py-3 w-1/6">Basic Salary</th>
+                <th className="text-left py-2 sm:py-3 w-1/6">Allowances</th>
+                <th className="text-left py-2 sm:py-3 w-1/6">Gross</th>
+                <th className="text-left py-2 sm:py-3 w-1/6">Deductions</th>
+                <th className="text-left py-2 sm:py-3 w-1/6">Net Pay</th>
+                <th className="text-left py-2 sm:py-3 w-1/6">Status</th>
+                <th className="w-10"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoices
+                .filter((inv) =>
+                  inv.name.toLowerCase().includes(search.toLowerCase())
+                )
+                .filter((inv) => inv.period.startsWith(activeMonth))
+                .map((inv, idx) => (
+                  <tr
+                    key={idx}
+                    className="border-b last:border-0 border-gray-100 transition-all duration-300 transform hover:scale-[1.01] hover:shadow-md hover:rounded-xl hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 text-sm sm:text-base"
+                  >
+                    <td className="py-2 sm:py-4 flex items-center gap-2 sm:gap-3 whitespace-normal">
+                      <div className="w-8 sm:w-10 h-8 sm:h-10 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full flex items-center justify-center font-semibold transition transform duration-300 ease-in-out hover:scale-110 hover:shadow-lg hover:from-indigo-500 hover:to-purple-700">
+                        {inv.name.split(" ")[0][0]}
+                        {inv.name.split(" ")[1][0]}
+                      </div>
+                      <div className="break-words">
+                        <p className="font-medium text-gray-900 text-xs sm:text-sm md:text-sm">
+                          {inv.name}
+                        </p>
+                      </div>
+                    </td>
+                    <td className="text-gray-700 break-words">{inv.period}</td>
+                    <td className="text-gray-700 break-words">
+                      {formatAmount(inv.basicSalary)}
+                    </td>
+                    <td className="text-gray-700 break-words">
+                      {formatAmount(inv.totalAllowances)}
+                    </td>
+                    <td className="font-medium text-gray-900">
+                      {formatAmount(inv.grossSalary)}
+                    </td>
+                    <td className="text-red-500 font-medium">
+                      {formatAmount(inv.totalDeductions)}
+                    </td>
+                    <td className="font-medium text-gray-900">
+                      {formatAmount(inv.netAmount)}
+                    </td>
+                    <td>
+                      <span className="px-2 sm:px-3 py-1 rounded-full text-[10px] sm:text-xs bg-green-100 text-green-700 font-medium">
+                        {inv.status}
+                      </span>
+                    </td>
+                    <td className="text-right">
+                      <PDFDownloadLink
+                        document={
+                          <PayslipPDF
+                            payslip={inv}
+                            formatAmount={formatAmount}
+                          />
+                        }
+                        fileName={`${inv.name}-Payslip.pdf`}
+                      >
+                        {({ loading }) => (
+                          <button className="text-indigo-600 hover:text-indigo-800 transition transform duration-200 hover:scale-110 hover:-translate-y-1">
+                            <Download size={20} />
+                          </button>
+                        )}
+                      </PDFDownloadLink>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile Table */}
+        <div className="md:hidden flex flex-col gap-4">
+          {invoices
+            .filter((inv) =>
+              inv.name.toLowerCase().includes(search.toLowerCase())
+            )
+            .filter((inv) => inv.period.startsWith(activeMonth))
+            .map((inv, idx) => (
+              <div
+                key={idx}
+                className="bg-white border border-gray-100 rounded-xl shadow-sm p-3 flex flex-col gap-2 transition hover:shadow-md"
+              >
+                <div
+                  className="flex justify-between items-center cursor-pointer"
+                  onClick={() => toggleRow(idx)}
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="w-10 h-10 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full flex items-center justify-center font-semibold transition transform duration-300 hover:scale-110 hover:shadow-lg hover:from-indigo-500 hover:to-purple-700">
+                      {inv.name.split(" ")[0][0]}
+                      {inv.name.split(" ")[1][0]}
+                    </div>
+                    <div className="break-words">
+                      <p className="font-medium text-gray-900">{inv.name}</p>
+                    </div>
+                  </div>
+                  <div className="text-indigo-600">
+                    {expandedRows[idx] ? (
+                      <ChevronUp size={18} />
+                    ) : (
+                      <ChevronDown size={18} />
+                    )}
+                  </div>
+                </div>
+                {expandedRows[idx] && (
+                  <div className="mt-2 space-y-1 text-sm text-gray-700">
+                    <p>
+                      <span className="font-medium">Period:</span> {inv.period}
+                    </p>
+                    <p>
+                      <span className="font-medium">Basic Salary:</span>{" "}
+                      {formatAmount(inv.basicSalary)}
+                    </p>
+                    <p>
+                      <span className="font-medium">Allowances:</span>{" "}
+                      {formatAmount(inv.totalAllowances)}
+                    </p>
+                    <p>
+                      <span className="font-medium">Gross:</span>{" "}
+                      {formatAmount(inv.grossSalary)}
+                    </p>
+                    <p>
+                      <span className="font-medium text-red-500">
+                        Deductions:
+                      </span>{" "}
+                      {formatAmount(inv.totalDeductions)}
+                    </p>
+                    <p>
+                      <span className="font-medium">Net Pay:</span>{" "}
+                      {formatAmount(inv.netAmount)}
+                    </p>
+                    <p>
+                      <span className="font-medium bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                        {inv.status}
+                      </span>
+                    </p>
+                    <div className="text-right mt-1">
+                      <PDFDownloadLink
+                        document={
+                          <PayslipPDF
+                            payslip={inv}
+                            formatAmount={formatAmount}
+                          />
+                        }
+                        fileName={`${inv.name}-Payslip.pdf`}
+                      >
+                        {({ loading }) => (
+                          <button className="text-indigo-600 hover:text-indigo-800 transition transform duration-200 hover:scale-110">
+                            <Download size={20} />
+                          </button>
+                        )}
+                      </PDFDownloadLink>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+        </div>
+
+        <p className="text-xs sm:text-sm text-gray-500 mt-4">
+          Showing {invoices.length} invoices
+        </p>
       </div>
     </div>
   );
