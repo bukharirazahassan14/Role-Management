@@ -45,6 +45,7 @@ export async function GET(req) {
             _id: 0,
             name: { $concat: ["$user.firstName", " ", "$user.lastName"] },
             dept: "$user.jd",
+            joiningDate: "$user.joiningDate",
             period: {
               $concat: [
                 {

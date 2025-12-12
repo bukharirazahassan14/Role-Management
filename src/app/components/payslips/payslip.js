@@ -106,6 +106,10 @@ const createStyles = () =>
     },
     netPayLabel: { fontSize: 12, fontWeight: "bold" },
     netPayValue: { fontSize: 18, fontWeight: "bold" },
+    periodLabel: {
+      fontSize: 10,
+      color: "#555",
+    },
   });
 
 // -------------------- PDF DOC --------------------
@@ -157,7 +161,29 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
               <Text style={styles.name}>{payslip.name}</Text>
               <Text style={styles.title}>{payslip.dept}</Text>
             </View>
-            <Text style={styles.period}>{payslip.period}</Text>
+            <View style={{ flexDirection: "column", marginTop: 4 }}>
+              {/* Paid Period */}
+              <View style={{ flexDirection: "row" }}>
+                <Text style={[styles.periodLabel, { width: 65 }]}>
+                  Paid Period:
+                </Text>
+                <Text style={styles.period}>{payslip.period}</Text>
+              </View>
+
+              {/* Joining Date */}
+              <View style={{ flexDirection: "row", marginTop: 2 }}>
+                <Text style={[styles.periodLabel, { width: 65 }]}>
+                  Joining Date:
+                </Text>
+                <Text style={styles.period}>
+                  {new Date(payslip.joiningDate).toLocaleDateString("en-US", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </Text>
+              </View>
+            </View>
           </View>
 
           <View style={styles.summaryGrid}>
@@ -222,27 +248,26 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
           </View>
 
           {/* SIGNATURES SECTION */}
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                marginTop: 40,
-                paddingHorizontal: 20,
-              }}
-            >
-              <View>
-                <Text style={{ fontSize: 12, textDecoration: "underline" }}>
-                  Employer Signature
-                </Text>
-              </View>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              marginTop: 40,
+              paddingHorizontal: 20,
+            }}
+          >
+            <View>
+              <Text style={{ fontSize: 12, textDecoration: "underline" }}>
+                Employer Signature
+              </Text>
+            </View>
 
-              <View>
-                <Text style={{ fontSize: 12, textDecoration: "underline" }}>
-                  Employee Signature
-                </Text>
-              </View>
-            </View>  
-
+            <View>
+              <Text style={{ fontSize: 12, textDecoration: "underline" }}>
+                Employee Signature
+              </Text>
+            </View>
+          </View>
         </View>
       </Page>
     </Document>

@@ -122,6 +122,10 @@ const createStyles = () =>
     },
     netPayLabel: { fontSize: 12, fontWeight: "bold" },
     netPayValue: { fontSize: 18, fontWeight: "bold" },
+     periodLabel: {
+      fontSize: 10,
+      color: "#555",
+    },
   });
 
 // -------------------- PDF DOC --------------------
@@ -185,7 +189,10 @@ const PayslipPDF = ({ payslips, formatCurrency, calculateTotals }) => {
                   <Text style={styles.name}>{payslip.name}</Text>
                   <Text style={styles.title}>{payslip.title}</Text>
                 </View>
-                <Text style={styles.period}>{payslip.period}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Text style={styles.periodLabel}>Paid Period: </Text>
+              <Text style={styles.period}>{payslip.period}</Text>
+            </View>
               </View>
 
               {/* SUMMARY */}
