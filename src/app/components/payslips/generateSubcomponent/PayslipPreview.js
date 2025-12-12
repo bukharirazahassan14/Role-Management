@@ -122,7 +122,7 @@ const createStyles = () =>
     },
     netPayLabel: { fontSize: 12, fontWeight: "bold" },
     netPayValue: { fontSize: 18, fontWeight: "bold" },
-     periodLabel: {
+    periodLabel: {
       fontSize: 10,
       color: "#555",
     },
@@ -189,10 +189,32 @@ const PayslipPDF = ({ payslips, formatCurrency, calculateTotals }) => {
                   <Text style={styles.name}>{payslip.name}</Text>
                   <Text style={styles.title}>{payslip.title}</Text>
                 </View>
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text style={styles.periodLabel}>Paid Period: </Text>
-              <Text style={styles.period}>{payslip.period}</Text>
-            </View>
+                <View style={{ flexDirection: "column", marginTop: 4 }}>
+                  {/* Paid Period */}
+                  <View style={{ flexDirection: "row" }}>
+                    <Text style={[styles.periodLabel, { width: 65 }]}>
+                      Paid Period:
+                    </Text>
+                    <Text style={styles.period}>{payslip.period}</Text>
+                  </View>
+
+                  {/* Joining Date */}
+                  <View style={{ flexDirection: "row", marginTop: 2 }}>
+                    <Text style={[styles.periodLabel, { width: 65 }]}>
+                      Joining Date:
+                    </Text>
+                    <Text style={styles.period}>
+                      {new Date(payslip.joiningDate).toLocaleDateString(
+                        "en-US",
+                        {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        }
+                      )}
+                    </Text>
+                  </View>
+                </View>
               </View>
 
               {/* SUMMARY */}
@@ -478,9 +500,9 @@ export default function PayslipPreview({
       )}
       {/* Show a placeholder or loading state if not yet client-mounted */}
       {payslipsArray.length > 0 && !isClient && (
-         <div className="mt-6 w-full px-4 py-2 bg-gray-200 text-gray-600 font-semibold rounded-md text-center">
-            Loading PDF Button...
-         </div>
+        <div className="mt-6 w-full px-4 py-2 bg-gray-200 text-gray-600 font-semibold rounded-md text-center">
+          Loading PDF Button...
+        </div>
       )}
     </div>
   );

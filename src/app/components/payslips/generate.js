@@ -77,6 +77,7 @@ export default function Generate() {
         });
         return {
           name: emp.name,
+          joiningDate: emp.joiningDate,
           title: emp.title,
           period: `${month} ${year}`,
           basicMonthly: emp.basicMonthly,

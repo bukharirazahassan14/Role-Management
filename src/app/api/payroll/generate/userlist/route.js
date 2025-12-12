@@ -70,6 +70,7 @@ export async function GET(req) {
             id: "$user._id",
             name: { $concat: ["$user.firstName", " ", "$user.lastName"] },
             title: "$user.jd",
+            joiningDate: "$user.joiningDate",
 
             basicMonthly: {
               $ifNull: ["$pmonth.basicSalary", "$basicSalary"],
