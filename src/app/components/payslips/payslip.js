@@ -333,14 +333,14 @@ export default function PayrollList() {
             icon: <DollarSign size={28} />,
             label: "Total Paid",
             value: formatAmount(
-              invoices.reduce((acc, i) => acc.netAmount + acc, 0)
+              invoices.reduce((acc, i) => acc + (i.netAmount || 0), 0)
             ),
           },
           {
             icon: <BarChart3 size={28} />,
             label: "Average Payroll",
             value: formatAmount(
-              invoices.reduce((acc, i) => acc + i.netAmount, 0) /
+              invoices.reduce((acc, i) => acc + (i.netAmount || 0), 0) /
                 (invoices.length || 1)
             ),
           },
