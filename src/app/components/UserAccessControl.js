@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-
 import {
   LayoutGrid,
   Loader2,
@@ -24,7 +23,6 @@ const useSearchParams = () => {
   return new URLSearchParams(window.location.search);
 };
 
-// --- Access Option Data ---
 const ACCESS_OPTIONS = [
   {
     level: "Full Access",
@@ -45,7 +43,6 @@ const ACCESS_OPTIONS = [
   },
 ];
 
-// --- NoDataState Component ---
 const NoDataState = ({ text, icon: Icon }) => (
   <div className="flex flex-col items-center justify-center py-12 text-gray-400">
     <Icon className="w-10 h-10 mb-5" />
@@ -53,7 +50,6 @@ const NoDataState = ({ text, icon: Icon }) => (
   </div>
 );
 
-// --- MAIN COMPONENT ---
 export default function UserAccessControl() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -75,10 +71,11 @@ export default function UserAccessControl() {
     ACCESS_OPTIONS[0].level
   );
 
-  const [userAccess, setUserAccess] = useState({});
+  const [userAccess, setUserAccess] = useState({}); // Used for Dashboard AND Assets Management
   const [rolePermissionAccess, setRolePermissionAccess] = useState({});
   const [profilePermissionAccess, setProfilePermissionAccess] = useState({});
   const [reportPermissionAccess, setReportPermissionAccess] = useState({});
+  const [payrollPermissionAccess, setPayrollPermissionAccess] = useState({});
 
   const [toast, setToast] = useState({ message: "", type: "" });
 
@@ -103,7 +100,6 @@ export default function UserAccessControl() {
     }
   }
 
-  // --- Auth Check ---
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) {
@@ -120,7 +116,6 @@ export default function UserAccessControl() {
     }
   }, [router]);
 
-  // --- Fetch Access Forms ---
   useEffect(() => {
     async function fetchAccessControls() {
       try {
@@ -139,7 +134,6 @@ export default function UserAccessControl() {
     fetchAccessControls();
   }, []);
 
-  // ✅ Reusable function to fetch data (so refresh can call it too)
   const fetchUsersByRole = useCallback(async () => {
     if (!roleID) return setUsersInRole([]);
     setLoadingUsers(true);
@@ -155,11 +149,11 @@ export default function UserAccessControl() {
 
       setUsersInRole(data);
 
-      // ✅ Initialize Access States
       const initialAccess = {};
       const roleAccess = {};
       const profileAccess = {};
       const reportAccess = {};
+      const payrollAccess = {};
 
       data.forEach((user) => {
         user.forms.forEach((form) => {
@@ -167,6 +161,10 @@ export default function UserAccessControl() {
 
           // Full Access
           if (form.fullAccess) {
+            // Dashboard & Assets Management (use simple boolean 'true' for full access)
+            if (formName === "Dashboard" || formName === "Assets Management")
+              initialAccess[user.userId] = true;
+
             if (formName === "Roles")
               roleAccess[user.userId] = {
                 view: true,
@@ -192,6 +190,13 @@ export default function UserAccessControl() {
                 applyGAP: false,
                 applyRPT: false,
               };
+            if (formName === "Payroll Setup")
+              payrollAccess[user.userId] = {
+                setSalary: true,
+                payslipHistory: true,
+                payslipGenerate: true,
+                monthlySetup: true,
+              };
           }
 
           // Partial Access
@@ -199,17 +204,28 @@ export default function UserAccessControl() {
             const perms = form.partialAccess.permissions || {};
             const hasAllAccess = Object.values(perms).every(Boolean);
 
-            if (formName === "Dashboard")
-              initialAccess[user.userId] = hasAllAccess;
+            // Dashboard & Assets Management (use simple boolean from API, default to false if not found)
+            if (formName === "Dashboard" || formName === "Assets Management")
+              initialAccess[user.userId] = perms.access || false;
+
             if (formName === "Roles") roleAccess[user.userId] = { ...perms };
             if (formName === "Users") profileAccess[user.userId] = { ...perms };
             if (formName === "Performance Management")
               reportAccess[user.userId] = { ...perms };
+            if (formName === "Payroll Setup")
+              payrollAccess[user.userId] = {
+                setSalary: perms.setSalary || false,
+                payslipHistory: perms.payslipHistory || false,
+                payslipGenerate: perms.payslipGenerate || false,
+                monthlySetup: perms.monthlySetup || false,
+              };
           }
 
           // No Access
           else if (form.noAccess) {
-            if (formName === "Dashboard") initialAccess[user.userId] = false;
+            // Dashboard & Assets Management (use simple boolean 'false' for no access)
+            if (formName === "Dashboard" || formName === "Assets Management")
+              initialAccess[user.userId] = false;
 
             const noPerms = {
               view: false,
@@ -227,20 +243,29 @@ export default function UserAccessControl() {
               applyGAP: false,
               applyRPT: false,
             };
+            const noPerms_payroll = {
+              setSalary: false,
+              payslipHistory: false,
+              payslipGenerate: false,
+              monthlySetup: false,
+            };
 
             if (formName === "Roles") roleAccess[user.userId] = noPerms;
             if (formName === "Users") profileAccess[user.userId] = noPerms;
             if (formName === "Performance Management")
               reportAccess[user.userId] = noPerms_report;
+            if (formName === "Payroll Setup")
+              payrollAccess[user.userId] = noPerms_payroll;
           }
         });
       });
 
-      // ✅ Apply states
+      // MODIFIED: Apply all states
       setUserAccess(initialAccess);
       setRolePermissionAccess(roleAccess);
       setProfilePermissionAccess(profileAccess);
       setReportPermissionAccess(reportAccess);
+      setPayrollPermissionAccess(payrollAccess);
 
       // ✅ Determine Access Level for active tab (auto-select)
       if (activeTabName) {
@@ -269,7 +294,6 @@ export default function UserAccessControl() {
     }
   }, [roleID, activeTabName]);
 
-  // ✅ Auto-fetch when roleID changes
   useEffect(() => {
     if (!roleID) return;
     fetchUsersByRole();
@@ -300,9 +324,13 @@ export default function UserAccessControl() {
     }));
   };
 
-  // --- Conditions ---
+  // --- CHECK CONDITIONS: Dashboard & Assets Management ---
+  const isAssetsOrDashboard =
+    activeTabName === "Dashboard" || activeTabName === "Assets Management";
+
+  // Full Access Checks
   const shouldShowCheck =
-    activeTabName === "Dashboard" && selectedAccessLevel === "Full Access";
+    isAssetsOrDashboard && selectedAccessLevel === "Full Access";
   const shouldShowRoleCheck =
     activeTabName === "Roles" && selectedAccessLevel === "Full Access";
   const shouldShowProfileCheck =
@@ -310,9 +338,12 @@ export default function UserAccessControl() {
   const shouldShowReportCheck =
     activeTabName === "Performance Management" &&
     selectedAccessLevel === "Full Access";
+  const shouldShowPayrollCheck =
+    activeTabName === "Payroll Setup" && selectedAccessLevel === "Full Access";
 
+  // Partial Access Checks
   const shouldShowCheckboxes =
-    activeTabName === "Dashboard" && selectedAccessLevel === "Partial Access";
+    isAssetsOrDashboard && selectedAccessLevel === "Partial Access";
   const shouldShowRolePermissions =
     activeTabName === "Roles" && selectedAccessLevel === "Partial Access";
   const shouldShowProfilePermissions =
@@ -320,9 +351,13 @@ export default function UserAccessControl() {
   const shouldShowReportPermissions =
     activeTabName === "Performance Management" &&
     selectedAccessLevel === "Partial Access";
+  const shouldShowPayrolltPermissions =
+    activeTabName === "Payroll Setup" &&
+    selectedAccessLevel === "Partial Access";
 
+  // No Access Checks
   const shouldShowRedX =
-    activeTabName === "Dashboard" && selectedAccessLevel === "No Access";
+    isAssetsOrDashboard && selectedAccessLevel === "No Access";
   const shouldShowRedX_Role =
     activeTabName === "Roles" && selectedAccessLevel === "No Access";
   const shouldShowRedX_Profile =
@@ -330,6 +365,8 @@ export default function UserAccessControl() {
   const shouldShowRedX_Report =
     activeTabName === "Performance Management" &&
     selectedAccessLevel === "No Access";
+  const shouldShowRedX_Payroll =
+    activeTabName === "Payroll Setup" && selectedAccessLevel === "No Access";
 
   const toggleCheckbox = (userId) => {
     setUserAccess((prev) => ({ ...prev, [userId]: !prev[userId] }));
@@ -365,19 +402,42 @@ export default function UserAccessControl() {
     }));
   };
 
+  const togglePayrollPermission = (userId, permission) => {
+    setPayrollPermissionAccess((prev) => ({
+      ...prev,
+      [userId]: {
+        ...prev[userId],
+        [permission]: !prev[userId][permission],
+      },
+    }));
+  };
+
   // --- Render User Access ---
   const renderUserAccess = (user) => {
+    // No Access (Red X) - Covers Dashboard AND Assets Management
     if (shouldShowRedX) return <XCircle className="w-5 h-5 text-red-500" />;
-
     if (shouldShowRedX_Role)
       return <XCircle className="w-5 h-5 text-red-500" />;
     if (shouldShowRedX_Profile)
       return <XCircle className="w-5 h-5 text-red-500" />;
     if (shouldShowRedX_Report)
       return <XCircle className="w-5 h-5 text-red-500" />;
+    if (shouldShowRedX_Payroll)
+      return <XCircle className="w-5 h-5 text-red-500" />;
+
+    // Full Access (Green Check) - Covers Dashboard AND Assets Management
     if (shouldShowCheck)
       return <CheckCircle className="w-5 h-5 text-green-500" />;
+    if (shouldShowPayrollCheck)
+      return <CheckCircle className="w-5 h-5 text-green-500" />;
+    if (shouldShowRoleCheck)
+      return <CheckCircle className="w-5 h-5 text-green-500" />;
+    if (shouldShowProfileCheck)
+      return <CheckCircle className="w-5 h-5 text-green-500" />;
+    if (shouldShowReportCheck)
+      return <CheckCircle className="w-5 h-5 text-green-500" />;
 
+    // Partial Access - Dashboard & Assets Management (Simple Checkbox)
     if (shouldShowCheckboxes)
       return (
         <input
@@ -388,16 +448,74 @@ export default function UserAccessControl() {
         />
       );
 
-    if (shouldShowRoleCheck)
-      return <CheckCircle className="w-5 h-5 text-green-500" />;
+    // ✅ Partial Access - Payroll Setup (HORIZONTAL ROW VERSION)
+    if (shouldShowPayrolltPermissions) {
+      const perms = payrollPermissionAccess[user.userId] || {};
 
-    if (shouldShowProfileCheck)
-      return <CheckCircle className="w-5 h-5 text-green-500" />;
+      const payrollItems = [
+        { key: "payslipHistory", label: "History" },
+        { key: "payslipGenerate", label: "Generate" },
+        { key: "monthlySetup", label: "Monthly Setup" },
+      ];
 
-    if (shouldShowReportCheck)
-      return <CheckCircle className="w-5 h-5 text-green-500" />;
+      return (
+        <div className="w-full flex flex-col gap-4">
+          {/* 🔵 Set Salary (Top Single Toggle) */}
+          <div
+            className="flex items-center justify-between px-4 py-3 rounded-xl 
+        bg-indigo-50 border border-indigo-200 shadow-sm cursor-pointer"
+            onClick={(e) => {
+              if (e.target.type !== "checkbox") {
+                togglePayrollPermission(user.userId, "setSalary");
+              }
+            }}
+          >
+            <span className="text-sm font-bold text-indigo-700">
+              Set / Modify Salary
+            </span>
 
-    // ✅ Users + Partial Access (Modern Master Design)
+            <input
+              type="checkbox"
+              checked={perms.setSalary || false}
+              onChange={() => togglePayrollPermission(user.userId, "setSalary")}
+              className="w-5 h-5 accent-indigo-600 cursor-pointer"
+            />
+          </div>
+
+          {/* 🔷 Payslip Permissions — HORIZONTAL ROW */}
+          <div className="flex items-center gap-4 justify-start px-2">
+            {payrollItems.map(({ key, label }) => {
+              const active = perms[key] || false;
+
+              return (
+                <button
+                  key={key}
+                  onClick={() => togglePayrollPermission(user.userId, key)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg 
+              text-sm font-semibold transition-all duration-200
+              ${
+                active
+                  ? "bg-indigo-600 text-white shadow-md"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+              }`}
+                >
+                  <span>{label}</span>
+
+                  {/* Small indicator */}
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      active ? "bg-green-300" : "bg-gray-400"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // Partial Access - Users (Toggles)
     if (shouldShowProfilePermissions) {
       const perms = profilePermissionAccess[user.userId] || {};
 
@@ -412,7 +530,7 @@ export default function UserAccessControl() {
       return (
         // Minimalist Container: No background, no border. Focus on a tight row (px-4 py-2)
         <div className="flex items-center gap-2 p-2">
-          {permissionsData.map(({ key, Icon, color, label }) => {
+          {permissionsData.map(({ key, Icon, label }) => {
             const isActive = perms[key] || false;
 
             return (
@@ -441,7 +559,7 @@ export default function UserAccessControl() {
       );
     }
 
-    // ✅ Roles + Partial Access (Modern Master Design)
+    // Partial Access - Roles (Toggles)
     if (shouldShowRolePermissions) {
       const perms = rolePermissionAccess[user.userId] || {};
 
@@ -456,7 +574,7 @@ export default function UserAccessControl() {
       return (
         // Minimalist Container: No background, no border. Focus on a tight row (px-4 py-2)
         <div className="flex items-center gap-2 p-2">
-          {permissionsData.map(({ key, Icon, color, label }) => {
+          {permissionsData.map(({ key, Icon, label }) => {
             const isActive = perms[key] || false;
 
             return (
@@ -485,7 +603,7 @@ export default function UserAccessControl() {
       );
     }
 
-    // ✅ Performance Management + Partial Access (Unified and Aligned Card Design)
+    // Partial Access - Performance Management (Checkboxes/Toggles)
     if (shouldShowReportPermissions) {
       const perms = reportPermissionAccess[user.userId] || {};
 
@@ -571,9 +689,7 @@ export default function UserAccessControl() {
                   hover:border-indigo-500 transition-all duration-200 
                   cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
                 "
-                  checked={
-                    reportPermissionAccess[user.userId]?.applyKpi || false
-                  }
+                  checked={perms.applyKpi || false}
                   onChange={() =>
                     toggleReportPermission(user.userId, "applyKpi")
                   }
@@ -612,9 +728,7 @@ export default function UserAccessControl() {
                   hover:border-indigo-500 transition-all duration-200 
                   cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
                 "
-                  checked={
-                    reportPermissionAccess[user.userId]?.applyIncrement || false
-                  }
+                  checked={perms.applyIncrement || false}
                   onChange={() =>
                     toggleReportPermission(user.userId, "applyIncrement")
                   }
@@ -653,9 +767,7 @@ export default function UserAccessControl() {
                   hover:border-indigo-500 transition-all duration-200 
                   cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
                 "
-                  checked={
-                    reportPermissionAccess[user.userId]?.applyGAP || false
-                  }
+                  checked={perms.applyGAP || false}
                   onChange={() =>
                     toggleReportPermission(user.userId, "applyGAP")
                   }
@@ -694,9 +806,7 @@ export default function UserAccessControl() {
                   hover:border-indigo-500 transition-all duration-200 
                   cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
                 "
-                  checked={
-                    reportPermissionAccess[user.userId]?.applyRPT || false
-                  }
+                  checked={perms.applyRPT || false}
                   onChange={() =>
                     toggleReportPermission(user.userId, "applyRPT")
                   }
@@ -717,13 +827,30 @@ export default function UserAccessControl() {
       const userIds = userId;
 
       let accessMap = {};
-      if (activeTabName === "Dashboard") accessMap = userAccess;
-      else if (activeTabName === "Roles") accessMap = rolePermissionAccess;
-      else if (activeTabName === "Users") accessMap = profilePermissionAccess;
-      else if (activeTabName === "Performance Management")
-        accessMap = reportPermissionAccess;
+      let userAccessValue;
 
-      const userAccessValue = accessMap[userId];
+      if (
+        activeTabName === "Dashboard" ||
+        activeTabName === "Assets Management"
+      ) {
+        accessMap = userAccess;
+        // For simple boolean modules like Dashboard and Assets Management,
+        // the userAccessValue is just the boolean value.
+        userAccessValue = accessMap[userId];
+      } else if (activeTabName === "Roles") {
+        accessMap = rolePermissionAccess;
+        userAccessValue = accessMap[userId];
+      } else if (activeTabName === "Users") {
+        accessMap = profilePermissionAccess;
+        userAccessValue = accessMap[userId];
+      } else if (activeTabName === "Performance Management") {
+        accessMap = reportPermissionAccess;
+        userAccessValue = accessMap[userId];
+      } else if (activeTabName === "Payroll Setup") {
+        accessMap = payrollPermissionAccess;
+        userAccessValue = accessMap[userId];
+      }
+
       console.log("🔍 Sending userAccess:", userAccessValue);
 
       const res = await fetch("/api/UserAccessControl/updatesingleaccess", {
@@ -804,6 +931,7 @@ export default function UserAccessControl() {
           </div>
         </div>
       )}
+
       <div className="w-full min-h-screen flex flex-col items-center bg-gradient-to-br from-indigo-50 to-gray-100 p-4 sm:p-6 md:p-10 font-sans">
         <div className="w-full max-w-7xl mt-2">
           {/* Header */}
@@ -872,7 +1000,7 @@ export default function UserAccessControl() {
                   {accessForms.map((item) => (
                     <button
                       key={item._id}
-                      onClick={() => handleTabClick(item.name)} // ✅ Call the function here
+                      onClick={() => handleTabClick(item.name)}
                       className={`relative px-5 py-2 text-sm sm:text-base rounded-lg font-semibold transition-all duration-300 flex items-center space-x-2 
         ${
           activeTabName === item.name
@@ -880,8 +1008,18 @@ export default function UserAccessControl() {
             : "bg-gray-100 text-gray-600 hover:bg-indigo-50 hover:text-indigo-700"
         }`}
                     >
-                      <LayoutGrid className="w-4 h-4" />
+                      {/* MODIFIED: Check for icon type */}
+                      {item.icon === "LayoutGrid" ||
+                      item.name === "Dashboard" ||
+                      item.name === "Assets Management" ? (
+                        <LayoutGrid className="w-4 h-4" />
+                      ) : (
+                        <Lock className="w-4 h-4" />
+                      )}
                       <span>{item.name}</span>
+                      {activeTabName === item.name && (
+                        <span className="absolute bottom-[-16px] left-1/2 -translate-x-1/2 w-0 h-0 border-x-8 border-x-transparent border-t-8 border-t-indigo-600"></span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -992,13 +1130,18 @@ export default function UserAccessControl() {
 
                                   {/* 🔒 Access Controls + Update button only for Partial Access */}
                                   <div
+                                    // MODIFIED: Adjust layout to accommodate wide Payroll card
                                     className={`${
-                                      activeTabName ===
-                                        "Performance Management" &&
+                                      activeTabName === "Payroll Setup" &&
                                       selectedAccessLevel === "Partial Access"
-                                        ? "flex flex-col justify-center sm:justify-end items-center sm:items-end"
-                                        : "flex flex-wrap justify-center sm:justify-end items-center"
-                                    } gap-4 w-full sm:w-2/3 mt-3 sm:mt-0`}
+                                        ? "flex flex-col justify-center sm:justify-end items-center sm:items-end w-full sm:w-2/3 mt-3 sm:mt-0"
+                                        : activeTabName ===
+                                            "Performance Management" &&
+                                          selectedAccessLevel ===
+                                            "Partial Access"
+                                        ? "flex flex-col justify-center sm:justify-end items-center sm:items-end w-full sm:w-2/3 mt-3 sm:mt-0"
+                                        : "flex flex-wrap justify-center sm:justify-end items-center gap-4 w-full sm:w-2/3 mt-3 sm:mt-0"
+                                    } gap-4`}
                                   >
                                     {renderUserAccess(user)}
 
@@ -1028,7 +1171,8 @@ export default function UserAccessControl() {
                                 onClick={handleUpdateAllAccess}
                                 className="px-6 py-2 text-sm font-medium bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg shadow-md hover:from-indigo-700 hover:to-purple-700 transition duration-200 transform hover:scale-[1.03] active:scale-[0.97]"
                               >
-                                Update
+                                Update All Users to &quot;{selectedAccessLevel}
+                                &quot;
                               </button>
                             </div>
                           )}
