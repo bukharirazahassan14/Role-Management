@@ -72,6 +72,7 @@ export default function UserAccessControl() {
   );
 
   const [userAccess, setUserAccess] = useState({}); // Used for Dashboard AND Assets Management
+  const [assetAccess, setAssetAccess] = useState({});
   const [rolePermissionAccess, setRolePermissionAccess] = useState({});
   const [profilePermissionAccess, setProfilePermissionAccess] = useState({});
   const [reportPermissionAccess, setReportPermissionAccess] = useState({});
@@ -134,6 +135,11 @@ export default function UserAccessControl() {
     fetchAccessControls();
   }, []);
 
+  const checkAllPermissionsTrue = (perms, keys) => {
+  if (!perms || !keys || keys.length === 0) return false;
+  return keys.every(key => perms[key] === true);
+};
+
   const fetchUsersByRole = useCallback(async () => {
     if (!roleID) return setUsersInRole([]);
     setLoadingUsers(true);
@@ -150,6 +156,7 @@ export default function UserAccessControl() {
       setUsersInRole(data);
 
       const initialAccess = {};
+      const assetAccessState = {};
       const roleAccess = {};
       const profileAccess = {};
       const reportAccess = {};
@@ -162,8 +169,10 @@ export default function UserAccessControl() {
           // Full Access
           if (form.fullAccess) {
             // Dashboard & Assets Management (use simple boolean 'true' for full access)
-            if (formName === "Dashboard" || formName === "Assets Management")
-              initialAccess[user.userId] = true;
+           if (formName === "Dashboard")
+              initialAccess[user.userId] = true; // Dashboard
+            if (formName === "Assets Management")
+              assetAccessState[user.userId] = true;
 
             if (formName === "Roles")
               roleAccess[user.userId] = {
@@ -192,10 +201,10 @@ export default function UserAccessControl() {
               };
             if (formName === "Payroll Setup")
               payrollAccess[user.userId] = {
-                setSalary: true,
+                setSalary: false,
                 payslipHistory: true,
-                payslipGenerate: true,
-                monthlySetup: true,
+                payslipGenerate: false,
+                monthlySetup: false,
               };
           }
 
@@ -203,10 +212,13 @@ export default function UserAccessControl() {
           else if (form.partialAccess?.enabled) {
             const perms = form.partialAccess.permissions || {};
             const hasAllAccess = Object.values(perms).every(Boolean);
-
-            // Dashboard & Assets Management (use simple boolean from API, default to false if not found)
-            if (formName === "Dashboard" || formName === "Assets Management")
-              initialAccess[user.userId] = perms.access || false;
+            const simpleFormKeys = ['view', 'edit', 'add', 'delete'];
+            if (formName === "Dashboard") {
+                initialAccess[user.userId] = checkAllPermissionsTrue(perms, simpleFormKeys);
+            }
+            if (formName === "Assets Management") {
+                assetAccessState[user.userId] = checkAllPermissionsTrue(perms, simpleFormKeys); 
+            }
 
             if (formName === "Roles") roleAccess[user.userId] = { ...perms };
             if (formName === "Users") profileAccess[user.userId] = { ...perms };
@@ -223,9 +235,10 @@ export default function UserAccessControl() {
 
           // No Access
           else if (form.noAccess) {
-            // Dashboard & Assets Management (use simple boolean 'false' for no access)
-            if (formName === "Dashboard" || formName === "Assets Management")
-              initialAccess[user.userId] = false;
+           if (formName === "Dashboard")
+              initialAccess[user.userId] = false; // Dashboard
+            if (formName === "Assets Management")
+              assetAccessState[user.userId] = false;
 
             const noPerms = {
               view: false,
@@ -262,6 +275,7 @@ export default function UserAccessControl() {
 
       // MODIFIED: Apply all states
       setUserAccess(initialAccess);
+      setAssetAccess(assetAccessState);
       setRolePermissionAccess(roleAccess);
       setProfilePermissionAccess(profileAccess);
       setReportPermissionAccess(reportAccess);
@@ -369,7 +383,11 @@ export default function UserAccessControl() {
     activeTabName === "Payroll Setup" && selectedAccessLevel === "No Access";
 
   const toggleCheckbox = (userId) => {
-    setUserAccess((prev) => ({ ...prev, [userId]: !prev[userId] }));
+    if (activeTabName === "Dashboard") {
+      setUserAccess((prev) => ({ ...prev, [userId]: !prev[userId] }));
+    } else if (activeTabName === "Assets Management") {
+      setAssetAccess((prev) => ({ ...prev, [userId]: !prev[userId] })); 
+    }
   };
 
   const toggleRolePermission = (userId, permission) => {
@@ -437,12 +455,23 @@ export default function UserAccessControl() {
     if (shouldShowReportCheck)
       return <CheckCircle className="w-5 h-5 text-green-500" />;
 
-    // Partial Access - Dashboard & Assets Management (Simple Checkbox)
-    if (shouldShowCheckboxes)
+    // Partial Access - Dashboard (Simple Checkbox)
+    if (activeTabName === "Dashboard" && selectedAccessLevel === "Partial Access")
       return (
         <input
           type="checkbox"
-          checked={userAccess[user.userId] || false}
+          checked={userAccess[user.userId] || false} // Read from userAccess
+          onChange={() => toggleCheckbox(user.userId)}
+          className="w-5 h-5 accent-indigo-600 cursor-pointer"
+        />
+      );
+
+    // Partial Access - Assets Management (Simple Checkbox)
+    if (activeTabName === "Assets Management" && selectedAccessLevel === "Partial Access") // <-- SEPARATED
+      return (
+        <input
+          type="checkbox"
+          checked={assetAccess[user.userId] || false} // Read from assetAccess
           onChange={() => toggleCheckbox(user.userId)}
           className="w-5 h-5 accent-indigo-600 cursor-pointer"
         />
@@ -829,14 +858,12 @@ export default function UserAccessControl() {
       let accessMap = {};
       let userAccessValue;
 
-      if (
-        activeTabName === "Dashboard" ||
-        activeTabName === "Assets Management"
-      ) {
+     if (activeTabName === "Dashboard") {
         accessMap = userAccess;
-        // For simple boolean modules like Dashboard and Assets Management,
-        // the userAccessValue is just the boolean value.
-        userAccessValue = accessMap[userId];
+        userAccessValue = accessMap[userId] || false; // <--- Sending single boolean
+      } else if (activeTabName === "Assets Management") { 
+        accessMap = assetAccess;
+        userAccessValue = accessMap[userId] || false; // <--- Sending single boolean
       } else if (activeTabName === "Roles") {
         accessMap = rolePermissionAccess;
         userAccessValue = accessMap[userId];

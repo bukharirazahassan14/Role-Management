@@ -18,7 +18,7 @@ export async function PUT(req) {
     }
 
     // 🧠 Default permissions
-    let permissions = { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false };
+    let permissions = { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false, setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false };
     let enabled = true; // ✅ Always true for partial access updates
 
     // ✅ Case 1: Boolean (true / false)
@@ -32,6 +32,7 @@ export async function PUT(req) {
         applyIncrement: userAccessValue,
         applyGAP: userAccessValue,
         applyRPT: userAccessValue,
+        setSalary: userAccessValue, payslipHistory: userAccessValue, payslipGenerate: userAccessValue, monthlySetup: userAccessValue,
       };
     }
 
@@ -46,6 +47,7 @@ export async function PUT(req) {
         applyIncrement: !!userAccessValue.applyIncrement,
         applyGAP: !!userAccessValue.applyGAP,
         applyRPT: !!userAccessValue.applyRPT,
+        setSalary: !!userAccessValue.setSalary, payslipHistory: !!userAccessValue.payslipHistory, payslipGenerate: !!userAccessValue.payslipGenerate, monthlySetup: !!userAccessValue.monthlySetup,
       };
       // Force enabled = true (you requested it should always be true)
       enabled = true;
