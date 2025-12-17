@@ -1,11 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { FileText, Users, Settings } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 
-// Default profile image
 const DEFAULT_AVATAR = "/avatar.png";
 
 export default function Header({
@@ -13,29 +12,64 @@ export default function Header({
   userName = "Super Admin",
 }) {
   const router = useRouter();
-  const pathname = usePathname(); // Get current path
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [showCard, setShowCard] = useState(false);
   const [storedName, setStoredName] = useState(userName);
   const [profileImage, setProfileImage] = useState(DEFAULT_AVATAR);
 
-  const buttons = [
+  // 🚀 START OF PERMISSION LOGIC
+  const [navPermissions, setNavPermissions] = useState({
+    payslip: false,
+    generate: false,
+    setup: false,
+  });
+
+  useEffect(() => {
+    const accessData = JSON.parse(localStorage.getItem("userAccess") || "{}");
+    const formAccess = accessData.formAccess || [];
+    
+    // ✅ Dynamically get activeForm ID from localStorage
+    const activeFormId = localStorage.getItem("activeForm");
+
+    if (activeFormId && formAccess.length > 0) {
+      // ✅ Find the form object matching the activeForm ID
+      const currentForm = formAccess.find(
+        (f) => String(f.formId) === String(activeFormId)
+      );
+
+      if (currentForm) {
+        if (currentForm.fullAccess) {
+          setNavPermissions({ payslip: true, generate: true, setup: true });
+        } else if (currentForm.partialAccess?.enabled) {
+          const perms = currentForm.partialAccess.permissions || {};
+          setNavPermissions({
+            // Ensure these match the keys in your navPermissions state
+            payslip: perms.payslipHistory || false,
+            generate: perms.payslipGenerate || false,
+            setup: perms.monthlySetup || false,
+          });
+        }
+      }
+    }
+  }, []);
+  // 🚀 END OF PERMISSION LOGIC
+
+  const buttons = useMemo(() => [
     { key: "payslip", label: "Payslip", icon: FileText, route: "/main/Payslip" },
     { key: "generate", label: "Generate", icon: Users, route: "/main/Payslip-Generate" },
     { key: "setup", label: "Setup", icon: Settings, route: "/main/Payslip-Setup" },
-  ];
+  ], []);
 
-  // Set selected based on current route or default to "payslip"
   const [selected, setSelected] = useState(() => {
     const currentButton = buttons.find(btn => btn.route === pathname);
     return currentButton ? currentButton.key : "payslip";
   });
 
-  // Update selected on route change
   useEffect(() => {
     const currentButton = buttons.find(btn => btn.route === pathname);
     if (currentButton) setSelected(currentButton.key);
-  }, [pathname]);
+  }, [pathname, buttons]);
 
   const menuRef = useRef(null);
   const cardRef = useRef(null);
@@ -101,10 +135,7 @@ export default function Header({
         const ctx = canvas.getContext("2d");
 
         const { width: iw, height: ih } = img;
-        let sx = 0,
-          sy = 0,
-          sWidth = iw,
-          sHeight = ih;
+        let sx = 0, sy = 0, sWidth = iw, sHeight = ih;
 
         if (iw > ih) {
           sWidth = ih;
@@ -146,7 +177,6 @@ export default function Header({
   return (
     <header className="sticky top-0 z-10 bg-white shadow-md border-b border-gray-200">
       <div className="px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        {/* Title */}
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full bg-blue-500 animate-pulse"></div>
           <h2 className="text-2xl font-extrabold bg-gradient-to-r from-blue-600 to-indigo-500 bg-clip-text text-transparent">
@@ -154,7 +184,6 @@ export default function Header({
           </h2>
         </div>
 
-        {/* User */}
         <div className="relative" ref={menuRef}>
           <div className="flex items-center gap-3 group">
             <span
@@ -180,7 +209,6 @@ export default function Header({
             </div>
           </div>
 
-          {/* Dropdown */}
           {open && (
             <div className="absolute right-0 mt-3 w-44 bg-white rounded-xl shadow-lg border overflow-hidden">
               <button
@@ -192,7 +220,6 @@ export default function Header({
             </div>
           )}
 
-          {/* Profile Card */}
           {showCard && (
             <div
               ref={cardRef}
@@ -220,21 +247,25 @@ export default function Header({
         </div>
       </div>
 
-      {/* Modern Payslip Buttons */}
       {title === "Payslips" && (
         <div className="px-6 flex flex-wrap items-center gap-4 border-t border-gray-200 pt-3 pb-3">
           {buttons.map((btn) => {
             const Icon = btn.icon;
             const isActive = selected === btn.key;
+            // ✅ Button is enabled if permission state is true
+            const isEnabled = navPermissions[btn.key] === true;
 
             return (
               <button
                 key={btn.key}
+                disabled={!isEnabled}
                 onClick={() => handleButtonClick(btn.key, btn.route)}
                 className={`flex items-center gap-2 px-5 py-2 rounded-lg font-medium transition-all duration-300 shadow-sm
                   ${isActive
                     ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    : isEnabled 
+                      ? "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      : "bg-gray-200 text-gray-400 cursor-not-allowed opacity-50"
                   }`}
               >
                 <Icon size={18} />

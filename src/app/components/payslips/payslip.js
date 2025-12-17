@@ -326,6 +326,7 @@ export default function PayrollList() {
       "Nov",
       "Dec",
     ];
+    
     async function fetchInvoices() {
       setLoading(true);
       try {
