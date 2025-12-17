@@ -25,6 +25,7 @@ export default function Sidebar() {
   const [userID, setUserID] = useState("");
   const [openPerformance, setOpenPerformance] = useState(false);
   const [openPayroll, setOpenPayroll] = useState(false);
+  const [showAssetsManagement, setShowAssetsManagement] = useState(false);
 
   const [performanceButtonPermissions, setPerformanceButtonPermissions] =
     useState({
@@ -68,6 +69,35 @@ export default function Sidebar() {
           localStorage.getItem("userAccess") || "{}"
         );
         const formAccess = accessData.formAccess || [];
+
+        // 🚀 ASSETS MANAGEMENT PERMISSIONS
+        const assetsForm = data.find((f) => f.name === "Assets Management");
+        if (assetsForm) {
+          const access = formAccess.find(
+            (fa) => String(fa.formId) === String(assetsForm._id)
+          );
+
+          if (access) {
+            let shouldShow = false;
+
+            if (access.fullAccess) {
+              shouldShow = true;
+            } else if (access.partialAccess?.enabled) {
+              const perms = access.partialAccess.permissions || {};
+              
+              const relevantPerms = [
+                perms.view,
+                perms.edit,
+                perms.add,
+                perms.delete,
+              ];
+              
+              // 🚀 MODIFICATION HERE: Check if ALL relevant permissions are true
+              shouldShow = relevantPerms.every(Boolean); 
+            }
+            setShowAssetsManagement(shouldShow);
+          }
+        }
 
         // PERFORMANCE PERMISSIONS
         const performanceForm = data.find(
@@ -125,15 +155,19 @@ export default function Sidebar() {
               const perms = access.partialAccess?.permissions || {};
 
               setPayrollButtonPermissions({
-                setSalary: perms.applyKpi || false,
-                viewSalary: perms.view || false,
+                setSalary: perms.setSalary || false,
+                viewSalary: perms.payslipHistory || false,
                 showMenuIcon:
                   access.partialAccess?.enabled &&
-                  (perms.applyKpi || perms.view),
+                  (perms.payslipHistory) ,
               });
             }
           }
         }
+
+
+
+
       } catch (error) {
         console.error("❌ Error loading forms:", error);
       }
@@ -203,6 +237,11 @@ export default function Sidebar() {
         )
           return false;
 
+        // 🚀 3. ASSETS MANAGEMENT (Uses new dedicated state)
+          if (form.name === "Assets Management") {
+              return showAssetsManagement; // Use the pre-calculated state
+          }  
+
         return true;
       })
       .map((f) => {
@@ -248,6 +287,7 @@ export default function Sidebar() {
     currentUserRole,
     performanceButtonPermissions,
     payrollButtonPermissions,
+    showAssetsManagement,
   ]);
 
   const sidebarWidth = isCollapsed ? "w-17" : "w-68";

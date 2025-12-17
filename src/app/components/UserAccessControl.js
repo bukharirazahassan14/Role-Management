@@ -18,6 +18,13 @@ import {
   ChevronUp,
 } from "lucide-react";
 
+// NOTE: payslipPermissions array definition (used in renderUserAccess)
+const payslipPermissions = [
+  { key: "payslipHistory", label: "History" },
+  { key: "payslipGenerate", label: "Generate" },
+  { key: "monthlySetup", label: "Monthly Setup" },
+];
+
 const useSearchParams = () => {
   if (typeof window === "undefined") return new Map();
   return new URLSearchParams(window.location.search);
@@ -50,6 +57,12 @@ const NoDataState = ({ text, icon: Icon }) => (
   </div>
 );
 
+// FINAL FIX: Renamed the function to bypass the redeclaration error entirely.
+const areAllPermissionsEnabled = (perms, keys) => {
+  if (!perms || !keys || keys.length === 0) return false;
+  return keys.every(key => perms[key] === true);
+};
+
 export default function UserAccessControl() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -71,8 +84,10 @@ export default function UserAccessControl() {
     ACCESS_OPTIONS[0].level
   );
 
-  const [userAccess, setUserAccess] = useState({}); // Used for Dashboard AND Assets Management
-  const [assetAccess, setAssetAccess] = useState({});
+  // 🚀 UPDATED STATE: userAccess now tracks complex object for Dashboard
+  // { enabled: bool, type: string ('admin', 'user', 'hr', or null) }
+  const [userAccess, setUserAccess] = useState({}); 
+  const [assetAccess, setAssetAccess] = useState({}); // Simple boolean for Assets Management
   const [rolePermissionAccess, setRolePermissionAccess] = useState({});
   const [profilePermissionAccess, setProfilePermissionAccess] = useState({});
   const [reportPermissionAccess, setReportPermissionAccess] = useState({});
@@ -135,11 +150,7 @@ export default function UserAccessControl() {
     fetchAccessControls();
   }, []);
 
-  const checkAllPermissionsTrue = (perms, keys) => {
-  if (!perms || !keys || keys.length === 0) return false;
-  return keys.every(key => perms[key] === true);
-};
-
+  // 🚀 UPDATED: fetchUsersByRole
   const fetchUsersByRole = useCallback(async () => {
     if (!roleID) return setUsersInRole([]);
     setLoadingUsers(true);
@@ -155,12 +166,15 @@ export default function UserAccessControl() {
 
       setUsersInRole(data);
 
-      const initialAccess = {};
-      const assetAccessState = {};
+      const initialAccess = {}; // For Dashboard: { enabled: bool, type: string }
+      const assetAccessState = {}; // For Assets Management: boolean
       const roleAccess = {};
       const profileAccess = {};
       const reportAccess = {};
       const payrollAccess = {};
+      
+      // Default keys for simple forms (used for "All or Nothing" check on load)
+      const simpleFormKeys = ['view', 'edit', 'add', 'delete'];
 
       data.forEach((user) => {
         user.forms.forEach((form) => {
@@ -168,9 +182,11 @@ export default function UserAccessControl() {
 
           // Full Access
           if (form.fullAccess) {
-            // Dashboard & Assets Management (use simple boolean 'true' for full access)
-           if (formName === "Dashboard")
-              initialAccess[user.userId] = true; // Dashboard
+            
+            // --- Dashboard Full Access: Set to 'enabled' and default type ('admin') ---
+            if (formName === "Dashboard")
+              initialAccess[user.userId] = { enabled: true, type: 'admin' };
+              
             if (formName === "Assets Management")
               assetAccessState[user.userId] = true;
 
@@ -194,36 +210,62 @@ export default function UserAccessControl() {
                 edit: true,
                 add: true,
                 delete: true,
-                applyKpi: false,
-                applyIncrement: false,
-                applyGAP: false,
-                applyRPT: false,
+                applyKpi: true, 
+                applyIncrement: true, 
+                applyGAP: true, 
+                applyRPT: true, 
               };
             if (formName === "Payroll Setup")
               payrollAccess[user.userId] = {
-                setSalary: false,
+                setSalary: true,
                 payslipHistory: true,
-                payslipGenerate: false,
-                monthlySetup: false,
+                payslipGenerate: true,
+                monthlySetup: true,
               };
           }
 
           // Partial Access
           else if (form.partialAccess?.enabled) {
             const perms = form.partialAccess.permissions || {};
-            const hasAllAccess = Object.values(perms).every(Boolean);
-            const simpleFormKeys = ['view', 'edit', 'add', 'delete'];
+            
+            // --- FIX: Dashboard Partial Access: Read permissions for dashboard type ---
             if (formName === "Dashboard") {
-                initialAccess[user.userId] = checkAllPermissionsTrue(perms, simpleFormKeys);
+                // Check if any specific dashboard key is true
+                const isEnabled = perms.adminDashboard || perms.userDashboard || perms.hrDashboard;
+                let selectedType = null;
+                
+                // Determine the selected radio option
+                if (perms.adminDashboard) selectedType = 'admin';
+                else if (perms.userDashboard) selectedType = 'user';
+                else if (perms.hrDashboard) selectedType = 'hr';
+
+                initialAccess[user.userId] = {
+                    enabled: isEnabled || false,
+                    type: selectedType
+                };
             }
+            
+            // --- FIX: Assets Management Partial Access: Use "all true" check for single checkbox ---
             if (formName === "Assets Management") {
-                assetAccessState[user.userId] = checkAllPermissionsTrue(perms, simpleFormKeys); 
+                // Now using the renamed function: areAllPermissionsEnabled
+                assetAccessState[user.userId] = areAllPermissionsEnabled(perms, simpleFormKeys); 
             }
+
 
             if (formName === "Roles") roleAccess[user.userId] = { ...perms };
             if (formName === "Users") profileAccess[user.userId] = { ...perms };
             if (formName === "Performance Management")
-              reportAccess[user.userId] = { ...perms };
+              reportAccess[user.userId] = {
+                // Ensure all keys are present, defaulting to false if API misses them
+                view: perms.view || false,
+                edit: perms.edit || false,
+                add: perms.add || false,
+                delete: perms.delete || false,
+                applyKpi: perms.applyKpi || false,
+                applyIncrement: perms.applyIncrement || false,
+                applyGAP: perms.applyGAP || false,
+                applyRPT: perms.applyRPT || false,
+              };
             if (formName === "Payroll Setup")
               payrollAccess[user.userId] = {
                 setSalary: perms.setSalary || false,
@@ -235,8 +277,10 @@ export default function UserAccessControl() {
 
           // No Access
           else if (form.noAccess) {
+            // --- Dashboard No Access: Set to 'disabled' and no type ---
            if (formName === "Dashboard")
-              initialAccess[user.userId] = false; // Dashboard
+              initialAccess[user.userId] = { enabled: false, type: null };
+              
             if (formName === "Assets Management")
               assetAccessState[user.userId] = false;
 
@@ -283,6 +327,7 @@ export default function UserAccessControl() {
 
       // ✅ Determine Access Level for active tab (auto-select)
       if (activeTabName) {
+        // Find a representative user's form access for the active tab to set the main selector
         const selectedForm = data
           ?.flatMap((u) => u.forms || [])
           .find((f) => f.formName === activeTabName);
@@ -301,12 +346,13 @@ export default function UserAccessControl() {
         }));
       }
     } catch (error) {
-      console.error(error);
+      console.error("Error fetching users by role:", error);
       setUsersInRole([]);
     } finally {
       setLoadingUsers(false);
     }
   }, [roleID, activeTabName]);
+
 
   useEffect(() => {
     if (!roleID) return;
@@ -338,7 +384,51 @@ export default function UserAccessControl() {
     }));
   };
 
-  // --- CHECK CONDITIONS: Dashboard & Assets Management ---
+  // --- NEW DASHBOARD TOGGLE FUNCTIONS ---
+
+  /**
+   * Toggles the main enabled state of the dashboard access.
+   * If enabled, defaults to 'admin' type if none is set.
+   * If disabled, sets type to null.
+   */
+  const toggleDashboardMainAccess = (userId) => {
+    setUserAccess((prev) => {
+      const current = prev[userId] || { enabled: false, type: null };
+      const newEnabled = !current.enabled;
+
+      return {
+        ...prev,
+        [userId]: {
+          enabled: newEnabled,
+          // If enabling, keep the existing type (or default to 'admin'). If disabling, clear the type.
+          type: newEnabled ? (current.type || 'admin') : null, 
+        },
+      };
+    });
+  };
+
+  /**
+   * Sets the specific dashboard type. Automatically enables main access.
+   * If the currently selected type is clicked, it toggles off (sets to null).
+   */
+  const setDashboardType = (userId, type) => {
+    setUserAccess((prev) => {
+        const currentType = prev[userId]?.type;
+        const newType = currentType === type ? null : type; // Toggle off if already selected
+
+        return {
+            ...prev,
+            [userId]: {
+                // Enabled is true if a type is selected, false if toggled off (newType is null)
+                enabled: newType !== null, 
+                type: newType, 
+            },
+        };
+    });
+  };
+
+
+  // --- ACCESS CHECK CONDITIONS (Kept from Part A for renderUserAccess logic) ---
   const isAssetsOrDashboard =
     activeTabName === "Dashboard" || activeTabName === "Assets Management";
 
@@ -356,8 +446,10 @@ export default function UserAccessControl() {
     activeTabName === "Payroll Setup" && selectedAccessLevel === "Full Access";
 
   // Partial Access Checks
-  const shouldShowCheckboxes =
-    isAssetsOrDashboard && selectedAccessLevel === "Partial Access";
+  // NOTE: shouldShowCheckboxes is deprecated as Dashboard is now complex. Only use for Assets Management.
+  const shouldShowAssetsCheckboxes =
+    activeTabName === "Assets Management" && selectedAccessLevel === "Partial Access"; 
+    
   const shouldShowRolePermissions =
     activeTabName === "Roles" && selectedAccessLevel === "Partial Access";
   const shouldShowProfilePermissions =
@@ -382,10 +474,10 @@ export default function UserAccessControl() {
   const shouldShowRedX_Payroll =
     activeTabName === "Payroll Setup" && selectedAccessLevel === "No Access";
 
+
   const toggleCheckbox = (userId) => {
-    if (activeTabName === "Dashboard") {
-      setUserAccess((prev) => ({ ...prev, [userId]: !prev[userId] }));
-    } else if (activeTabName === "Assets Management") {
+    // Only used for Assets Management now
+    if (activeTabName === "Assets Management") {
       setAssetAccess((prev) => ({ ...prev, [userId]: !prev[userId] })); 
     }
   };
@@ -432,6 +524,81 @@ export default function UserAccessControl() {
 
   // --- Render User Access ---
   const renderUserAccess = (user) => {
+    
+    // 🚀 UPDATED DASHBOARD PARTIAL ACCESS DESIGN (Main Checkbox + Horizontal Buttons)
+    if (activeTabName === "Dashboard" && selectedAccessLevel === "Partial Access") {
+        const accessState = userAccess[user.userId] || { enabled: false, type: null };
+        const { enabled: mainEnabled, type: selectedType } = accessState;
+
+        const dashboardOptions = [
+            { key: 'admin', label: 'Admin' },
+            { key: 'hr', label: 'HR' },
+            { key: 'user', label: 'User' },
+        ];
+
+        return (
+            <div className="w-full flex flex-col items-end gap-3">
+                {/* 1. Main Enable Checkbox (Restored) */}
+                <div 
+                    className="flex items-center justify-between w-full max-w-sm px-4 py-2 bg-indigo-50 border border-indigo-200 rounded-lg cursor-pointer transition-shadow hover:shadow-md"
+                    onClick={(e) => {
+                        // Toggle main access only if click is not on the input itself
+                        if (e.target.type !== 'checkbox') {
+                            toggleDashboardMainAccess(user.userId);
+                        }
+                    }}
+                >
+                    <label className="text-sm font-bold text-indigo-700 select-none">
+                        Enable Dashboard Access
+                    </label>
+
+                    <input
+                        type="checkbox"
+                        checked={mainEnabled}
+                        onChange={() => toggleDashboardMainAccess(user.userId)}
+                        className="w-5 h-5 accent-indigo-600 cursor-pointer"
+                    />
+                </div>
+
+                {/* 2. Dashboard Type Selection (Horizontal Buttons) */}
+                <div 
+                    className={`flex items-center gap-3 justify-start p-3 bg-white rounded-xl border border-gray-200 transition-all duration-300 ${
+                        mainEnabled ? 'opacity-100 shadow-inner' : 'opacity-60 pointer-events-none bg-gray-100'
+                    }`}
+                >
+                                       
+                    {dashboardOptions.map(({ key, label }) => {
+                        const active = selectedType === key;
+
+                        return (
+                            <button
+                                key={key}
+                                onClick={() => setDashboardType(user.userId, key)}
+                                disabled={!mainEnabled} // Disabled when main toggle is off
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg 
+                                text-sm font-semibold transition-all duration-200 shadow-sm
+                                ${
+                                    active
+                                        ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                                        : "bg-gray-100 text-gray-600 border border-gray-300 hover:bg-indigo-50"
+                                }`}
+                            >
+                                <span>{label}</span>
+                                {/* Small indicator for selected type */}
+                                <span
+                                    className={`w-2 h-2 rounded-full ${
+                                        active ? "bg-green-300" : "bg-gray-400"
+                                    }`}
+                                />
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+    // --- END Dashboard Logic ---
+
     // No Access (Red X) - Covers Dashboard AND Assets Management
     if (shouldShowRedX) return <XCircle className="w-5 h-5 text-red-500" />;
     if (shouldShowRedX_Role)
@@ -455,19 +622,8 @@ export default function UserAccessControl() {
     if (shouldShowReportCheck)
       return <CheckCircle className="w-5 h-5 text-green-500" />;
 
-    // Partial Access - Dashboard (Simple Checkbox)
-    if (activeTabName === "Dashboard" && selectedAccessLevel === "Partial Access")
-      return (
-        <input
-          type="checkbox"
-          checked={userAccess[user.userId] || false} // Read from userAccess
-          onChange={() => toggleCheckbox(user.userId)}
-          className="w-5 h-5 accent-indigo-600 cursor-pointer"
-        />
-      );
-
     // Partial Access - Assets Management (Simple Checkbox)
-    if (activeTabName === "Assets Management" && selectedAccessLevel === "Partial Access") // <-- SEPARATED
+    if (shouldShowAssetsCheckboxes) 
       return (
         <input
           type="checkbox"
@@ -682,166 +838,155 @@ export default function UserAccessControl() {
           </div>
 
           {/* --- 2. Divider --- */}
-          {activeTabName === "Performance Management" &&
-            selectedAccessLevel === "Partial Access" && (
-              <div className="w-full h-px bg-indigo-100 mt-5 mb-5"></div>
-            )}
+          <div className="w-full h-px bg-indigo-100 mt-5 mb-5"></div>
+            
 
           {/* --- 3. Apply KPI Scoring Row --- */}
-          {activeTabName === "Performance Management" &&
-            selectedAccessLevel === "Partial Access" && (
-              <div
-                className="flex items-center justify-between cursor-pointer group w-full mb-2"
-                onClick={(e) => {
-                  // Prevent double trigger if user clicks checkbox
-                  if (e.target.type !== "checkbox") {
-                    toggleReportPermission(user.userId, "applyKpi");
-                  }
-                }}
-              >
-                <label
-                  htmlFor={`applyKpiScoring-${user.userId}`}
-                  className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
-                >
-                  <span className="inline-block bg-indigo-100 text-indigo-600 px-3 py-1 rounded-full text-[12px] font-extrabold">
-                    KPI
-                  </span>
-                  Enable PMS
-                </label>
+          <div
+            className="flex items-center justify-between cursor-pointer group w-full mb-2"
+            onClick={(e) => {
+              // Prevent double trigger if user clicks checkbox
+              if (e.target.type !== "checkbox") {
+                toggleReportPermission(user.userId, "applyKpi");
+              }
+            }}
+          >
+            <label
+              htmlFor={`applyKpiScoring-${user.userId}`}
+              className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
+            >
+              <span className="inline-block bg-indigo-100 text-indigo-600 px-3 py-1 rounded-full text-[12px] font-extrabold">
+                KPI
+              </span>
+              Enable PMS
+            </label>
 
-                <input
-                  type="checkbox"
-                  id={`applyKpiScoring-${user.userId}`}
-                  className="
-                  appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
-                  checked:bg-indigo-600 checked:border-indigo-600 
-                  hover:border-indigo-500 transition-all duration-200 
-                  cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
-                "
-                  checked={perms.applyKpi || false}
-                  onChange={() =>
-                    toggleReportPermission(user.userId, "applyKpi")
-                  }
-                />
-              </div>
-            )}
+            <input
+              type="checkbox"
+              id={`applyKpiScoring-${user.userId}`}
+              className="
+              appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
+              checked:bg-indigo-600 checked:border-indigo-600 
+              hover:border-indigo-500 transition-all duration-200 
+              cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
+            "
+              checked={perms.applyKpi || false}
+              onChange={() =>
+                toggleReportPermission(user.userId, "applyKpi")
+              }
+            />
+          </div>
+            
 
           {/* --- 3. Apply increment Row --- */}
-          {activeTabName === "Performance Management" &&
-            selectedAccessLevel === "Partial Access" && (
-              <div
-                className="flex items-center justify-between cursor-pointer group w-full"
-                onClick={(e) => {
-                  // Prevent double trigger if user clicks checkbox
-                  if (e.target.type !== "checkbox") {
-                    toggleReportPermission(user.userId, "applyIncrement");
-                  }
-                }}
-              >
-                <label
-                  htmlFor={`applyIncrement-${user.userId}`}
-                  className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
-                >
-                  <span className="inline-block bg-indigo-100 text-indigo-600 px-3 py-1 rounded-full text-[12px] font-extrabold">
-                    INC
-                  </span>
-                  Enable Increment
-                </label>
+          <div
+            className="flex items-center justify-between cursor-pointer group w-full"
+            onClick={(e) => {
+              // Prevent double trigger if user clicks checkbox
+              if (e.target.type !== "checkbox") {
+                toggleReportPermission(user.userId, "applyIncrement");
+              }
+            }}
+          >
+            <label
+              htmlFor={`applyIncrement-${user.userId}`}
+              className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
+            >
+              <span className="inline-block bg-indigo-100 text-indigo-600 px-3 py-1 rounded-full text-[12px] font-extrabold">
+                INC
+              </span>
+              Enable Increment
+            </label>
 
-                <input
-                  type="checkbox"
-                  id={`applyIncrement-${user.userId}`}
-                  className="
-                  appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
-                  checked:bg-indigo-600 checked:border-indigo-600 
-                  hover:border-indigo-500 transition-all duration-200 
-                  cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
-                "
-                  checked={perms.applyIncrement || false}
-                  onChange={() =>
-                    toggleReportPermission(user.userId, "applyIncrement")
-                  }
-                />
-              </div>
-            )}
+            <input
+              type="checkbox"
+              id={`applyIncrement-${user.userId}`}
+              className="
+              appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
+              checked:bg-indigo-600 checked:border-indigo-600 
+              hover:border-indigo-500 transition-all duration-200 
+              cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
+            "
+              checked={perms.applyIncrement || false}
+              onChange={() =>
+                toggleReportPermission(user.userId, "applyIncrement")
+              }
+            />
+          </div>
+            
 
           {/* --- 3. Apply Goal Setting --- */}
-          {activeTabName === "Performance Management" &&
-            selectedAccessLevel === "Partial Access" && (
-              <div
-                className="flex items-center justify-between cursor-pointer group w-full mt-2"
-                onClick={(e) => {
-                  // Prevent double trigger if user clicks checkbox
-                  if (e.target.type !== "checkbox") {
-                    toggleReportPermission(user.userId, "applyGAP");
-                  }
-                }}
-              >
-                <label
-                  htmlFor={`applyGAP-${user.userId}`}
-                  className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
-                >
-                  <span className="inline-block bg-indigo-100 text-indigo-600 px-2 py-1 rounded-full text-[12px] font-extrabold">
-                    GAP
-                  </span>
-                  Enable Goal Setting
-                </label>
+          <div
+            className="flex items-center justify-between cursor-pointer group w-full mt-2"
+            onClick={(e) => {
+              // Prevent double trigger if user clicks checkbox
+              if (e.target.type !== "checkbox") {
+                toggleReportPermission(user.userId, "applyGAP");
+              }
+            }}
+          >
+            <label
+              htmlFor={`applyGAP-${user.userId}`}
+              className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
+            >
+              <span className="inline-block bg-indigo-100 text-indigo-600 px-2 py-1 rounded-full text-[12px] font-extrabold">
+                GAP
+              </span>
+              Enable Goal Setting
+            </label>
 
-                <input
-                  type="checkbox"
-                  id={`applyGAP-${user.userId}`}
-                  className="
-                  appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
-                  checked:bg-indigo-600 checked:border-indigo-600 
-                  hover:border-indigo-500 transition-all duration-200 
-                  cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
-                "
-                  checked={perms.applyGAP || false}
-                  onChange={() =>
-                    toggleReportPermission(user.userId, "applyGAP")
-                  }
-                />
-              </div>
-            )}
+            <input
+              type="checkbox"
+              id={`applyGAP-${user.userId}`}
+              className="
+              appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
+              checked:bg-indigo-600 checked:border-indigo-600 
+              hover:border-indigo-500 transition-all duration-200 
+              cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
+            "
+              checked={perms.applyGAP || false}
+              onChange={() =>
+                toggleReportPermission(user.userId, "applyGAP")
+              }
+            />
+          </div>
+            
 
           {/* --- 3. Apply Performance Management Report --- */}
-          {activeTabName === "Performance Management" &&
-            selectedAccessLevel === "Partial Access" && (
-              <div
-                className="flex items-center justify-between cursor-pointer group w-full mt-2"
-                onClick={(e) => {
-                  // Prevent double trigger if user clicks checkbox
-                  if (e.target.type !== "checkbox") {
-                    toggleReportPermission(user.userId, "applyRPT");
-                  }
-                }}
-              >
-                <label
-                  htmlFor={`applyRPT-${user.userId}`}
-                  className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
-                >
-                  <span className="inline-block bg-indigo-100 text-indigo-600 px-2 py-1 rounded-full text-[12px] font-extrabold">
-                    RPT
-                  </span>
-                  Enable Report
-                </label>
+          <div
+            className="flex items-center justify-between cursor-pointer group w-full mt-2"
+            onClick={(e) => {
+              // Prevent double trigger if user clicks checkbox
+              if (e.target.type !== "checkbox") {
+                toggleReportPermission(user.userId, "applyRPT");
+              }
+            }}
+          >
+            <label
+              htmlFor={`applyRPT-${user.userId}`}
+              className="text-sm font-bold text-indigo-700 select-none flex items-center gap-2"
+            >
+              <span className="inline-block bg-indigo-100 text-indigo-600 px-2 py-1 rounded-full text-[12px] font-extrabold">
+                RPT
+              </span>
+              Enable Report
+            </label>
 
-                <input
-                  type="checkbox"
-                  id={`applyRPT-${user.userId}`}
-                  className="
-                  appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
-                  checked:bg-indigo-600 checked:border-indigo-600 
-                  hover:border-indigo-500 transition-all duration-200 
-                  cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
-                "
-                  checked={perms.applyRPT || false}
-                  onChange={() =>
-                    toggleReportPermission(user.userId, "applyRPT")
-                  }
-                />
-              </div>
-            )}
+            <input
+              type="checkbox"
+              id={`applyRPT-${user.userId}`}
+              className="
+              appearance-none w-5 h-5 border-2 border-indigo-400 rounded-md 
+              checked:bg-indigo-600 checked:border-indigo-600 
+              hover:border-indigo-500 transition-all duration-200 
+              cursor-pointer shadow-sm focus:ring-2 focus:ring-indigo-300
+            "
+              checked={perms.applyRPT || false}
+              onChange={() =>
+                toggleReportPermission(user.userId, "applyRPT")
+              }
+            />
+          </div>
         </div>
       );
     }
@@ -849,6 +994,8 @@ export default function UserAccessControl() {
     return null;
   };
 
+
+  // 🚀 UPDATED: handleUpdateAccess
   const handleUpdateAccess = async (userId) => {
     try {
       const activeForm = accessForms.find((f) => f.name === activeTabName);
@@ -857,28 +1004,77 @@ export default function UserAccessControl() {
 
       let accessMap = {};
       let userAccessValue;
+      let selectedAccess = selectedAccessLevel; // Default to the selected global level
 
-     if (activeTabName === "Dashboard") {
-        accessMap = userAccess;
-        userAccessValue = accessMap[userId] || false; // <--- Sending single boolean
-      } else if (activeTabName === "Assets Management") { 
+      // --- FIX & UPDATE: Logic for Dashboard (Main Checkbox + Horizontal Buttons) ---
+      if (activeTabName === "Dashboard") {
+        const accessState = userAccess[userId] || { enabled: false, type: null };
+        const { enabled, type } = accessState;
+
+        // Determine if Full Access is implicitly selected (if admin is selected AND the user selected Full Access globally)
+        // NOTE: The backend needs to know which global selector the user chose to update all users (Full/Partial/No).
+        // For individual updates, we derive the access level from the user's specific settings.
+        
+        // If not enabled, it's No Access.
+        if (!enabled || !type) { 
+            selectedAccess = "No Access";
+            userAccessValue = false; // Corresponds to `noAccess: true` on backend
+        } 
+        // If enabled and type is 'admin', treat it as full access for this user.
+        else if (type === 'admin') { 
+            selectedAccess = "Full Access";
+            userAccessValue = true; // Corresponds to `fullAccess: true` on backend
+        }
+        // If enabled but type is 'hr' or 'user', it's Partial Access.
+        else {
+            selectedAccess = "Partial Access";
+            // Partial access object
+            userAccessValue = {
+                view: enabled, 
+                edit: enabled,
+                add: enabled,
+                delete: enabled,
+                
+                // Only one of these will be true, based on 'type'
+                adminDashboard: type === 'admin',
+                userDashboard: type === 'user',
+                hrDashboard: type === 'hr',
+            };
+        }
+      } 
+      // --- Assets Management ---
+      else if (activeTabName === "Assets Management") { 
         accessMap = assetAccess;
-        userAccessValue = accessMap[userId] || false; // <--- Sending single boolean
+        userAccessValue = accessMap[userId] || false; 
+        
+        if (userAccessValue) {
+            selectedAccess = "Full Access"; 
+        } else {
+            selectedAccess = "No Access";
+        }
       } else if (activeTabName === "Roles") {
         accessMap = rolePermissionAccess;
         userAccessValue = accessMap[userId];
+        selectedAccess = areAllPermissionsEnabled(userAccessValue, ['view', 'edit', 'add', 'delete']) ? "Full Access" : "Partial Access";
       } else if (activeTabName === "Users") {
         accessMap = profilePermissionAccess;
         userAccessValue = accessMap[userId];
+        selectedAccess = areAllPermissionsEnabled(userAccessValue, ['view', 'edit', 'add', 'delete']) ? "Full Access" : "Partial Access";
       } else if (activeTabName === "Performance Management") {
         accessMap = reportPermissionAccess;
         userAccessValue = accessMap[userId];
+        // Complex logic to determine if it's "Full Access"
+        const reportKeys = ['view', 'edit', 'add', 'delete', 'applyKpi', 'applyIncrement', 'applyGAP', 'applyRPT'];
+        selectedAccess = areAllPermissionsEnabled(userAccessValue, reportKeys) ? "Full Access" : "Partial Access";
       } else if (activeTabName === "Payroll Setup") {
         accessMap = payrollPermissionAccess;
         userAccessValue = accessMap[userId];
+        const payrollKeys = ['setSalary', 'payslipHistory', 'payslipGenerate', 'monthlySetup'];
+        selectedAccess = areAllPermissionsEnabled(userAccessValue, payrollKeys) ? "Full Access" : "Partial Access";
       }
 
       console.log("🔍 Sending userAccess:", userAccessValue);
+      console.log("🔍 Calculated Access Level:", selectedAccess);
 
       const res = await fetch("/api/UserAccessControl/updatesingleaccess", {
         method: "PUT",
@@ -886,7 +1082,7 @@ export default function UserAccessControl() {
         body: JSON.stringify({
           formId,
           userIds,
-          selectedAccessLevel: "Partial Access",
+          selectedAccessLevel: selectedAccess, // Send the calculated level
           userAccessValue,
         }),
       });
@@ -914,7 +1110,7 @@ export default function UserAccessControl() {
         body: JSON.stringify({
           formId,
           userIds,
-          selectedAccessLevel,
+          selectedAccessLevel, // Uses the main selector value: "Full Access" or "No Access"
         }),
       });
 
@@ -923,6 +1119,8 @@ export default function UserAccessControl() {
 
       if (res.ok) {
         showToast("✅ Access levels updated successfully", "success");
+        // Refetch users to show updated status after full update
+        fetchUsersByRole(); 
       } else {
         showToast("❌ Failed to update access levels", "error");
       }
@@ -1157,15 +1355,10 @@ export default function UserAccessControl() {
 
                                   {/* 🔒 Access Controls + Update button only for Partial Access */}
                                   <div
-                                    // MODIFIED: Adjust layout to accommodate wide Payroll card
+                                    // MODIFIED: Adjust layout to accommodate wide Payroll/Dashboard card
                                     className={`${
-                                      activeTabName === "Payroll Setup" &&
+                                      (activeTabName === "Payroll Setup" || activeTabName === "Dashboard" || activeTabName === "Performance Management") &&
                                       selectedAccessLevel === "Partial Access"
-                                        ? "flex flex-col justify-center sm:justify-end items-center sm:items-end w-full sm:w-2/3 mt-3 sm:mt-0"
-                                        : activeTabName ===
-                                            "Performance Management" &&
-                                          selectedAccessLevel ===
-                                            "Partial Access"
                                         ? "flex flex-col justify-center sm:justify-end items-center sm:items-end w-full sm:w-2/3 mt-3 sm:mt-0"
                                         : "flex flex-wrap justify-center sm:justify-end items-center gap-4 w-full sm:w-2/3 mt-3 sm:mt-0"
                                     } gap-4`}

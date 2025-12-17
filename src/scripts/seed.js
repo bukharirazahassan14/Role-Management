@@ -35,8 +35,8 @@ async function seed() {
   // Create default user (Super Admin)
   const users = await User.insertMany([
     {
-      firstName: "Muhammad",
-      lastName: "Nabeekh",
+      firstName: "Nabeekh",
+      lastName: "Abid",
       primaryEmail: "admin@greyloops.com",
       secondaryEmail: "",
       fatherName: "",

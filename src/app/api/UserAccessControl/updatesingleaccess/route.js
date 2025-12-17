@@ -18,7 +18,7 @@ export async function PUT(req) {
     }
 
     // 🧠 Default permissions
-    let permissions = { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false, setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false };
+    let permissions = { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false, setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: false, hrDashboard: false };
     let enabled = true; // ✅ Always true for partial access updates
 
     // ✅ Case 1: Boolean (true / false)
@@ -33,6 +33,9 @@ export async function PUT(req) {
         applyGAP: userAccessValue,
         applyRPT: userAccessValue,
         setSalary: userAccessValue, payslipHistory: userAccessValue, payslipGenerate: userAccessValue, monthlySetup: userAccessValue,
+        adminDashboard: userAccessValue,
+        userDashboard: userAccessValue,
+        hrDashboard: userAccessValue,
       };
     }
 
@@ -48,6 +51,9 @@ export async function PUT(req) {
         applyGAP: !!userAccessValue.applyGAP,
         applyRPT: !!userAccessValue.applyRPT,
         setSalary: !!userAccessValue.setSalary, payslipHistory: !!userAccessValue.payslipHistory, payslipGenerate: !!userAccessValue.payslipGenerate, monthlySetup: !!userAccessValue.monthlySetup,
+        adminDashboard: !!userAccessValue.adminDashboard,
+                userDashboard: !!userAccessValue.userDashboard,
+                hrDashboard: !!userAccessValue.hrDashboard,
       };
       // Force enabled = true (you requested it should always be true)
       enabled = true;
