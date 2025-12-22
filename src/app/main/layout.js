@@ -49,6 +49,8 @@ export default function MainLayout({ children }) {
     ? "Assets"
     : pathname.includes("/Payslip")
     ? "Payslips"
+    : pathname.includes("/timesheet")
+    ? "Time Sheet"
     : pathname.includes("/UserProfile")
     ? isStaff
       ? "User Profile"

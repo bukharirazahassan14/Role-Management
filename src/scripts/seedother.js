@@ -182,10 +182,60 @@ export async function updateAssets() {
 }
 
 
+// Function to add "Assets" form to all users
+// ================================
+export async function updateAttendance() {
+  const db = await connectToDB();
+  const database = db.connection.db;
+
+  try {
+    // 1️⃣ Insert "Assets" form (without checking for existence)
+    const insertResult = await database.collection("accesscontrolform").insertOne({
+      name: "Attendance Management",
+      description: "Create and view detailed Attendance.",
+    });
+
+    const assetsFormId = insertResult.insertedId;
+    console.log("✅ 'Assets' form inserted into accesscontrolform!");
+
+    // 2️⃣ Update all users in useraccesscontrol
+    await database.collection("useraccesscontrol").updateMany(
+      {
+        "formAccess.formId": { $ne: assetsFormId },
+      },
+      {
+        $push: {
+          formAccess: {
+            formId: assetsFormId,
+            fullAccess: true,
+            noAccess: false,
+            partialAccess: {
+              enabled: false,
+              permissions: {
+                view: false,
+                edit: false,
+                add: false,
+                delete: false,
+                applyKpi: false,
+                applyIncrement: false,
+                applyGAP: false,
+                applyRPT: false,
+              },
+            },
+          },
+        },
+      }
+    );
+
+    console.log("✅ All useraccesscontrol records updated with 'Assets'!");
+  } catch (err) {
+    console.error("❌ updateAssets error:", err);
+  } finally {
+    await db.connection.close();
+    console.log("🔒 MongoDB connection closed");
+  }
+}
+
 //seedOther();
-
-updateAssets();
-
-//npm install react-icons
-//npm install framer-motion@^12.23.24
-//tttttttghpVMZpna8cfvUU7iOVnHTsLJrBk2kH981oY6Hntttttt
+//updateAssets();
+updateAttendance();

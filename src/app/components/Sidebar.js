@@ -12,6 +12,7 @@ import {
   Package,
   ChevronUp,
   ChevronDown,
+  Clock,
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 
@@ -38,6 +39,12 @@ export default function Sidebar() {
   const [payrollButtonPermissions, setPayrollButtonPermissions] = useState({
     setSalary: false,
     viewSalary: false,
+    showMenuIcon: false,
+  });
+
+  const [openAttendance, setOpenAttendance] = useState(false);
+  const [attendancePermissions, setAttendancePermissions] = useState({
+    timeSheet: false,
     showMenuIcon: false,
   });
 
@@ -84,16 +91,16 @@ export default function Sidebar() {
               shouldShow = true;
             } else if (access.partialAccess?.enabled) {
               const perms = access.partialAccess.permissions || {};
-              
+
               const relevantPerms = [
                 perms.view,
                 perms.edit,
                 perms.add,
                 perms.delete,
               ];
-              
+
               // 🚀 MODIFICATION HERE: Check if ALL relevant permissions are true
-              shouldShow = relevantPerms.every(Boolean); 
+              shouldShow = relevantPerms.every(Boolean);
             }
             setShowAssetsManagement(shouldShow);
           }
@@ -123,15 +130,13 @@ export default function Sidebar() {
               const gapAllowed = perms.applyGAP;
               const rptAllowed = perms.applyRPT;
 
-              const hasAnyPermission =
-                evalAllowed || gapAllowed || rptAllowed;
+              const hasAnyPermission = evalAllowed || gapAllowed || rptAllowed;
 
               setPerformanceButtonPermissions({
                 evaluation: evalAllowed,
                 goal: gapAllowed,
                 report: rptAllowed,
-                showMenuIcon:
-                  access.partialAccess?.enabled && hasAnyPermission,
+                showMenuIcon: access.partialAccess?.enabled && hasAnyPermission,
               });
             }
           }
@@ -158,16 +163,37 @@ export default function Sidebar() {
                 setSalary: perms.setSalary || false,
                 viewSalary: perms.payslipHistory || false,
                 showMenuIcon:
-                  access.partialAccess?.enabled &&
-                  (perms.payslipHistory) ,
+                  access.partialAccess?.enabled && perms.payslipHistory,
               });
             }
           }
         }
 
+        const attendanceForm = data.find(
+          (f) => f.name === "Attendance Management"
+        );
+        if (attendanceForm) {
+          const access = formAccess.find(
+            (fa) => String(fa.formId) === String(attendanceForm._id)
+          );
 
-
-
+          if (access) {
+            if (access.fullAccess) {
+              setAttendancePermissions({
+                timeSheet: true,
+                showMenuIcon: true,
+              });
+            } else {
+              const perms = access.partialAccess?.permissions || {};
+              // You can map specific DB permissions here if needed
+              // For now, we enable it if partial access is on
+              setAttendancePermissions({
+                timeSheet: perms.view || true,
+                showMenuIcon: access.partialAccess?.enabled,
+              });
+            }
+          }
+        }
       } catch (error) {
         console.error("❌ Error loading forms:", error);
       }
@@ -201,10 +227,19 @@ export default function Sidebar() {
       return;
     }
 
+    if (item.name === "Attendance Management" && !subPath) {
+      if (isCollapsed) {
+        router.replace("/main/timesheet");
+        return;
+      }
+      setOpenAttendance(!openAttendance);
+      return;
+    }
+
     router.replace(path);
   };
 
-  // BUILD NAV ITEMS + SUBMENU FLAGS
+// BUILD NAV ITEMS + SUBMENU FLAGS
   const navItems = useMemo(() => {
     if (forms.length === 0) return [];
 
@@ -237,18 +272,20 @@ export default function Sidebar() {
         )
           return false;
 
-        // 🚀 3. ASSETS MANAGEMENT (Uses new dedicated state)
-          if (form.name === "Assets Management") {
-              return showAssetsManagement; // Use the pre-calculated state
-          }  
+        // 🚀 ASSETS MANAGEMENT check
+        if (form.name === "Assets Management") {
+          return showAssetsManagement;
+        }
 
         return true;
       })
       .map((f) => {
         let path = f.name.toLowerCase().replace(/\s+/g, "");
 
+        // Path Overrides
         if (f.name === "Performance Management") path = "weeklyevaluation";
         if (f.name === "Assets Management") path = "Assets";
+        if (f.name === "Attendance Management") path = "timesheet"; // ✅ Link to your new page
 
         if (
           f.name === "Users" &&
@@ -262,10 +299,11 @@ export default function Sidebar() {
           name: f.name,
           href: `/main/${path}`,
 
-          // ⭐ SUBMENU FLAG FIX (IMPORTANT)
+          // ⭐ SUBMENU FLAG
           submenu:
-            f.name === "Performance Management" ||
-            f.name === "Payroll Setup",
+            f.name === "Performance Management" || 
+            f.name === "Payroll Setup" ||
+            f.name === "Attendance Management", // ✅ Enable submenu for Attendance
 
           icon:
             f.name === "Dashboard"
@@ -276,6 +314,8 @@ export default function Sidebar() {
               ? Users
               : f.name === "Payroll Setup"
               ? Wallet
+              : f.name === "Attendance Management" // ✅ Clock Icon
+              ? Clock
               : f.name === "Assets Management"
               ? Package
               : ClipboardCheck,
@@ -383,6 +423,12 @@ export default function Sidebar() {
                         ) : (
                           <ChevronDown size={18} />
                         )
+                      ) : item.name === "Attendance Management" ? ( // Add this
+                        openAttendance ? (
+                          <ChevronUp size={18} />
+                        ) : (
+                          <ChevronDown size={18} />
+                        )
                       ) : null}
                     </span>
                   )}
@@ -460,35 +506,54 @@ export default function Sidebar() {
                 )}
 
               {/* PAYROLL SUBMENU */}
-              {item.name === "Payroll Setup" &&
-                openPayroll &&
+              {item.name === "Payroll Setup" && openPayroll && !isCollapsed && (
+                <div className="ml-7 mt-2 space-y-2 border-l border-white/20 pl-4">
+                  {payrollButtonPermissions.setSalary && (
+                    <button
+                      onClick={() => handleItemClick(item, "setsalary")}
+                      className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
+                        activeItem === "setsalary"
+                          ? "bg-indigo-600 text-white"
+                          : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
+                      }`}
+                    >
+                      <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                      <span className="ml-2">Set Salary</span>
+                    </button>
+                  )}
+
+                  {payrollButtonPermissions.viewSalary && (
+                    <button
+                      onClick={() => handleItemClick(item, "Payslip")}
+                      className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
+                        activeItem === "viewsalary"
+                          ? "bg-indigo-600 text-white"
+                          : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
+                      }`}
+                    >
+                      <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                      <span className="ml-2">Payslips</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* ⭐ ADD ATTENDANCE SUBMENU ⭐ */}
+              {item.name === "Attendance Management" &&
+                openAttendance &&
                 !isCollapsed && (
                   <div className="ml-7 mt-2 space-y-2 border-l border-white/20 pl-4">
-                    {payrollButtonPermissions.setSalary && (
+                    {attendancePermissions.timeSheet && (
                       <button
-                        onClick={() => handleItemClick(item, "setsalary")}
+                        onClick={() => handleItemClick(item, "timesheet")}
                         className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                          activeItem === "setsalary"
+                          activeItem === "timesheet"
                             ? "bg-indigo-600 text-white"
                             : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
                         }`}
                       >
                         <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
-                        <span className="ml-2">Set Salary</span>
-                      </button>
-                    )}
-
-                    {payrollButtonPermissions.viewSalary && (
-                      <button
-                        onClick={() => handleItemClick(item, "Payslip")}
-                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                          activeItem === "viewsalary"
-                            ? "bg-indigo-600 text-white"
-                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                        }`}
-                      >
-                        <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
-                        <span className="ml-2">Payslips</span>
+                        <span className="ml-2">Time Sheet</span>
                       </button>
                     )}
                   </div>
