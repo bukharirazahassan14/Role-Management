@@ -1,90 +1,74 @@
-// app/api/attendance/checkIn/route.js
-
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
 
 export async function POST(req) {
   try {
     await connectToDB();
-
     const body = await req.json();
-    const { userId, checkinDatetime } = body;
+    
+    const { userId, timestamp, action, fetchHistory } = body;
 
-    if (!userId || !checkinDatetime) {
+    const attendanceCollection = mongoose.connection.db.collection("attendance");
+    const userObjId = new mongoose.Types.ObjectId(userId);
+
+    if (fetchHistory) {
+      const history = await attendanceCollection
+        .find({ userId: userObjId })
+        .sort({ date: -1 })
+        .limit(10)
+        .toArray();
+      return new Response(JSON.stringify(history), { status: 200 });
+    }
+
+    if (!userId || !timestamp || !action) {
       return new Response(JSON.stringify({ error: "Missing parameters" }), { status: 400 });
     }
 
-    const userObjId = new mongoose.Types.ObjectId(userId);
-    const passedTime = new Date(checkinDatetime);
-    
-    // Normalize date to PKT start of day (00:00:00)
-    const pktDateStart = new Date(passedTime);
+    const eventTime = new Date(timestamp);
+    const pktDateStart = new Date(eventTime);
     pktDateStart.setHours(0, 0, 0, 0);
 
-    const attendanceCollection = mongoose.connection.db.collection("attendance");
+    if (action === "checkin") {
+      await attendanceCollection.updateOne(
+        { userId: userObjId, date: pktDateStart },
+        {
+          $setOnInsert: {
+            userId: userObjId,
+            date: pktDateStart,
+            checkIn: eventTime,
+            checkOut: null,
+            totalHours: 0, // Initialize with 0 minutes
+            status: "Present",
+            created_at: new Date()
+          }
+        },
+        { upsert: true }
+      );
+} else if (action === "checkout") {
+      const record = await attendanceCollection.findOne({ userId: userObjId, date: pktDateStart });
+      
+      if (record && record.checkIn) {
+        const diffMs = eventTime - new Date(record.checkIn);
+        
+        // FIX: Use parseFloat and toFixed(2) to save accurate minutes
+        // This turns 61 seconds into 1.02 instead of just 1
+        const totalMinutes = parseFloat((diffMs / 60000).toFixed(2)); 
 
-    // 1️⃣ Perform Upsert: Create collection/record if not available
-    // $setOnInsert ensures we don't overwrite an existing check-in
-    await attendanceCollection.updateOne(
-      { userId: userObjId, date: pktDateStart },
-      {
-        $setOnInsert: {
-          userId: userObjId,
-          date: pktDateStart,
-          checkIn: passedTime,
-          checkOut: null,
-          totalHours: null,
-          status: "Present",
-          created_at: new Date() // Used to determine recordStatus
-        }
-      },
-      { upsert: true }
-    );
-
-    // 2️⃣ Aggregate: Confirm status and join User Details
-    const results = await attendanceCollection.aggregate([
-      {
-        $match: {
-          userId: userObjId,
-          date: pktDateStart
-        }
-      },
-      {
-        $lookup: {
-          from: "users",
-          localField: "userId",
-          foreignField: "_id",
-          as: "u"
-        }
-      },
-      { $unwind: "$u" },
-      {
-        $project: {
-          _id: 0,
-          recordStatus: {
-            $cond: {
-              if: { $gt: [{ $subtract: [new Date(), "$created_at"] }, 3000] },
-              then: 1,
-              else: 0
+        await attendanceCollection.updateOne(
+          { userId: userObjId, date: pktDateStart },
+          {
+            $set: {
+              checkOut: eventTime,
+              totalHours: totalMinutes // Now saves 1.02, 22.5, etc.
             }
-          },
-          checkIn: 1,
-          checkOut: 1,
-          totalHours: 1,
-          status: 1,
-          fullName: { $concat: ["$u.firstName", " ", "$u.lastName"] },
-          jd: "$u.jd"
-        }
+          }
+        );
       }
-    ]).toArray();
+    }
 
-    return new Response(JSON.stringify(results[0]), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
-
+    return new Response(JSON.stringify({ success: true, action }), { status: 200 });
   } catch (err) {
-    console.error("Check-in Error:", err);
+    console.error("API Error:", err);
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 }
