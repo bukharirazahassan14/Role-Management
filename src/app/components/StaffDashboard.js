@@ -1,18 +1,6 @@
-/**
- * ==============================================================================
- * 🚀 Staff Dashboard Component (Next.js/React)
- * ==============================================================================
- *
- * This file implements the Staff Dashboard page. It features:
- * 1. Data fetching from a local API endpoint on component mount.
- * 2. Three main columns for Profile/Stats, Score/Performance, and KPIs/Notifications.
- * 3. Several sub-components for displaying stylized information (Cards, Charts, Progress Bars).
- * 4. Dynamic styling and routing based on user data.
- */
-
-// --- 1. IMPORTS & HOOKS ---
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getServerTime } from "@/app/components/attendance/serverTime";
 
 // --- Lucide Icons ---
 import {
@@ -26,6 +14,9 @@ import {
   BellRing,
   Briefcase,
   Bell,
+  MapPin,
+  Square,
+  Play,
 } from "lucide-react";
 
 const Image = ({ src, alt, width, height, className, onError }) => (
@@ -60,14 +51,227 @@ const STATS_DATA = {
   attendancePercentage: 100,
 };
 
-const NOTIFICATIONS = [
-  // Example data — leave this empty `[]` to test the empty state
-  // { id: 1, text: "Quarterly review meeting scheduled for Oct 15.", time: "2h ago" },
-  // { id: 2, text: "Project Alpha milestone achieved.", time: "5h ago" },
-];
+// --- UPDATED ATTENDANCE CARD WITH 9H + OVERTIME LOGIC ---
+const AttendanceCard = () => {
+  const [isCheckedIn, setIsCheckedIn] = useState(false);
+  const [serverTime, setServerTime] = useState(null);
+  const [punchInTime, setPunchInTime] = useState(null);
+  const [punchOutTime, setPunchOutTime] = useState(null);
+  const [progress, setProgress] = useState(0);
+  const [workTimer, setWorkTimer] = useState({ h: "00", m: "00", s: "00" });
+  const [isLoading, setIsLoading] = useState(false);
+  // NEW STATE: Tracks if the shift is completely finished for today
+  const [isShiftFullCompleted, setIsShiftFullCompleted] = useState(false);
 
-// --- 3. UI COMPONENTS (Shared) ---
+  // 1. Initial Sync: Server Time & Restore Session from DB
+  useEffect(() => {
+    const initAttendance = async () => {
+      const storedId = localStorage.getItem("loginID");
+      
+      const data = await getServerTime();
+      const offset = data.timestamp - Date.now();
+      
+      const timer = setInterval(() => {
+        setServerTime(new Date(Date.now() + offset));
+      }, 1000);
 
+      if (storedId) {
+        try {
+          const res = await fetch("/api/attendance/checkIn", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: storedId, fetchHistory: true }),
+          });
+          const history = await res.json();
+          
+          const today = new Date(data.timestamp);
+          today.setHours(0,0,0,0);
+          
+          const activeRecord = history.find(r => 
+            new Date(r.date).getTime() === today.getTime()
+          );
+
+          if (activeRecord) {
+            setPunchInTime(new Date(activeRecord.checkIn));
+            if (activeRecord.checkOut) {
+              setPunchOutTime(new Date(activeRecord.checkOut));
+              setIsCheckedIn(false);
+              // UPDATE: If a checkout exists for today, lock the button
+              setIsShiftFullCompleted(true);
+            } else {
+              setIsCheckedIn(true);
+            }
+          }
+        } catch (err) {
+          console.error("Failed to restore session:", err);
+        }
+      }
+
+      return () => clearInterval(timer);
+    };
+    initAttendance();
+  }, []);
+
+  // 2. Live Stopwatch & Progress (No changes needed here)
+  useEffect(() => {
+    if (isCheckedIn && punchInTime && serverTime) {
+      const diffInMs = serverTime.getTime() - punchInTime.getTime();
+      const hours = Math.floor(diffInMs / (1000 * 60 * 60));
+      const minutes = Math.floor((diffInMs % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diffInMs % (1000 * 60)) / 1000);
+      
+      setWorkTimer({
+        h: String(hours).padStart(2, '0'),
+        m: String(minutes).padStart(2, '0'),
+        s: String(seconds).padStart(2, '0')
+      });
+
+      const nineHoursInMs = 9 * 60 * 60 * 1000;
+      setProgress((diffInMs / nineHoursInMs) * 100);
+    }
+  }, [isCheckedIn, punchInTime, serverTime]);
+
+  // 3. API Handlers
+  const handleToggleCheck = async () => {
+    const storedId = localStorage.getItem("loginID");
+    // UPDATE: Prevent action if shift is already completed
+    if (!storedId || isLoading || isShiftFullCompleted) return;
+
+    setIsLoading(true);
+    const action = isCheckedIn ? "checkout" : "checkin";
+    
+    try {
+      const { timestamp } = await getServerTime();
+      
+      const response = await fetch("/api/attendance/checkIn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: storedId,
+          timestamp: timestamp,
+          action: action,
+        }),
+      });
+
+      if (response.ok) {
+        if (action === "checkin") {
+          setPunchInTime(new Date(timestamp));
+          setPunchOutTime(null);
+          setIsCheckedIn(true);
+          setProgress(0);
+        } else {
+          setPunchOutTime(new Date(timestamp));
+          setIsCheckedIn(false);
+          // UPDATE: Lock the button immediately after successful checkout
+          setIsShiftFullCompleted(true);
+        }
+      }
+    } catch (e) {
+      console.error("Attendance API Error:", e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const formatPKTime = (date) => {
+    if (!date) return "--:-- --";
+    return date.toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase();
+  };
+
+  if (!serverTime) return <div className="h-80 bg-white rounded-3xl flex items-center justify-center text-slate-500 animate-pulse font-bold uppercase text-xs">Connecting...</div>;
+
+  const isOvertime = progress > 100;
+
+  return (
+    <div className="bg-white p-6 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col justify-between transition-all duration-300">
+      
+      <div className="flex justify-between items-start">
+        <div className="space-y-1">
+          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md tracking-tight uppercase ${
+            isShiftFullCompleted ? 'bg-gray-100 text-gray-500' : 
+            isCheckedIn ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-600'
+          }`}>
+            {isLoading ? "Processing..." : isShiftFullCompleted ? "Shift Closed" : (isCheckedIn ? (isOvertime ? "Overtime Active" : "On Clock") : "Standby Mode")}
+          </span>
+          <p className="text-[11px] font-bold text-slate-500 tracking-wide uppercase pl-0.5">
+            {serverTime.toLocaleDateString('en-PK', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Server PKT</p>
+          <p className="text-sm font-bold text-slate-700 tracking-tight">{formatPKTime(serverTime)}</p>
+        </div>
+      </div>
+
+      <div className="text-center py-2">
+        <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Duration Worked</h3>
+        
+        <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-col items-center min-w-[60px]">
+            <span className="text-5xl font-bold text-slate-800 tracking-tighter">{workTimer.h}</span>
+            <span className="text-[10px] font-black text-slate-500 uppercase">hrs</span>
+          </div>
+          <span className="text-3xl font-bold text-slate-300 mb-6">:</span>
+          <div className="flex flex-col items-center min-w-[60px]">
+            <span className="text-5xl font-bold text-slate-800 tracking-tighter">{workTimer.m}</span>
+            <span className="text-[10px] font-black text-slate-500 uppercase">min</span>
+          </div>
+          <span className="text-3xl font-bold text-slate-300 mb-6">:</span>
+          <div className="flex flex-col items-center min-w-[60px]">
+            <span className={`text-5xl font-bold tracking-tighter ${isCheckedIn ? 'text-teal-500' : 'text-slate-800'}`}>{workTimer.s}</span>
+            <span className="text-[10px] font-black text-slate-500 uppercase">sec</span>
+          </div>
+        </div>
+
+        <div className="mt-5 flex justify-center gap-8">
+          {punchInTime && (
+            <div className="flex flex-col items-center">
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Shift Start</span>
+              <span className="text-[11px] font-extrabold text-teal-600">{formatPKTime(punchInTime)}</span>
+            </div>
+          )}
+          {punchOutTime && !isCheckedIn && (
+            <div className="flex flex-col items-center border-l-2 border-slate-100 pl-8">
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Shift End</span>
+              <span className="text-[11px] font-extrabold text-rose-500">{formatPKTime(punchOutTime)}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <div className="flex justify-between items-end px-1">
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">9h Daily Goal</span>
+            <span className="text-[11px] font-black text-slate-700">{progress.toFixed(1)}%</span>
+          </div>
+          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden shadow-inner">
+            <div
+              className={`h-full transition-all duration-700 ease-out ${isOvertime ? "bg-orange-500" : "bg-[#26C6B2]"}`}
+              style={{ width: `${Math.min(progress, 100)}%` }}
+            ></div>
+          </div>
+        </div>
+        
+        {/* UPDATED BUTTON: Includes isShiftFullCompleted logic */}
+        <button
+          disabled={isLoading || isShiftFullCompleted}
+          onClick={handleToggleCheck}
+          className={`w-full py-3.5 rounded-2xl font-black text-[12px] uppercase tracking-[0.15em] flex items-center justify-center gap-2 transition-all duration-300 shadow-xl ${
+            isLoading || isShiftFullCompleted ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none" :
+            isCheckedIn 
+              ? "bg-rose-500 text-white shadow-rose-200" 
+              : "bg-[#26C6B2] text-white shadow-teal-200"
+          } hover:brightness-110 active:scale-[0.97]`}
+        >
+          {isLoading ? "Syncing..." : 
+           isShiftFullCompleted ? "Shift Finished" : 
+           isCheckedIn ? <><Square className="h-3.5 w-3.5 fill-current" /> Finish Shift</> : <><Play className="h-3.5 w-3.5 fill-current" /> Start Shift</>}
+        </button>
+      </div>
+    </div>
+  );
+};
 // --- Circular Progress Bar Component (Reused for StatCards) ---
 const CircularProgressBar = ({ percentage, color }) => {
   const safePercentage = Math.max(
@@ -523,52 +727,6 @@ const KpiBreakdownCard = ({ data, staffData }) => {
   );
 };
 
-// --- Notifications Card Component ---
-const NotificationCard = ({ notifications }) => (
-  <div className="bg-white p-4 h-80 rounded-3xl shadow-2xl border-t-4 border-indigo-500 transition-all duration-300 hover:shadow-3xl">
-    {/* Header */}
-    <h2 className="text-xl font-extrabold text-gray-900 mb-4 flex items-center gap-3 border-b pb-3 border-gray-100">
-      <BellRing className="h-6 w-6 text-indigo-600" />
-      Notifications
-    </h2>
-
-    {/* Scrollable area */}
-    <div className="space-y-3 h-51 overflow-y-auto pr-1.5">
-      {notifications.length > 0 ? (
-        notifications.map((note) => (
-          <div
-            key={note.id}
-            className="flex items-start p-3 rounded-xl transition-all duration-300 bg-gray-50 hover:bg-indigo-50 cursor-pointer border-l-4 border-gray-100 hover:border-indigo-400 group"
-          >
-            <div className="flex-shrink-0 pt-0.5 mr-3">
-              <div className="h-2 w-2 rounded-full bg-indigo-500 group-hover:bg-indigo-700 shadow-sm"></div>
-            </div>
-
-            <div className="flex-grow">
-              <p className="text-sm font-semibold text-gray-800 leading-snug">
-                {note.text}
-              </p>
-              <span className="text-xs text-gray-500 mt-0.5 block">
-                {note.time}
-              </span>
-            </div>
-
-            <ArrowRight className="h-4 w-4 text-gray-400 opacity-0 group-hover:opacity-100 group-hover:text-indigo-500 transition-all ml-2" />
-          </div>
-        ))
-      ) : (
-        // --- Empty State Message ---
-        <div className="flex flex-col items-center justify-center h-48 text-gray-400 bg-gray-50 rounded-2xl border border-dashed border-indigo-200">
-          <Bell className="h-10 w-10 mb-2 text-indigo-300" />
-          <p className="text-sm font-medium text-gray-600">
-            You’re all caught up — no new notifications.
-          </p>
-        </div>
-      )}
-    </div>
-  </div>
-);
-
 // --- 5. MAIN STAFF DASHBOARD COMPONENT ---
 export default function StaffDashboard() {
   const [staffData, setStaffData] = useState(null);
@@ -682,11 +840,9 @@ export default function StaffDashboard() {
               className="flex-grow"
             />
           </div>
-          {/* Column 3: KPI Breakdown and Notifications */}
+          {/* Column 3: Attendance & KPIs */}
           <div className="space-y-4 flex flex-col">
-            {" "}
-            {/* Reduced spacing */}
-            <NotificationCard notifications={NOTIFICATIONS} />
+            <AttendanceCard /> {/* <--- Put here instead of NotificationCard */}
             <KpiBreakdownCard
               data={staffData.scoringRates || []}
               staffData={staffData}
