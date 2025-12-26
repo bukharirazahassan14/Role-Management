@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useCallback } from "react";
+import React, { useEffect, useCallback, useState } from "react";
 import {
   CheckCircle2,
   XCircle,
@@ -12,7 +12,6 @@ import {
   CircleDot,
   RefreshCw,
   ChevronRight,
-  FileText,
   Calendar,
 } from "lucide-react";
 import { getServerTime } from "@/app/components/attendance/serverTime";
@@ -39,17 +38,33 @@ export default function EmployeeView({
   setWorkingHours,
   userProfile, // From Parent
 }) {
-  
-  // ✅ FIXED HELPER: Strictly removes trailing zeros (e.g., 4.50 -> 4.5)
+  // ✅ Date Filter State
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+
+  // ✅ Initialize default dates from Server Time
+  useEffect(() => {
+    const initializeDates = async () => {
+      try {
+        const { timestamp } = await getServerTime();
+        const today = new Date(timestamp).toISOString().split("T")[0];
+        setFromDate(today);
+        setToDate(today);
+      } catch (error) {
+        console.error("Error setting initial server dates:", error);
+      }
+    };
+    initializeDates();
+  }, []);
+
+  // ✅ Helper: Format time correctly
   const formatSmartTime = (totalMinutes) => {
     if (!totalMinutes || totalMinutes <= 0) return "0 hours";
-
     if (totalMinutes < 60) {
       return `${Math.round(totalMinutes)} mins`;
     } else {
-      // Number() + toFixed(1) is the key to turning 4.50 into 4.5
       const hrs = Number((totalMinutes / 60).toFixed(1));
-      return `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
+      return `${hrs} ${hrs === 1 ? "hour" : "hours"}`;
     }
   };
 
@@ -57,6 +72,7 @@ export default function EmployeeView({
     const storedId = localStorage.getItem("loginID");
     if (!storedId) return;
 
+    setIsLoading(true);
     try {
       const { timestamp } = await getServerTime();
 
@@ -67,16 +83,32 @@ export default function EmployeeView({
           userId: storedId,
           checkinDatetime: new Date(timestamp),
           fetchHistory: true,
+          fromDate: fromDate,
+          toDate: toDate,
         }),
       });
 
       const data = await response.json();
+      
+      if (response.ok && (!data || (Array.isArray(data) && data.length === 0))) {
+        setHistory([]);
+        return;
+      }
+
       const recordsArray = Array.isArray(data) ? data : [data];
 
       if (response.ok && recordsArray.length > 0) {
         const formattedHistory = recordsArray.map((record, i) => {
           const cIn = record.checkIn ? new Date(record.checkIn) : null;
           const cOut = record.checkOut ? new Date(record.checkOut) : null;
+
+          // Mapping logic for categorization
+          let category = "present";
+          const lowerStatus = record.status?.toLowerCase() || "";
+          
+          if (lowerStatus === "absent") category = "absent";
+          else if (lowerStatus === "half day") category = "halfday";
+          else if (lowerStatus === "late") category = "late";
 
           return {
             id: record._id?.$oid || i,
@@ -102,28 +134,29 @@ export default function EmployeeView({
                     : "Active"
                 }`
               : "---",
-            // ✅ FORCING SMART FORMAT HERE FOR ACTIVITY LIST
             hours: record.totalHours ? formatSmartTime(record.totalHours) : "",
             rawMinutes: record.totalHours || 0,
             status: record.status || "Present",
-            type:
-              record.status?.toLowerCase() === "absent" ? "absent" : "present",
+            type: category, // Using dynamic category here
           };
         });
         setHistory(formattedHistory);
+      } else {
+        setHistory([]);
       }
     } catch (error) {
       console.error("Failed to fetch history:", error);
+      setHistory([]);
     } finally {
       setIsLoading(false);
     }
-  }, [setIsLoading, setHistory]);
+  }, [setIsLoading, setHistory, fromDate, toDate]);
 
   useEffect(() => {
-    if (history.length === 0) {
+    if (fromDate && toDate) {
       fetchRecords();
     }
-  }, [fetchRecords, history.length]);
+  }, [fromDate, toDate, fetchRecords]);
 
   const handleCheckIn = async () => {
     const storedId = localStorage.getItem("loginID");
@@ -132,7 +165,6 @@ export default function EmployeeView({
     setIsLoading(true);
     try {
       const { timestamp } = await getServerTime();
-      
       const response = await fetch("/api/attendance/checkIn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -194,28 +226,57 @@ export default function EmployeeView({
   return (
     <div className="space-y-10">
       {/* TOP STATS CARDS */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {[
-          { label: "Present", val: history.filter((h) => h.type === "present").length.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50/60", border: "border-emerald-100" },
-          { label: "Absent", val: history.filter((h) => h.type === "absent").length.toString(), icon: XCircle, color: "text-rose-600", bg: "bg-rose-50/60", border: "border-rose-100" },
-          { label: "Half Days", val: "0", icon: Clock, color: "text-amber-600", bg: "bg-amber-50/60", border: "border-amber-100" },
-          { label: "Late", val: "0", icon: AlertTriangle, color: "text-orange-600", bg: "bg-orange-50/60", border: "border-orange-100" },
-          {
-            label: "Total Work",
-            val: formatSmartTime(history.reduce((acc, curr) => acc + (curr.rawMinutes || 0), 0)),
-            suffix: "",
-            icon: TrendingUp,
-            color: "text-indigo-600",
-            bg: "bg-indigo-50/60",
-            border: "border-indigo-100",
+          { 
+            label: "Present", 
+            val: history.filter((h) => h.type === "present").length.toString(), 
+            icon: CheckCircle2, 
+            color: "text-emerald-600", 
+            bg: "bg-emerald-50/60", 
+            border: "border-emerald-100" 
+          },
+          { 
+            label: "Absent", 
+            val: history.filter((h) => h.type === "absent").length.toString(), 
+            icon: XCircle, 
+            color: "text-rose-600", 
+            bg: "bg-rose-50/60", 
+            border: "border-rose-100" 
+          },
+          { 
+            label: "Half Days", 
+            val: history.filter((h) => h.type === "halfday").length.toString(), 
+            icon: Clock, 
+            color: "text-amber-600", 
+            bg: "bg-amber-50/60", 
+            border: "border-amber-100" 
+          },
+          { 
+            label: "Late", 
+            val: history.filter((h) => h.type === "late").length.toString(), 
+            icon: AlertTriangle, 
+            color: "text-orange-600", 
+            bg: "bg-orange-50/60", 
+            border: "border-orange-100" 
+          },
+          { 
+            label: "Total Work", 
+            val: formatSmartTime(history.reduce((acc, curr) => acc + (curr.rawMinutes || 0), 0)), 
+            icon: TrendingUp, 
+            color: "text-indigo-600", 
+            bg: "bg-indigo-50/60", 
+            border: "border-indigo-100" 
           },
         ].map((s, i) => (
-          <div key={i} className={`flex flex-col items-center p-6 rounded-[28px] border-2 shadow-sm transition-all duration-300 hover:shadow-md ${s.bg} ${s.border}`}>
-            <div className={`w-12 h-12 rounded-2xl bg-white flex items-center justify-center ${s.color} mb-4 shadow-sm`}><s.icon size={22} strokeWidth={2.5} /></div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-xl font-bold text-slate-800 tracking-tight leading-none text-center">{s.val}</span>
+          <div key={i} className={`flex items-center gap-4 p-4 rounded-[22px] border shadow-sm transition-all duration-300 hover:shadow-md hover:bg-white group ${s.bg} ${s.border}`}>
+            <div className={`flex-shrink-0 w-10 h-10 rounded-xl bg-white flex items-center justify-center ${s.color} shadow-sm group-hover:scale-110 transition-transform`}>
+              <s.icon size={18} strokeWidth={2.5} />
             </div>
-            <p className="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-[0.15em]">{s.label}</p>
+            <div className="flex flex-col min-w-0">
+              <span className="text-lg md:text-xl font-black text-slate-800 leading-tight tracking-tight truncate">{s.val || 0}</span>
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest truncate">{s.label}</p>
+            </div>
           </div>
         ))}
       </div>
@@ -264,10 +325,7 @@ export default function EmployeeView({
                 ) : shiftEnded ? (
                   <>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 mb-0.5">Total Duration</span>
-                    <span className="text-sm font-bold text-slate-800">
-                      {/* ✅ Fixed for Left Side */}
-                      {formatSmartTime(parseFloat(decimalHours || 0) * 60)}
-                    </span>
+                    <span className="text-sm font-bold text-slate-800">{formatSmartTime(parseFloat(decimalHours || 0) * 60)}</span>
                   </>
                 ) : <span className="text-[11px] font-semibold text-slate-400 italic">No activity recorded today</span>}
               </div>
@@ -280,39 +338,86 @@ export default function EmployeeView({
           </div>
         </div>
 
+        {/* RIGHT COLUMN */}
         <div className="lg:col-span-7">
           <div className="bg-white p-8 rounded-[48px] border border-slate-100 shadow-[0_20px_60px_rgb(0,0,0,0.03)] flex flex-col h-[760px]">
-            <div className="flex items-center justify-between mb-10">
-              <div className="flex p-1.5 bg-slate-50 rounded-[22px]">
-                <button onClick={() => setActiveTab("activity")} className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "activity" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-400"}`}>Activity</button>
-                <button onClick={() => setActiveTab("regularization")} className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "regularization" ? "bg-white text-amber-600 shadow-sm" : "text-slate-400"}`}>Regularization</button>
+            <div className="flex flex-col gap-6 mb-8">
+              <div className="flex items-center justify-between">
+                <div className="flex p-1.5 bg-slate-50 rounded-[22px]">
+                  <button onClick={() => setActiveTab("activity")} className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "activity" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-400"}`}>Activity</button>
+                  <button onClick={() => setActiveTab("regularization")} className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "regularization" ? "bg-white text-amber-600 shadow-sm" : "text-slate-400"}`}>Regularization</button>
+                </div>
               </div>
-              <button onClick={fetchRecords} className="w-12 h-12 rounded-2xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 transition-all"><RefreshCw size={18} className={isLoading ? "animate-spin text-indigo-500" : ""} /></button>
+
+              <div className="flex items-center bg-slate-50/80 p-2 rounded-[24px] border border-slate-100 gap-2">
+                <div className="flex-1 flex items-center px-4 py-2 bg-white rounded-[18px] shadow-sm border border-slate-50">
+                   <Calendar size={16} className="text-indigo-500 mr-3" />
+                   <div className="flex flex-col flex-1">
+                      <span className="text-[8px] font-black uppercase text-slate-400 leading-none mb-1">From Date</span>
+                      <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="text-[12px] font-bold text-slate-700 outline-none bg-transparent w-full cursor-pointer" />
+                   </div>
+                </div>
+                <div className="h-8 w-[1px] bg-slate-200" />
+                <div className="flex-1 flex items-center px-4 py-2 bg-white rounded-[18px] shadow-sm border border-slate-50">
+                   <div className="flex flex-col flex-1">
+                      <span className="text-[8px] font-black uppercase text-slate-400 leading-none mb-1">To Date</span>
+                      <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="text-[12px] font-bold text-slate-700 outline-none bg-transparent w-full cursor-pointer" />
+                   </div>
+                </div>
+              </div>
             </div>
 
             <div className="flex-grow overflow-y-auto pr-3 space-y-4 hide-scrollbar">
               {isLoading ? (
-                <div className="flex flex-col items-center justify-center h-full gap-4"><div className="w-10 h-10 border-4 border-slate-100 border-t-indigo-500 rounded-full animate-spin" /></div>
+                <div className="flex flex-col items-center justify-center h-full gap-4">
+                  <div className="w-10 h-10 border-4 border-slate-100 border-t-indigo-500 rounded-full animate-spin" />
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Searching records...</p>
+                </div>
               ) : activeTab === "activity" ? (
-                history.length > 0 ? history.map((h, i) => (
-                  <div key={i} className={`p-5 rounded-[24px] border-2 transition-all duration-300 flex items-center justify-between shadow-sm ${h.type === "present" ? "bg-emerald-50/50 border-emerald-100/60" : "bg-rose-50/50 border-rose-100/60"}`}>
-                    <div className="flex items-center gap-5">
-                      <div className={`w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-sm ${h.type === "present" ? "text-emerald-500" : "text-rose-500"}`}>{h.type === "present" ? <CheckCircle2 size={20} /> : <XCircle size={20} />}</div>
-                      <div>
-                        <h6 className="text-[14px] font-bold text-slate-800 tracking-tight">{h.date}</h6>
-                        <p className="text-[11px] font-semibold text-slate-500 mt-0.5">{h.time}</p>
+                history.length > 0 ? (
+                  history.map((h, i) => {
+                    // Dynamic coloring for history list based on type
+                    const isPresent = h.type === "present";
+                    const isAbsent = h.type === "absent";
+                    const isHalfDay = h.type === "halfday";
+                    const isLate = h.type === "late";
+
+                    return (
+                      <div key={i} className={`p-5 rounded-[24px] border-2 transition-all duration-300 flex items-center justify-between shadow-sm hover:border-indigo-100 
+                        ${isPresent ? "bg-emerald-50/50 border-emerald-100/60" : 
+                          isAbsent ? "bg-rose-50/50 border-rose-100/60" : 
+                          isHalfDay ? "bg-amber-50/50 border-amber-100/60" : 
+                          isLate ? "bg-orange-50/50 border-orange-100/60" : "bg-slate-50 border-slate-100"}`}>
+                        <div className="flex items-center gap-5">
+                          <div className={`w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-sm 
+                            ${isPresent ? "text-emerald-500" : isAbsent ? "text-rose-500" : "text-amber-500"}`}>
+                            {isAbsent ? <XCircle size={20} /> : isHalfDay ? <Clock size={20} /> : <CheckCircle2 size={20} />}
+                          </div>
+                          <div>
+                            <h6 className="text-[14px] font-bold text-slate-800 tracking-tight">{h.date}</h6>
+                            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">{h.time}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-8">
+                          {h.hours && <span className="text-[13px] font-black text-slate-700 tabular-nums">{h.hours}</span>}
+                          <span className={`min-w-[90px] text-center py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border bg-white shadow-sm 
+                            ${isPresent ? "text-emerald-600 border-emerald-100" : 
+                              isAbsent ? "text-rose-600 border-rose-100" : 
+                              isHalfDay ? "text-amber-600 border-amber-100" : "text-orange-600 border-orange-100"}`}>
+                            {h.status}
+                          </span>
+                          <ChevronRight size={18} className="text-slate-300" />
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-8">
-                      {/* ✅ FIXED RIGHT SIDE ACTIVITY LIST TIME (4.5 hours) */}
-                      {h.hours && <span className="text-[13px] font-black text-slate-700 tabular-nums">{h.hours}</span>}
-                      <span className={`min-w-[90px] text-center py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border bg-white shadow-sm ${h.type === "present" ? "text-emerald-600 border-emerald-100" : "text-rose-600 border-rose-100"}`}>{h.status}</span>
-                      <ChevronRight size={18} className="text-slate-300" />
-                    </div>
+                    );
+                  })
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-full text-center py-20 text-slate-400 gap-3">
+                    <Calendar className="text-slate-200" size={48} />
+                    <p className="text-sm font-semibold">No activity found for these dates</p>
                   </div>
-                )) : <div className="text-center py-20 text-slate-400 text-sm font-medium">No activity records found</div>
+                )
               ) : (
-                /* Regularization Logic remains same */
                 regRequests?.map((req, i) => (
                   <div key={req.id || i} className="p-4 bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col gap-2.5 mb-3">
                     <div className="flex items-center justify-between">

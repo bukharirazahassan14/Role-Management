@@ -1,5 +1,5 @@
 "use client";
-
+import { getServerTime } from "@/app/components/attendance/serverTime";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   CheckCircle2,
@@ -7,7 +7,6 @@ import {
   Users,
   AlertTriangle,
   Clock,
-  TrendingUp,
   Search,
   Check,
   X,
@@ -16,12 +15,13 @@ import {
   RefreshCw,
   Save,
   ArrowRight,
-  Bell,
   Timer,
   Plane,
   Zap,
   LogOut,
   Fingerprint,
+  Trash2,
+  Download,
 } from "lucide-react";
 
 export default function AdminTimeSheet() {
@@ -31,22 +31,41 @@ export default function AdminTimeSheet() {
   const [regularizationRequests, setRegularizationRequests] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+
   const [stats, setStats] = useState({
     present: 0,
     absent: 0,
     halfDay: 0,
     late: 0,
     employees: 0,
+    onTime: 0,
+    onLeave: 0,
+    overtime: 0,
+    earlyExit: 0,
+    missedOut: 0,
   });
 
-  // ✅ Modern Toast State
   const [toast, setToast] = useState({
     show: false,
     message: "",
     type: "success",
   });
 
-  // ✅ Toast Trigger Function
+  // --- UI Style Map for Statuses ---
+  const statusStyles = {
+    present: "text-emerald-600 border-emerald-100 bg-emerald-50/30",
+    absent: "text-rose-600 border-rose-100 bg-rose-50/30",
+    late: "text-orange-600 border-orange-100 bg-orange-50/30",
+    halfday: "text-amber-600 border-amber-100 bg-amber-50/30",
+    ontime: "text-cyan-600 border-cyan-100 bg-cyan-50/30",
+    onleave: "text-blue-600 border-blue-100 bg-blue-50/30",
+    overtime: "text-indigo-600 border-indigo-100 bg-indigo-50/30",
+    earlyleaver: "text-pink-600 border-pink-100 bg-pink-50/30",
+    missedout: "text-slate-500 border-slate-200 bg-slate-50/30",
+  };
+
   const showToast = (message, type = "success") => {
     setToast({ show: true, message, type });
     setTimeout(
@@ -85,6 +104,7 @@ export default function AdminTimeSheet() {
           }`.trim();
           return {
             id: item._id,
+            userId: item.userId,
             name: fullName || "Employee",
             dept: item.user?.jd || "Staff",
             date: new Date(item.date).toLocaleDateString("en-GB", {
@@ -120,14 +140,6 @@ export default function AdminTimeSheet() {
 
         setAttendanceData(formattedHistory);
         setRegularizationRequests(data.regularization || []);
-
-        setStats({
-          present: formattedHistory.filter((h) => h.type === "present").length,
-          absent: formattedHistory.filter((h) => h.type === "absent").length,
-          halfDay: formattedHistory.filter((h) => h.type === "halfday").length,
-          late: formattedHistory.filter((h) => h.type === "late").length,
-          employees: new Set(data.history.map((h) => h.userId)).size,
-        });
       }
     } catch (error) {
       console.error(error);
@@ -137,10 +149,19 @@ export default function AdminTimeSheet() {
   }, []);
 
   useEffect(() => {
+    const initServerTime = async () => {
+      const timeData = await getServerTime();
+      const today = timeData.fullPkt.split("T")[0];
+      setFromDate(today);
+      setToDate(today);
+    };
+    initServerTime();
+  }, []);
+
+  useEffect(() => {
     fetchAdminData();
   }, [fetchAdminData]);
 
-  // ✅ Recalculate Logic with Validation
   const calculateNewHours = (inStr, outStr) => {
     const parseTime = (str) => {
       const match = str.match(/(\d+):(\d+)\s*(AM|PM)/i);
@@ -167,7 +188,21 @@ export default function AdminTimeSheet() {
     setAttendanceData((prev) =>
       prev.map((row) => {
         if (row.id === id) {
-          const updatedRow = { ...row, [field]: value };
+          let updatedRow = { ...row, [field]: value };
+          if (field === "type") {
+            const statusMap = {
+              present: "Present",
+              absent: "Absent",
+              late: "Late",
+              halfday: "Half Day",
+              ontime: "On Time",
+              onleave: "On Leave",
+              overtime: "Overtime",
+              earlyleaver: "Early Leaver",
+              missedout: "Missed Out",
+            };
+            updatedRow.status = statusMap[value] || "Present";
+          }
           if (field === "in" || field === "out") {
             updatedRow.hrs = calculateNewHours(updatedRow.in, updatedRow.out);
           }
@@ -180,9 +215,8 @@ export default function AdminTimeSheet() {
 
   const saveRow = async (id) => {
     const row = attendanceData.find((r) => r.id === id);
-
     const extractMinutes = (hrsStr) => {
-      if (hrsStr === "Invalid Time") return 0;
+      if (!hrsStr || hrsStr === "Invalid Time") return 0;
       if (hrsStr.includes("hrs")) return parseFloat(hrsStr) * 60;
       if (hrsStr.includes("mins")) return parseFloat(hrsStr);
       return 0;
@@ -194,8 +228,8 @@ export default function AdminTimeSheet() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: row.id,
-          inStr: row.in, // Changed from checkInStr
-          outStr: row.out, // Changed from checkOutStr
+          inStr: row.in,
+          outStr: row.out,
           status: row.status,
           totalHours: extractMinutes(row.hrs),
         }),
@@ -213,6 +247,25 @@ export default function AdminTimeSheet() {
     }
   };
 
+  const deleteRow = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this record?")) return;
+    try {
+      const response = await fetch(`/api/attendance/admin-delete`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (response.ok) {
+        showToast("Record deleted successfully", "success");
+        fetchAdminData();
+      } else {
+        showToast("Failed to delete record", "error");
+      }
+    } catch (error) {
+      showToast("Network error during deletion", "error");
+    }
+  };
+
   const handleAction = async (id, status) => {
     try {
       const response = await fetch("/api/attendance/admin-all", {
@@ -220,9 +273,7 @@ export default function AdminTimeSheet() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId: id, status: status }),
       });
-
       const result = await response.json();
-
       if (response.ok) {
         fetchAdminData();
         showToast(
@@ -244,17 +295,80 @@ export default function AdminTimeSheet() {
         .includes(searchTerm.toLowerCase());
       const matchesStatus =
         statusFilter === "all" || item.type === statusFilter;
-      return matchesSearch && matchesStatus;
+      const recordDate = new Date(item.date).getTime();
+      const start = fromDate ? new Date(fromDate).setHours(0, 0, 0, 0) : null;
+      const end = toDate ? new Date(toDate).setHours(23, 59, 59, 999) : null;
+      const matchesDate =
+        (!start || recordDate >= start) && (!end || recordDate <= end);
+      return matchesSearch && matchesStatus && matchesDate;
     });
-  }, [searchTerm, statusFilter, attendanceData]);
+  }, [searchTerm, statusFilter, attendanceData, fromDate, toDate]);
+
+  useEffect(() => {
+    const newStats = {
+      present: filteredData.filter((h) => h.type === "present").length,
+      absent: filteredData.filter((h) => h.type === "absent").length,
+      halfDay: filteredData.filter((h) => h.type === "halfday").length,
+      late: filteredData.filter((h) => h.type === "late").length,
+      employees: new Set(filteredData.map((h) => h.userId)).size,
+      onTime: filteredData.filter((h) => h.type === "ontime").length,
+      onLeave: filteredData.filter((h) => h.type === "onleave").length,
+      overtime: filteredData.filter((h) => h.type === "overtime").length,
+      earlyExit: filteredData.filter((h) => h.type === "earlyleaver").length,
+      missedOut: filteredData.filter((h) => h.type === "missedout").length,
+    };
+    setStats(newStats);
+  }, [filteredData]);
 
   const pendingRegs = regularizationRequests.filter(
     (r) => r.status === "Pending"
   );
 
+  const downloadCSV = () => {
+    if (filteredData.length === 0) {
+      showToast("No data to export", "error");
+      return;
+    }
+    const headers = [
+      "Name",
+      "Department",
+      "Date",
+      "In Time",
+      "Out Time",
+      "Hours",
+      "Status",
+    ];
+    const rows = filteredData.map((row) => [
+      `"${row.name}"`,
+      `"${row.dept}"`,
+      row.date,
+      row.in,
+      row.out,
+      row.hrs,
+      row.status,
+    ]);
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.join(",")),
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute(
+      "download",
+      `Attendance_Report_${fromDate}_to_${toDate}.csv`
+    );
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast("CSV Downloaded Successfully");
+  };
+
   return (
-    <div className="relative space-y-10 antialiased max-w-[1600px] mx-auto p-2">
-      {/* ✅ MODERN TOAST COMPONENT */}
+    <div className="relative space-y-10 antialiased max-w-[1600px] mx-auto p-4 md:p-8">
+      {/* 0. TOAST COMPONENT */}
       {toast.show && (
         <div className="fixed top-10 left-1/2 -translate-x-1/2 z-[100] animate-in fade-in slide-in-from-top-8 duration-300">
           <div
@@ -276,10 +390,9 @@ export default function AdminTimeSheet() {
         </div>
       )}
 
-      {/* 1. STATS CARDS */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6">
+      {/* 1. STATS CARDS - Refined High-Density Style */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {[
-          // --- Original Statuses ---
           {
             label: "Present",
             val: stats.present,
@@ -312,7 +425,6 @@ export default function AdminTimeSheet() {
             bg: "bg-orange-50/60",
             border: "border-orange-100",
           },
-
           {
             label: "Employees",
             val: stats.employees,
@@ -321,8 +433,6 @@ export default function AdminTimeSheet() {
             bg: "bg-purple-50/60",
             border: "border-purple-100",
           },
-
-          // --- Added Professional Statuses ---
           {
             label: "On Time",
             val: stats.onTime,
@@ -363,37 +473,33 @@ export default function AdminTimeSheet() {
             bg: "bg-slate-50/60",
             border: "border-slate-200",
           },
-          
         ].map((s, i) => (
           <div
             key={i}
-            className={`flex flex-col items-center p-6 rounded-[28px] border-2 shadow-sm transition-all duration-300 hover:shadow-md ${s.bg} ${s.border}`}
+            className={`flex items-center gap-4 p-4 rounded-[22px] border shadow-sm transition-all duration-300 hover:shadow-md hover:bg-white group ${s.bg} ${s.border}`}
           >
+            {/* Smaller, more integrated icon box */}
             <div
-              className={`w-12 h-12 rounded-2xl bg-white flex items-center justify-center ${s.color} mb-4 shadow-sm`}
+              className={`flex-shrink-0 w-10 h-10 rounded-xl bg-white flex items-center justify-center ${s.color} shadow-sm group-hover:scale-110 transition-transform`}
             >
-              <s.icon size={20} strokeWidth={2.5} />
+              <s.icon size={18} strokeWidth={2.5} />
             </div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-2xl font-bold text-slate-800 leading-none">
+
+            <div className="flex flex-col min-w-0">
+              <span className="text-xl font-black text-slate-800 leading-tight tracking-tight">
                 {s.val || 0}
               </span>
-              {s.suffix && (
-                <span className="text-[10px] font-bold text-slate-500 uppercase">
-                  {s.suffix}
-                </span>
-              )}
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest truncate">
+                {s.label}
+              </p>
             </div>
-            <p className="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-widest text-center">
-              {s.label}
-            </p>
           </div>
         ))}
       </div>
 
       {/* 2. REGULARIZATION SECTION */}
       {pendingRegs.length > 0 && (
-        <div className="bg-white p-8 rounded-[40px] border border-slate-100 shadow-sm">
+        <div className="bg-white p-8 rounded-[40px] border border-slate-100 shadow-sm transition-all">
           <div className="flex items-center justify-between mb-8 px-1">
             <div className="flex items-center gap-3">
               <div className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
@@ -402,10 +508,9 @@ export default function AdminTimeSheet() {
               </h3>
             </div>
             <span className="px-4 py-1.5 bg-orange-50 text-orange-600 text-[10px] font-bold uppercase tracking-widest rounded-xl border border-orange-100">
-              {pendingRegs.length} Request
+              {pendingRegs.length} Request{pendingRegs.length > 1 ? "s" : ""}
             </span>
           </div>
-
           <div className="space-y-4">
             {pendingRegs.map((reg) => {
               const regName =
@@ -420,10 +525,10 @@ export default function AdminTimeSheet() {
               return (
                 <div
                   key={reg._id}
-                  className="p-6 bg-indigo-50/40 rounded-[32px] border border-indigo-100 flex flex-col md:flex-row md:items-center justify-between gap-6 group"
+                  className="p-6 bg-slate-50/50 hover:bg-indigo-50/40 rounded-[32px] border border-transparent hover:border-indigo-100 flex flex-col md:flex-row md:items-center justify-between gap-6 transition-all group"
                 >
                   <div className="flex items-center gap-5">
-                    <div className="w-14 h-14 bg-indigo-500 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-lg uppercase">
+                    <div className="w-14 h-14 bg-indigo-500 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-lg uppercase transition-transform group-hover:scale-105">
                       {regInitial}
                     </div>
                     <div>
@@ -460,13 +565,13 @@ export default function AdminTimeSheet() {
                   <div className="flex gap-4">
                     <button
                       onClick={() => handleAction(reg._id, "Approved")}
-                      className="flex items-center gap-2 px-6 py-3 bg-white text-emerald-600 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition-all"
+                      className="flex items-center gap-2 px-6 py-3 bg-white text-emerald-600 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-emerald-100 hover:bg-emerald-600 hover:text-white active:scale-95 transition-all shadow-sm"
                     >
                       <Check size={16} strokeWidth={3} /> Approve
                     </button>
                     <button
                       onClick={() => handleAction(reg._id, "Rejected")}
-                      className="flex items-center gap-2 px-6 py-3 bg-white text-rose-500 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-rose-100 hover:bg-rose-50 active:scale-95 transition-all"
+                      className="flex items-center gap-2 px-6 py-3 bg-white text-rose-500 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-rose-100 hover:bg-rose-500 hover:text-white active:scale-95 transition-all shadow-sm"
                     >
                       <X size={16} strokeWidth={3} /> Reject
                     </button>
@@ -478,192 +583,179 @@ export default function AdminTimeSheet() {
         </div>
       )}
 
-      {/* 3. ATTENDANCE LOG */}
-      <div className="bg-white p-8 rounded-[48px] border border-slate-100 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-10 gap-6">
-          <h3 className="text-2xl font-black text-slate-800 tracking-tight">
-            Attendance Log
-          </h3>
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="relative group">
-              <Search
-                size={18}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"
-              />
-              <input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search employee..."
-                className="pl-12 pr-6 py-4 rounded-[22px] bg-slate-50 text-[13px] outline-none w-64 font-bold"
-              />
-            </div>
-            <div className="relative">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="appearance-none pl-6 pr-12 py-4 rounded-[22px] bg-indigo-50 text-indigo-600 text-[11px] font-black uppercase tracking-widest outline-none border border-indigo-100 cursor-pointer transition-all hover:bg-indigo-100/50"
-              >
-                <option value="all">All Status</option>
-                <option value="present">Present</option>
-                <option value="absent">Absent</option>
-                <option value="late">Late</option>
-                <option value="halfday">Half Day</option>
-                <option value="ontime">On Time</option>
-                <option value="onleave">On Leave</option>
-                <option value="overtime">Overtime</option>
-                <option value="earlyleaver">Early Leaver</option>
-                <option value="missedout">Missed Out</option>
-              </select>
-              {/* Optional: You can keep your ChevronDown icon here if you have one positioned absolutely */}
-            </div>
-            <button
-              onClick={fetchAdminData}
-              className="w-14 h-14 rounded-2xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 active:scale-95"
-            >
-              <RefreshCw
-                size={20}
-                className={isLoading ? "animate-spin" : ""}
-              />
-            </button>
-          </div>
+      {/* 3. LOG SECTION */}
+<div className="bg-white p-4 md:p-10 rounded-[32px] md:rounded-[48px] border border-slate-100 shadow-sm">
+  {/* SEARCH & FILTERS - Optimized for Mobile wrapping */}
+  <div className="flex flex-col xl:flex-row items-center gap-4 md:gap-6 mb-8 md:mb-12">
+    <div className="relative group flex-1 w-full">
+      <Search size={20} className="absolute left-6 md:left-7 top-1/2 -translate-y-1/2 text-slate-300 transition-colors group-focus-within:text-indigo-500" />
+      <input
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        placeholder="Search employee..."
+        className="w-full pl-14 md:pl-16 pr-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-slate-50 text-[14px] md:text-[15px] font-bold outline-none border-2 border-transparent transition-all focus:bg-white focus:border-indigo-100 focus:ring-4 focus:ring-indigo-50/20"
+      />
+    </div>
+
+    <div className="flex flex-wrap items-center gap-2 md:gap-3 w-full xl:w-auto justify-start md:justify-end">
+      {/* Export Button */}
+      <button onClick={downloadCSV} className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 md:px-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-emerald-50 text-emerald-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest border border-emerald-100 transition-all hover:bg-emerald-600 hover:text-white active:scale-95 shadow-sm">
+        <Download size={18} strokeWidth={2.5} />
+        <span className="hidden sm:block">Export</span>
+      </button>
+
+      {/* Date Range Picker - Responsive stack */}
+      <div className="flex items-center bg-slate-50 px-4 md:px-6 h-14 md:h-16 rounded-[20px] md:rounded-[24px] border border-slate-100 transition-all focus-within:bg-white focus-within:border-indigo-200 shadow-sm flex-grow md:flex-grow-0">
+        <div className="flex flex-col">
+          <span className="text-[8px] md:text-[9px] font-black uppercase text-slate-400">From</span>
+          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="bg-transparent text-[11px] md:text-[12px] font-bold outline-none text-slate-600 w-24" />
         </div>
-
-        <div className="space-y-4">
-          <div className="grid grid-cols-12 px-8 mb-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            <div className="col-span-3">Employee Details</div>
-            <div className="col-span-2">Date</div>
-            <div className="col-span-2 text-center">In Time</div>
-            <div className="col-span-2 text-center">Out Time</div>
-            <div className="col-span-1 text-center">Hours</div>
-            <div className="col-span-2 text-right">Status / Action</div>
-          </div>
-
-          {isLoading ? (
-            <div className="py-24 text-center text-slate-400 font-bold uppercase tracking-[0.2em]">
-              Syncing Records...
-            </div>
-          ) : (
-            filteredData.map((row) => (
-              <div
-                key={row.id}
-                className={`grid grid-cols-12 items-center px-8 py-5 rounded-[28px] border-2 transition-all ${
-                  editingId === row.id
-                    ? "border-indigo-400 bg-white shadow-xl scale-[1.01]"
-                    : "bg-slate-50/50 border-transparent"
-                }`}
-              >
-                <div className="col-span-3 flex items-center gap-5">
-                  <div
-                    className={`w-12 h-12 rounded-2xl ${row.color} text-white flex items-center justify-center font-black text-sm shadow-md`}
-                  >
-                    {row.initial}
-                  </div>
-                  <div>
-                    <h6 className="text-[15px] font-bold text-slate-800 tracking-tight">
-                      {row.name}
-                    </h6>
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">
-                      {row.dept}
-                    </p>
-                  </div>
-                </div>
-                <div className="col-span-2 text-[13px] font-bold text-slate-600 tabular-nums">
-                  {row.date}
-                </div>
-                <div className="col-span-2 px-3">
-                  {editingId === row.id ? (
-                    <input
-                      type="text"
-                      value={row.in}
-                      onChange={(e) =>
-                        handleInputChange(row.id, "in", e.target.value)
-                      }
-                      className="w-full text-center py-2.5 rounded-xl bg-white border border-indigo-200 text-[12px] font-bold text-indigo-600 shadow-inner outline-none"
-                    />
-                  ) : (
-                    <div className="text-center text-[12px] font-bold text-slate-700 bg-white/80 py-2.5 rounded-xl border border-slate-100/60 shadow-sm">
-                      {row.in}
-                    </div>
-                  )}
-                </div>
-                <div className="col-span-2 px-3">
-                  {editingId === row.id ? (
-                    <input
-                      type="text"
-                      value={row.out}
-                      onChange={(e) =>
-                        handleInputChange(row.id, "out", e.target.value)
-                      }
-                      className="w-full text-center py-2.5 rounded-xl bg-white border border-indigo-200 text-[12px] font-bold text-indigo-600 shadow-inner outline-none"
-                    />
-                  ) : (
-                    <div className="text-center text-[12px] font-bold text-slate-700 bg-white/80 py-2.5 rounded-xl border border-slate-100/60 shadow-sm">
-                      {row.out}
-                    </div>
-                  )}
-                </div>
-                <div
-                  className={`col-span-1 text-center text-[14px] font-black tabular-nums ${
-                    row.hrs === "Invalid Time"
-                      ? "text-rose-500 animate-pulse"
-                      : "text-slate-800"
-                  }`}
-                >
-                  {row.hrs}
-                </div>
-                <div className="col-span-2 flex items-center justify-end gap-4">
-                  {editingId === row.id ? (
-                    <select
-                      value={row.type}
-                      onChange={(e) =>
-                        handleInputChange(row.id, "type", e.target.value)
-                      }
-                      className="px-3 py-2.5 rounded-xl border border-indigo-200 text-[10px] font-black uppercase text-indigo-600 bg-white outline-none"
-                    >
-                      <option value="present">Present</option>
-                      <option value="absent">Absent</option>
-                      <option value="late">Late</option>
-                      <option value="halfday">Half Day</option>
-                    </select>
-                  ) : (
-                    <span
-                      className={`min-w-[95px] text-center py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest border bg-white shadow-sm ${
-                        row.type === "present"
-                          ? "text-emerald-600 border-emerald-100"
-                          : row.type === "absent"
-                          ? "text-rose-600 border-rose-100"
-                          : "text-orange-600 border-orange-100"
-                      }`}
-                    >
-                      {row.status}
-                    </span>
-                  )}
-                  {editingId === row.id ? (
-                    <button
-                      disabled={row.hrs === "Invalid Time"}
-                      onClick={() => saveRow(row.id)}
-                      className={`p-3 rounded-2xl text-white shadow-lg active:scale-90 transition-opacity ${
-                        row.hrs === "Invalid Time"
-                          ? "bg-slate-300 cursor-not-allowed opacity-50"
-                          : "bg-indigo-600"
-                      }`}
-                    >
-                      <Save size={18} />
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setEditingId(row.id)}
-                      className="p-3 rounded-2xl bg-white border border-slate-100 text-slate-400 hover:text-indigo-600 active:scale-90 shadow-sm"
-                    >
-                      <Pencil size={18} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
+        <div className="h-6 md:h-8 w-[1px] bg-slate-200 mx-2 md:mx-4" />
+        <div className="flex flex-col">
+          <span className="text-[8px] md:text-[9px] font-black uppercase text-slate-400">To</span>
+          <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="bg-transparent text-[11px] md:text-[12px] font-bold outline-none text-slate-600 w-24" />
         </div>
       </div>
+
+      {/* Status Filter */}
+      <div className="relative flex-grow sm:flex-grow-0">
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="w-full appearance-none pl-6 md:pl-8 pr-12 md:pr-14 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-indigo-50 text-indigo-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest outline-none border border-indigo-100 cursor-pointer"
+        >
+          <option value="all">All Status</option>
+          {["present", "absent", "late", "halfday", "ontime", "onleave", "overtime", "earlyleaver", "missedout"].map(opt => (
+            <option key={opt} value={opt}>{opt.toUpperCase()}</option>
+          ))}
+        </select>
+        <ChevronDown size={14} className="absolute right-5 md:right-6 top-1/2 -translate-y-1/2 text-indigo-400 pointer-events-none" />
+      </div>
+
+      {/* Reset Button */}
+      <button
+        onClick={async () => {
+          const timeData = await getServerTime();
+          const today = timeData.fullPkt.split("T")[0];
+          setFromDate(today); setToDate(today); setSearchTerm(""); setStatusFilter("all");
+          fetchAdminData();
+        }}
+        className="w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 active:scale-95 transition-all shadow-sm"
+      >
+        <RefreshCw size={20} className={isLoading ? "animate-spin" : ""} />
+      </button>
+    </div>
+  </div>
+
+  <div className="space-y-4">
+    {/* Table Headers - HIDDEN ON MOBILE */}
+    <div className="hidden lg:grid grid-cols-12 px-10 mb-6 text-[11px] font-black text-slate-400 uppercase tracking-[0.15em]">
+      <div className="col-span-3">Employee Details</div>
+      <div className="col-span-2">Date</div>
+      <div className="col-span-2 text-center">Check In</div>
+      <div className="col-span-2 text-center">Check Out</div>
+      <div className="col-span-1 text-center">Total</div>
+      <div className="col-span-2 text-right">Status / Actions</div>
+    </div>
+
+    {isLoading ? (
+      <div className="py-20 text-center"><RefreshCw className="animate-spin inline-block text-indigo-500 mb-2" /> <p className="text-slate-400 font-bold uppercase text-[12px]">Loading...</p></div>
+    ) : filteredData.length === 0 ? (
+      <div className="py-20 text-center border-2 border-dashed border-slate-100 rounded-3xl text-slate-400 uppercase font-black text-[12px]">No Records Found</div>
+    ) : (
+      filteredData.map((row) => (
+        <div
+          key={row.id}
+          className={`relative flex flex-col lg:grid lg:grid-cols-12 items-center p-5 md:p-6 lg:px-10 lg:py-6 rounded-[24px] md:rounded-[32px] border-2 transition-all duration-300 ${
+            editingId === row.id
+              ? "border-indigo-500 bg-white shadow-xl z-10"
+              : "bg-white border-slate-50 hover:border-slate-200"
+          }`}
+        >
+          {/* Employee Info - Top Section on Mobile */}
+          <div className="col-span-3 flex items-center gap-4 md:gap-5 w-full mb-4 lg:mb-0">
+            <div className={`w-12 h-12 md:w-14 md:h-14 rounded-2xl ${row.color} text-white flex items-center justify-center font-black text-sm shadow-md`}>
+              {row.initial}
+            </div>
+            <div className="flex-1">
+              <h6 className="text-[15px] md:text-[16px] font-bold text-slate-800 leading-tight">{row.name}</h6>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{row.dept}</p>
+            </div>
+            {/* Mobile Date Badge */}
+            <div className="lg:hidden text-[11px] font-black bg-slate-100 px-3 py-1 rounded-full text-slate-500 uppercase">
+              {row.date}
+            </div>
+          </div>
+
+          {/* Desktop Date - Hidden on Mobile */}
+          <div className="hidden lg:block col-span-2 text-[14px] font-bold text-slate-500 tabular-nums">
+            {row.date}
+          </div>
+
+          {/* Time Inputs - Stacked on Mobile */}
+          <div className="w-full lg:col-span-4 grid grid-cols-2 gap-3 mb-4 lg:mb-0">
+            <div className="flex flex-col gap-1">
+              <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase ml-1">Check In</span>
+              {editingId === row.id ? (
+                <input type="text" value={row.in} onChange={(e) => handleInputChange(row.id, "in", e.target.value)} className="w-full text-center py-3 rounded-xl bg-indigo-50/50 border border-indigo-100 text-[12px] font-bold text-indigo-600 outline-none" />
+              ) : (
+                <div className="text-center text-[12px] font-bold text-slate-700 bg-slate-50/50 py-3 rounded-xl border border-transparent">{row.in}</div>
+              )}
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase ml-1">Check Out</span>
+              {editingId === row.id ? (
+                <input type="text" value={row.out} onChange={(e) => handleInputChange(row.id, "out", e.target.value)} className="w-full text-center py-3 rounded-xl bg-indigo-50/50 border border-indigo-100 text-[12px] font-bold text-indigo-600 outline-none" />
+              ) : (
+                <div className="text-center text-[12px] font-bold text-slate-700 bg-slate-50/50 py-3 rounded-xl border border-transparent">{row.out}</div>
+              )}
+            </div>
+          </div>
+
+          {/* Hours & Status - Side by Side on Mobile */}
+          <div className="w-full lg:col-span-3 flex items-center justify-between lg:justify-end gap-4 mt-2 lg:mt-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+            <div className="flex flex-col lg:items-center">
+              <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase mb-1">Total Hours</span>
+              <span className={`text-[14px] md:text-[15px] font-black tabular-nums ${row.hrs === "Invalid Time" ? "text-rose-500" : "text-slate-800"}`}>
+                {row.hrs}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {editingId === row.id ? (
+                <select value={row.type} onChange={(e) => handleInputChange(row.id, "type", e.target.value)} className="px-3 py-2 rounded-xl border border-indigo-200 text-[10px] font-black uppercase text-indigo-600 bg-white">
+                  <option value="present">Present</option>
+                  <option value="absent">Absent</option>
+                  <option value="late">Late</option>
+                  <option value="halfday">Half Day</option>
+                  <option value="ontime">On Time</option>
+                  <option value="onleave">On Leave</option>
+                  <option value="overtime">Overtime</option>
+                  <option value="earlyleaver">Early Leaver</option>
+                  <option value="missedout">Missed Out</option>
+                </select>
+              ) : (
+                <span className={`px-4 py-2 rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest border shadow-sm ${statusStyles[row.type] || "bg-white border-slate-100"}`}>
+                  {row.status}
+                </span>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex gap-1">
+                {editingId === row.id ? (
+                  <button onClick={() => saveRow(row.id)} disabled={row.hrs === "Invalid Time"} className={`p-2.5 rounded-xl text-white ${row.hrs === "Invalid Time" ? "bg-slate-200" : "bg-indigo-600"}`}><Save size={16} /></button>
+                ) : (
+                  <button onClick={() => setEditingId(row.id)} className="p-2.5 rounded-xl bg-slate-100 text-slate-400 hover:text-indigo-600 transition-all"><Pencil size={16} /></button>
+                )}
+                <button onClick={() => deleteRow(row.id)} className="p-2.5 rounded-xl bg-rose-50 text-rose-300 hover:text-rose-600 transition-all"><Trash2 size={16} /></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))
+    )}
+  </div>
+</div>
     </div>
   );
 }
