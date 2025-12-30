@@ -22,6 +22,7 @@ import {
   Fingerprint,
   Trash2,
   Download,
+  UserPlus, // New Icon
 } from "lucide-react";
 
 export default function AdminTimeSheet() {
@@ -33,6 +34,17 @@ export default function AdminTimeSheet() {
   const [editingId, setEditingId] = useState(null);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [manualUsers, setManualUsers] = useState([]);
+  const [modalDate, setModalDate] = useState("");
+  const [selectedRows, setSelectedRows] = useState([]);
+
+  // ✅ New States for Missing Users Modal
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isFetchingUsers, setIsFetchingUsers] = useState(false);
+
+  const [defaultCheckIn, setDefaultCheckIn] = useState(""); // e.g., "09:00"
+  const [defaultCheckOut, setDefaultCheckOut] = useState(""); // e.g., "18:00"
+  const [defaultStatus, setDefaultStatus] = useState("present");
 
   const [stats, setStats] = useState({
     present: 0,
@@ -52,6 +64,27 @@ export default function AdminTimeSheet() {
     message: "",
     type: "success",
   });
+
+  const fetchManualEntryUsers = async (date) => {
+    setIsFetchingUsers(true);
+    try {
+      const response = await fetch("/api/attendance/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date }), // use the date from parameter
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setManualUsers(data);
+      }
+    } catch (err) {
+      console.error("Manual entry fetch error:", err);
+    } finally {
+      setIsFetchingUsers(false);
+    }
+  };
 
   // --- UI Style Map for Statuses ---
   const statusStyles = {
@@ -84,11 +117,12 @@ export default function AdminTimeSheet() {
     return `${h.toString().padStart(2, "0")}:${minutes} ${ampm}`;
   };
 
+  // Format minutes into hours/minutes string
   const formatSmartTime = (totalMinutes) => {
     if (!totalMinutes || totalMinutes <= 0) return "0 mins";
-    if (totalMinutes < 60) return `${Math.round(totalMinutes)} mins`;
+    if (totalMinutes < 60) return `${totalMinutes} mins`;
     const hrs = totalMinutes / 60;
-    return `${hrs.toFixed(1)} hrs`;
+    return `${hrs.toFixed(2)} hrs`; // two decimals for clarity
   };
 
   const fetchAdminData = useCallback(async () => {
@@ -162,24 +196,33 @@ export default function AdminTimeSheet() {
     fetchAdminData();
   }, [fetchAdminData]);
 
-  const calculateNewHours = (inStr, outStr) => {
-    const parseTime = (str) => {
-      const match = str.match(/(\d+):(\d+)\s*(AM|PM)/i);
-      if (!match) return null;
-      let [_, hrs, mins, period] = match;
-      hrs = parseInt(hrs);
-      mins = parseInt(mins);
-      if (period.toUpperCase() === "PM" && hrs !== 12) hrs += 12;
-      if (period.toUpperCase() === "AM" && hrs === 12) hrs = 0;
-      return hrs * 60 + mins;
-    };
+  const parseTime = (str) => {
+    if (!str) return null;
 
+    // Try ISO/24-hour format
+    const date = new Date(str);
+    if (!isNaN(date)) return date.getHours() * 60 + date.getMinutes();
+
+    // Fallback to AM/PM parsing
+    const match = str.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (!match) return null;
+    let [_, hrs, mins, period] = match;
+    hrs = parseInt(hrs);
+    mins = parseInt(mins);
+    if (period.toUpperCase() === "PM" && hrs !== 12) hrs += 12;
+    if (period.toUpperCase() === "AM" && hrs === 12) hrs = 0;
+    return hrs * 60 + mins;
+  };
+
+  // Main calculation
+  const calculateNewHours = (inStr, outStr) => {
     const inMins = parseTime(inStr);
     const outMins = parseTime(outStr);
 
     if (inMins !== null && outMins !== null) {
       if (outMins < inMins) return "Invalid Time";
-      return formatSmartTime(outMins - inMins);
+      const diffMins = outMins - inMins;
+      return formatSmartTime(diffMins);
     }
     return "0 mins";
   };
@@ -189,6 +232,8 @@ export default function AdminTimeSheet() {
       prev.map((row) => {
         if (row.id === id) {
           let updatedRow = { ...row, [field]: value };
+
+          // Update status if type changed
           if (field === "type") {
             const statusMap = {
               present: "Present",
@@ -203,16 +248,26 @@ export default function AdminTimeSheet() {
             };
             updatedRow.status = statusMap[value] || "Present";
           }
+
+          // Recalculate hours if in/out changed
           if (field === "in" || field === "out") {
-            updatedRow.hrs = calculateNewHours(updatedRow.in, updatedRow.out);
+            const inMins = parseTime(updatedRow.in);
+            const outMins = parseTime(updatedRow.out);
+            if (inMins !== null && outMins !== null && outMins >= inMins) {
+              updatedRow.totalMinutes = outMins - inMins;
+              updatedRow.hrs = formatSmartTime(updatedRow.totalMinutes);
+            } else {
+              updatedRow.totalMinutes = 0;
+              updatedRow.hrs = "Invalid Time";
+            }
           }
+
           return updatedRow;
         }
         return row;
       })
     );
   };
-
   const saveRow = async (id) => {
     const row = attendanceData.find((r) => r.id === id);
     const extractMinutes = (hrsStr) => {
@@ -366,6 +421,337 @@ export default function AdminTimeSheet() {
     showToast("CSV Downloaded Successfully");
   };
 
+  const handleSaveSelected = async () => {
+    if (selectedRows.length === 0) {
+      setToast({
+        show: true,
+        message: "No users selected",
+        type: "error",
+      });
+      setTimeout(
+        () => setToast({ show: false, message: "", type: "success" }),
+        3000
+      );
+      return;
+    }
+
+    try {
+      const payload = selectedRows.map((id) => {
+        const user = manualUsers.find((u) => u._id === id);
+        const checkInTime = user.check_in
+          ? new Date(`${user.date}T${user.check_in}`)
+          : null;
+        const checkOutTime = user.check_out
+          ? new Date(`${user.date}T${user.check_out}`)
+          : null;
+
+        // Calculate total hours
+        let totalHours = 0;
+        if (checkInTime && checkOutTime) {
+          totalHours = (checkOutTime - checkInTime) / (1000 * 60 * 60); // hours
+          totalHours = Math.round(totalHours * 100) / 100; // 2 decimals
+        }
+
+        return {
+          userId: user._id,
+          date: user.date, // UTC date string
+          checkIn: checkInTime ? checkInTime.toISOString() : null,
+          checkOut: checkOutTime ? checkOutTime.toISOString() : null,
+          status: user.status,
+          totalHours,
+        };
+      });
+
+      const res = await fetch("/api/attendance/admin-update-bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: payload }),
+      });
+
+      const result = await res.json();
+
+      if (res.ok) {
+        setToast({
+          show: true,
+          message: `${result.inserted} records saved successfully`,
+          type: "success",
+        });
+        setIsModalOpen(false);
+        fetchManualEntryUsers(modalDate); // refresh table
+      } else {
+        setToast({
+          show: true,
+          message: result.error || "Failed to save records",
+          type: "error",
+        });
+      }
+
+      // Auto-hide toast after 3s
+      setTimeout(
+        () => setToast({ show: false, message: "", type: "success" }),
+        3000
+      );
+    } catch (err) {
+      console.error("Save error:", err);
+      setToast({
+        show: true,
+        message: err.message || "Something went wrong",
+        type: "error",
+      });
+      setTimeout(
+        () => setToast({ show: false, message: "", type: "success" }),
+        3000
+      );
+    }
+  };
+
+  {
+    isModalOpen && (
+      <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+        {/* Backdrop */}
+        <div
+          className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+          onClick={() => setIsModalOpen(false)}
+        />
+
+        {/* Modal */}
+        <div className="relative bg-white w-full max-w-6xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+          {/* Header */}
+          <div className="flex items-center justify-between p-6 border-b border-slate-100">
+            <div>
+              <h3 className="text-2xl font-extrabold text-slate-900">
+                Manual Attendance Entry
+              </h3>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mt-1">
+                Add or edit missing check-in records
+              </p>
+            </div>
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-all"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Date Selector */}
+          <div className="p-6 border-b border-slate-100 flex items-center gap-4">
+            <label className="text-sm font-bold text-slate-600 uppercase tracking-wide">
+              Select Date:
+            </label>
+            <input
+              type="date"
+              value={modalDate}
+              onChange={async (e) => {
+                setModalDate(e.target.value);
+                await fetchManualEntryUsers(e.target.value);
+                setSelectedRows([]);
+              }}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+            />
+          </div>
+
+          {/* Table */}
+          <div className="p-6 max-h-[65vh] overflow-y-auto">
+            <div className="grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 items-center text-xs font-bold uppercase tracking-wider text-slate-400 sticky top-0 bg-white z-10 border-b border-slate-100 px-4 py-2">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-indigo-600 rounded"
+                checked={
+                  manualUsers.length > 0 &&
+                  selectedRows.length === manualUsers.length
+                }
+                onChange={(e) => {
+                  const updatedSelected = e.target.checked
+                    ? manualUsers.map((u) => u._id)
+                    : [];
+                  setSelectedRows(updatedSelected);
+
+                  // Auto-fill check-in, check-out, status
+                  const defaultCheckIn = "10:00 AM";
+                  const defaultCheckOut = "08:30 PM";
+
+                  const updatedUsers = manualUsers.map((u) =>
+                    updatedSelected.includes(u._id)
+                      ? {
+                          ...u,
+                          check_in: defaultCheckIn,
+                          check_out: defaultCheckOut,
+                          status: "PRESENT",
+                        }
+                      : { ...u, check_in: "", check_out: "", status: "" }
+                  );
+                  setManualUsers(updatedUsers);
+                }}
+              />
+              <div>User</div>
+              <div>Date</div>
+              <div>Check In</div>
+              <div>Check Out</div>
+              <div>Status</div>
+            </div>
+
+            {manualUsers.length === 0 ? (
+              <p className="text-center text-sm text-slate-400 py-10">
+                No missing entries for this date.
+              </p>
+            ) : (
+              manualUsers.map((u, index) => {
+                const isSelected = selectedRows.includes(u._id);
+
+                return (
+                  <div
+                    key={u._id}
+                    className={`grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 items-center p-4 rounded-2xl border cursor-pointer ${
+                      isSelected
+                        ? "bg-indigo-50 border-indigo-200 shadow-md"
+                        : index % 2 === 0
+                        ? "bg-white border-slate-200 hover:shadow-md"
+                        : "bg-slate-50 border-slate-200 hover:shadow-md"
+                    }`}
+                    onClick={() => {
+                      const updatedSelected = [...selectedRows];
+                      const updatedUsers = [...manualUsers];
+
+                      if (isSelected) {
+                        const idx = updatedSelected.indexOf(u._id);
+                        if (idx > -1) updatedSelected.splice(idx, 1);
+                        updatedUsers[index].check_in = "";
+                        updatedUsers[index].check_out = "";
+                        updatedUsers[index].status = "";
+                      } else {
+                        updatedSelected.push(u._id);
+                        updatedUsers[index].check_in = "10:00 AM";
+                        updatedUsers[index].check_out = "08:30 PM";
+                        updatedUsers[index].status = "PRESENT";
+                      }
+
+                      setSelectedRows(updatedSelected);
+                      setManualUsers(updatedUsers);
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={(e) => {
+                        e.stopPropagation();
+                        const updatedSelected = [...selectedRows];
+                        const updatedUsers = [...manualUsers];
+
+                        if (e.target.checked) {
+                          updatedSelected.push(u._id);
+                          updatedUsers[index].check_in = "10:00 AM";
+                          updatedUsers[index].check_out = "08:30 PM";
+                          updatedUsers[index].status = "PRESENT";
+                        } else {
+                          const idx = updatedSelected.indexOf(u._id);
+                          if (idx > -1) updatedSelected.splice(idx, 1);
+                          updatedUsers[index].check_in = "";
+                          updatedUsers[index].check_out = "";
+                          updatedUsers[index].status = "";
+                        }
+
+                        setSelectedRows(updatedSelected);
+                        setManualUsers(updatedUsers);
+                      }}
+                      className="w-4 h-4 accent-indigo-600 rounded"
+                    />
+
+                    {/* USER */}
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {u.name}
+                      </p>
+                      <p className="text-[10px] text-slate-400 font-semibold uppercase">
+                        {u.jd}
+                      </p>
+                    </div>
+
+                    {/* DATE */}
+                    <input
+                      type="date"
+                      value={u.date}
+                      readOnly
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-sm font-semibold cursor-not-allowed"
+                    />
+
+                    {/* CHECK IN */}
+                    <input
+                      type="time"
+                      value={u.check_in === "-" ? "" : u.check_in}
+                      onChange={(e) => {
+                        const updated = [...manualUsers];
+                        updated[index].check_in = e.target.value;
+                        setManualUsers(updated);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    />
+
+                    {/* CHECK OUT */}
+                    <input
+                      type="time"
+                      value={u.check_out === "-" ? "" : u.check_out}
+                      onChange={(e) => {
+                        const updated = [...manualUsers];
+                        updated[index].check_out = e.target.value;
+                        setManualUsers(updated);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    />
+
+                    {/* STATUS */}
+                    <select
+                      value={u.status.toLowerCase()}
+                      onChange={(e) => {
+                        const updated = [...manualUsers];
+                        updated[index].status = e.target.value.toUpperCase();
+                        setManualUsers(updated);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold uppercase tracking-wider transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    >
+                      {[
+                        "present",
+                        "absent",
+                        "late",
+                        "halfday",
+                        "ontime",
+                        "onleave",
+                        "overtime",
+                        "earlyleaver",
+                        "missedout",
+                      ].map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt.toUpperCase()}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="flex justify-end gap-3 p-6 border-t border-slate-100 bg-slate-50">
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="px-6 py-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold uppercase text-xs shadow-sm hover:bg-slate-100 transition-all"
+            >
+              Close
+            </button>
+
+            <button
+              onClick={() => handleSaveSelected()}
+              className="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold uppercase text-xs shadow-lg hover:bg-indigo-700 transition-all"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative space-y-10 antialiased max-w-[1600px] mx-auto p-4 md:p-8">
       {/* 0. TOAST COMPONENT */}
@@ -390,7 +776,248 @@ export default function AdminTimeSheet() {
         </div>
       )}
 
-      {/* 1. STATS CARDS - Refined High-Density Style */}
+      {isModalOpen && (
+  <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    {/* Backdrop */}
+    <div
+      className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+      onClick={() => setIsModalOpen(false)}
+    />
+
+    {/* Modal */}
+    <div className="relative bg-white w-full max-w-6xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+      {/* Header */}
+      <div className="flex items-center justify-between p-6 border-b border-slate-100">
+        <h3 className="text-2xl font-extrabold text-slate-900">
+          Manual Attendance Entry
+        </h3>
+        <button
+          onClick={() => setIsModalOpen(false)}
+          className="p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Date Selector */}
+      <div className="p-6 border-b border-slate-100 flex items-center gap-4">
+        <label className="text-sm font-bold text-slate-600 uppercase">
+          Select Date:
+        </label>
+        <input
+          type="date"
+          value={modalDate}
+          onChange={async (e) => {
+            setModalDate(e.target.value);
+            await fetchManualEntryUsers(e.target.value);
+            setSelectedRows([]);
+          }}
+          className="px-4 py-2 rounded-xl border bg-slate-50"
+        />
+      </div>
+
+      {/* Table */}
+      <div className="p-6 max-h-[65vh] overflow-y-auto">
+        {/* Header Row */}
+        <div className="grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 text-xs font-bold uppercase text-slate-400 border-b px-4 py-2 sticky top-0 bg-white z-10">
+          <input
+            type="checkbox"
+            checked={
+              manualUsers.length > 0 &&
+              selectedRows.length === manualUsers.length
+            }
+            onChange={(e) => {
+              const checked = e.target.checked;
+
+              setSelectedRows(
+                checked ? manualUsers.map((u) => u._id) : []
+              );
+
+              setManualUsers((prev) =>
+                prev.map((u) =>
+                  checked
+                    ? {
+                        ...u,
+                        check_in: u.check_in || "10:00",
+                        check_out: u.check_out || "19:00",
+                        status: u.status || "PRESENT",
+                      }
+                    : { ...u, check_in: "", check_out: "", status: "" }
+                )
+              );
+            }}
+            className="w-4 h-4 accent-indigo-600"
+          />
+          <div>User</div>
+          <div>Date</div>
+          <div>Check In</div>
+          <div>Check Out</div>
+          <div>Status</div>
+        </div>
+
+        {/* Rows */}
+        {manualUsers.length === 0 ? (
+          <p className="text-center text-slate-400 py-10">
+            No missing entries
+          </p>
+        ) : (
+          manualUsers.map((u, index) => {
+            const isSelected = selectedRows.includes(u._id);
+
+            const toggleRow = (checked) => {
+              setSelectedRows((prev) =>
+                checked
+                  ? [...new Set([...prev, u._id])]
+                  : prev.filter((id) => id !== u._id)
+              );
+
+              setManualUsers((prev) =>
+                prev.map((row, i) =>
+                  i === index
+                    ? checked
+                      ? {
+                          ...row,
+                          check_in: row.check_in || "10:00",
+                          check_out: row.check_out || "19:00",
+                          status: row.status || "PRESENT",
+                        }
+                      : { ...row, check_in: "", check_out: "", status: "" }
+                    : row
+                )
+              );
+            };
+
+            return (
+              <div
+                key={u._id}
+                className={`grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 items-center p-3 rounded-xl border ${
+                  isSelected
+                    ? "bg-indigo-50 border-indigo-200"
+                    : "border-slate-200"
+                }`}
+              >
+                {/* Checkbox */}
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  onChange={(e) => toggleRow(e.target.checked)}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+
+                {/* User */}
+                <div>
+                  <p className="font-bold text-slate-900">{u.name}</p>
+                  <p className="text-[10px] text-slate-400 uppercase">
+                    {u.jd}
+                  </p>
+                </div>
+
+                {/* Date */}
+                <input
+                  type="date"
+                  value={u.date}
+                  readOnly
+                  className="px-3 py-2 rounded-xl border bg-slate-100"
+                />
+
+                {/* Check In */}
+                <input
+                  type="time"
+                  value={u.check_in}
+                  onChange={(e) => {
+                    setManualUsers((prev) =>
+                      prev.map((row, i) =>
+                        i === index
+                          ? { ...row, check_in: e.target.value }
+                          : row
+                      )
+                    );
+                    if (!isSelected)
+                      setSelectedRows((prev) => [...prev, u._id]);
+                  }}
+                  className="px-3 py-2 rounded-xl border bg-slate-50"
+                />
+
+                {/* Check Out */}
+                <input
+                  type="time"
+                  value={u.check_out}
+                  onChange={(e) => {
+                    setManualUsers((prev) =>
+                      prev.map((row, i) =>
+                        i === index
+                          ? { ...row, check_out: e.target.value }
+                          : row
+                      )
+                    );
+                    if (!isSelected)
+                      setSelectedRows((prev) => [...prev, u._id]);
+                  }}
+                  className="px-3 py-2 rounded-xl border bg-slate-50"
+                />
+
+                {/* Status */}
+                <select
+                  value={u.status.toLowerCase()}
+                  onChange={(e) => {
+                    setManualUsers((prev) =>
+                      prev.map((row, i) =>
+                        i === index
+                          ? {
+                              ...row,
+                              status: e.target.value.toUpperCase(),
+                            }
+                          : row
+                      )
+                    );
+                    if (!isSelected)
+                      setSelectedRows((prev) => [...prev, u._id]);
+                  }}
+                  className="px-3 py-2 rounded-xl border bg-white font-bold uppercase"
+                >
+                  {[
+                    "present",
+                    "absent",
+                    "late",
+                    "halfday",
+                    "ontime",
+                    "onleave",
+                    "overtime",
+                    "earlyleaver",
+                    "missedout",
+                  ].map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="flex justify-end gap-3 p-6 border-t bg-slate-50">
+        <button
+          onClick={() => setIsModalOpen(false)}
+          className="px-6 py-3 rounded-xl border bg-white"
+        >
+          Close
+        </button>
+        <button
+          onClick={handleSaveSelected}
+          className="px-6 py-3 rounded-xl bg-indigo-600 text-white"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
+
+      {/* 1. STATS CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {[
           {
@@ -478,13 +1105,11 @@ export default function AdminTimeSheet() {
             key={i}
             className={`flex items-center gap-4 p-4 rounded-[22px] border shadow-sm transition-all duration-300 hover:shadow-md hover:bg-white group ${s.bg} ${s.border}`}
           >
-            {/* Smaller, more integrated icon box */}
             <div
               className={`flex-shrink-0 w-10 h-10 rounded-xl bg-white flex items-center justify-center ${s.color} shadow-sm group-hover:scale-110 transition-transform`}
             >
               <s.icon size={18} strokeWidth={2.5} />
             </div>
-
             <div className="flex flex-col min-w-0">
               <span className="text-xl font-black text-slate-800 leading-tight tracking-tight">
                 {s.val || 0}
@@ -584,178 +1209,297 @@ export default function AdminTimeSheet() {
       )}
 
       {/* 3. LOG SECTION */}
-<div className="bg-white p-4 md:p-10 rounded-[32px] md:rounded-[48px] border border-slate-100 shadow-sm">
-  {/* SEARCH & FILTERS - Optimized for Mobile wrapping */}
-  <div className="flex flex-col xl:flex-row items-center gap-4 md:gap-6 mb-8 md:mb-12">
-    <div className="relative group flex-1 w-full">
-      <Search size={20} className="absolute left-6 md:left-7 top-1/2 -translate-y-1/2 text-slate-300 transition-colors group-focus-within:text-indigo-500" />
-      <input
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        placeholder="Search employee..."
-        className="w-full pl-14 md:pl-16 pr-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-slate-50 text-[14px] md:text-[15px] font-bold outline-none border-2 border-transparent transition-all focus:bg-white focus:border-indigo-100 focus:ring-4 focus:ring-indigo-50/20"
-      />
-    </div>
-
-    <div className="flex flex-wrap items-center gap-2 md:gap-3 w-full xl:w-auto justify-start md:justify-end">
-      {/* Export Button */}
-      <button onClick={downloadCSV} className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 md:px-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-emerald-50 text-emerald-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest border border-emerald-100 transition-all hover:bg-emerald-600 hover:text-white active:scale-95 shadow-sm">
-        <Download size={18} strokeWidth={2.5} />
-        <span className="hidden sm:block">Export</span>
-      </button>
-
-      {/* Date Range Picker - Responsive stack */}
-      <div className="flex items-center bg-slate-50 px-4 md:px-6 h-14 md:h-16 rounded-[20px] md:rounded-[24px] border border-slate-100 transition-all focus-within:bg-white focus-within:border-indigo-200 shadow-sm flex-grow md:flex-grow-0">
-        <div className="flex flex-col">
-          <span className="text-[8px] md:text-[9px] font-black uppercase text-slate-400">From</span>
-          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="bg-transparent text-[11px] md:text-[12px] font-bold outline-none text-slate-600 w-24" />
-        </div>
-        <div className="h-6 md:h-8 w-[1px] bg-slate-200 mx-2 md:mx-4" />
-        <div className="flex flex-col">
-          <span className="text-[8px] md:text-[9px] font-black uppercase text-slate-400">To</span>
-          <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="bg-transparent text-[11px] md:text-[12px] font-bold outline-none text-slate-600 w-24" />
-        </div>
-      </div>
-
-      {/* Status Filter */}
-      <div className="relative flex-grow sm:flex-grow-0">
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="w-full appearance-none pl-6 md:pl-8 pr-12 md:pr-14 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-indigo-50 text-indigo-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest outline-none border border-indigo-100 cursor-pointer"
-        >
-          <option value="all">All Status</option>
-          {["present", "absent", "late", "halfday", "ontime", "onleave", "overtime", "earlyleaver", "missedout"].map(opt => (
-            <option key={opt} value={opt}>{opt.toUpperCase()}</option>
-          ))}
-        </select>
-        <ChevronDown size={14} className="absolute right-5 md:right-6 top-1/2 -translate-y-1/2 text-indigo-400 pointer-events-none" />
-      </div>
-
-      {/* Reset Button */}
-      <button
-        onClick={async () => {
-          const timeData = await getServerTime();
-          const today = timeData.fullPkt.split("T")[0];
-          setFromDate(today); setToDate(today); setSearchTerm(""); setStatusFilter("all");
-          fetchAdminData();
-        }}
-        className="w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 active:scale-95 transition-all shadow-sm"
-      >
-        <RefreshCw size={20} className={isLoading ? "animate-spin" : ""} />
-      </button>
-    </div>
-  </div>
-
-  <div className="space-y-4">
-    {/* Table Headers - HIDDEN ON MOBILE */}
-    <div className="hidden lg:grid grid-cols-12 px-10 mb-6 text-[11px] font-black text-slate-400 uppercase tracking-[0.15em]">
-      <div className="col-span-3">Employee Details</div>
-      <div className="col-span-2">Date</div>
-      <div className="col-span-2 text-center">Check In</div>
-      <div className="col-span-2 text-center">Check Out</div>
-      <div className="col-span-1 text-center">Total</div>
-      <div className="col-span-2 text-right">Status / Actions</div>
-    </div>
-
-    {isLoading ? (
-      <div className="py-20 text-center"><RefreshCw className="animate-spin inline-block text-indigo-500 mb-2" /> <p className="text-slate-400 font-bold uppercase text-[12px]">Loading...</p></div>
-    ) : filteredData.length === 0 ? (
-      <div className="py-20 text-center border-2 border-dashed border-slate-100 rounded-3xl text-slate-400 uppercase font-black text-[12px]">No Records Found</div>
-    ) : (
-      filteredData.map((row) => (
-        <div
-          key={row.id}
-          className={`relative flex flex-col lg:grid lg:grid-cols-12 items-center p-5 md:p-6 lg:px-10 lg:py-6 rounded-[24px] md:rounded-[32px] border-2 transition-all duration-300 ${
-            editingId === row.id
-              ? "border-indigo-500 bg-white shadow-xl z-10"
-              : "bg-white border-slate-50 hover:border-slate-200"
-          }`}
-        >
-          {/* Employee Info - Top Section on Mobile */}
-          <div className="col-span-3 flex items-center gap-4 md:gap-5 w-full mb-4 lg:mb-0">
-            <div className={`w-12 h-12 md:w-14 md:h-14 rounded-2xl ${row.color} text-white flex items-center justify-center font-black text-sm shadow-md`}>
-              {row.initial}
-            </div>
-            <div className="flex-1">
-              <h6 className="text-[15px] md:text-[16px] font-bold text-slate-800 leading-tight">{row.name}</h6>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{row.dept}</p>
-            </div>
-            {/* Mobile Date Badge */}
-            <div className="lg:hidden text-[11px] font-black bg-slate-100 px-3 py-1 rounded-full text-slate-500 uppercase">
-              {row.date}
-            </div>
+      <div className="bg-white p-4 md:p-10 rounded-[32px] md:rounded-[48px] border border-slate-100 shadow-sm">
+        <div className="flex flex-col xl:flex-row items-center gap-4 md:gap-6 mb-8 md:mb-12">
+          <div className="relative group flex-1 w-full">
+            <Search
+              size={20}
+              className="absolute left-6 md:left-7 top-1/2 -translate-y-1/2 text-slate-300 transition-colors group-focus-within:text-indigo-500"
+            />
+            <input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search employee..."
+              className="w-full pl-14 md:pl-16 pr-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-slate-50 text-[14px] md:text-[15px] font-bold outline-none border-2 border-transparent transition-all focus:bg-white focus:border-indigo-100 focus:ring-4 focus:ring-indigo-50/20"
+            />
           </div>
 
-          {/* Desktop Date - Hidden on Mobile */}
-          <div className="hidden lg:block col-span-2 text-[14px] font-bold text-slate-500 tabular-nums">
-            {row.date}
-          </div>
+          <div className="flex flex-wrap items-center gap-2 md:gap-3 w-full xl:w-auto justify-start md:justify-end">
+            <button
+              onClick={downloadCSV}
+              className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 md:px-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-emerald-50 text-emerald-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest border border-emerald-100 transition-all hover:bg-emerald-600 hover:text-white active:scale-95 shadow-sm"
+            >
+              <Download size={18} strokeWidth={2.5} />{" "}
+              <span className="hidden sm:block">Export</span>
+            </button>
 
-          {/* Time Inputs - Stacked on Mobile */}
-          <div className="w-full lg:col-span-4 grid grid-cols-2 gap-3 mb-4 lg:mb-0">
-            <div className="flex flex-col gap-1">
-              <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase ml-1">Check In</span>
-              {editingId === row.id ? (
-                <input type="text" value={row.in} onChange={(e) => handleInputChange(row.id, "in", e.target.value)} className="w-full text-center py-3 rounded-xl bg-indigo-50/50 border border-indigo-100 text-[12px] font-bold text-indigo-600 outline-none" />
-              ) : (
-                <div className="text-center text-[12px] font-bold text-slate-700 bg-slate-50/50 py-3 rounded-xl border border-transparent">{row.in}</div>
-              )}
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase ml-1">Check Out</span>
-              {editingId === row.id ? (
-                <input type="text" value={row.out} onChange={(e) => handleInputChange(row.id, "out", e.target.value)} className="w-full text-center py-3 rounded-xl bg-indigo-50/50 border border-indigo-100 text-[12px] font-bold text-indigo-600 outline-none" />
-              ) : (
-                <div className="text-center text-[12px] font-bold text-slate-700 bg-slate-50/50 py-3 rounded-xl border border-transparent">{row.out}</div>
-              )}
-            </div>
-          </div>
-
-          {/* Hours & Status - Side by Side on Mobile */}
-          <div className="w-full lg:col-span-3 flex items-center justify-between lg:justify-end gap-4 mt-2 lg:mt-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-            <div className="flex flex-col lg:items-center">
-              <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase mb-1">Total Hours</span>
-              <span className={`text-[14px] md:text-[15px] font-black tabular-nums ${row.hrs === "Invalid Time" ? "text-rose-500" : "text-slate-800"}`}>
-                {row.hrs}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {editingId === row.id ? (
-                <select value={row.type} onChange={(e) => handleInputChange(row.id, "type", e.target.value)} className="px-3 py-2 rounded-xl border border-indigo-200 text-[10px] font-black uppercase text-indigo-600 bg-white">
-                  <option value="present">Present</option>
-                  <option value="absent">Absent</option>
-                  <option value="late">Late</option>
-                  <option value="halfday">Half Day</option>
-                  <option value="ontime">On Time</option>
-                  <option value="onleave">On Leave</option>
-                  <option value="overtime">Overtime</option>
-                  <option value="earlyleaver">Early Leaver</option>
-                  <option value="missedout">Missed Out</option>
-                </select>
-              ) : (
-                <span className={`px-4 py-2 rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest border shadow-sm ${statusStyles[row.type] || "bg-white border-slate-100"}`}>
-                  {row.status}
+            <div className="flex items-center bg-slate-50 px-4 md:px-6 h-14 md:h-16 rounded-[20px] md:rounded-[24px] border border-slate-100 transition-all focus-within:bg-white focus-within:border-indigo-200 shadow-sm flex-grow md:flex-grow-0">
+              <div className="flex flex-col">
+                <span className="text-[8px] md:text-[9px] font-black uppercase text-slate-400">
+                  From
                 </span>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex gap-1">
-                {editingId === row.id ? (
-                  <button onClick={() => saveRow(row.id)} disabled={row.hrs === "Invalid Time"} className={`p-2.5 rounded-xl text-white ${row.hrs === "Invalid Time" ? "bg-slate-200" : "bg-indigo-600"}`}><Save size={16} /></button>
-                ) : (
-                  <button onClick={() => setEditingId(row.id)} className="p-2.5 rounded-xl bg-slate-100 text-slate-400 hover:text-indigo-600 transition-all"><Pencil size={16} /></button>
-                )}
-                <button onClick={() => deleteRow(row.id)} className="p-2.5 rounded-xl bg-rose-50 text-rose-300 hover:text-rose-600 transition-all"><Trash2 size={16} /></button>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="bg-transparent text-[11px] md:text-[12px] font-bold outline-none text-slate-600 w-24"
+                />
+              </div>
+              <div className="h-6 md:h-8 w-[1px] bg-slate-200 mx-2 md:mx-4" />
+              <div className="flex flex-col">
+                <span className="text-[8px] md:text-[9px] font-black uppercase text-slate-400">
+                  To
+                </span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="bg-transparent text-[11px] md:text-[12px] font-bold outline-none text-slate-600 w-24"
+                />
               </div>
             </div>
+
+            <div className="relative flex-grow sm:flex-grow-0">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full appearance-none pl-6 md:pl-8 pr-12 md:pr-14 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-indigo-50 text-indigo-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest outline-none border border-indigo-100 cursor-pointer"
+              >
+                <option value="all">All Status</option>
+                {[
+                  "present",
+                  "absent",
+                  "late",
+                  "halfday",
+                  "ontime",
+                  "onleave",
+                  "overtime",
+                  "earlyleaver",
+                  "missedout",
+                ].map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={14}
+                className="absolute right-5 md:right-6 top-1/2 -translate-y-1/2 text-indigo-400 pointer-events-none"
+              />
+            </div>
+
+            {/* ✅ ADD Manual USERS BUTTON (BEFORE REFRESH) */}
+            <button
+              onClick={() => {
+                setIsModalOpen(true);
+                const today = new Date().toISOString().split("T")[0];
+                setModalDate(today);
+                fetchManualEntryUsers(today);
+              }}
+              className="w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:border-indigo-100 active:scale-95 transition-all shadow-sm"
+              title="Manual Action"
+            >
+              <UserPlus size={20} />
+            </button>
+
+            <button
+              onClick={async () => {
+                const timeData = await getServerTime();
+                const today = timeData.fullPkt.split("T")[0];
+                setFromDate(today);
+                setToDate(today);
+                setSearchTerm("");
+                setStatusFilter("all");
+                fetchAdminData();
+              }}
+              className="w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 active:scale-95 transition-all shadow-sm"
+            >
+              <RefreshCw
+                size={20}
+                className={isLoading ? "animate-spin" : ""}
+              />
+            </button>
           </div>
         </div>
-      ))
-    )}
-  </div>
-</div>
+
+        <div className="space-y-4">
+          <div className="hidden lg:grid grid-cols-12 px-10 mb-6 text-[11px] font-black text-slate-400 uppercase tracking-[0.15em]">
+            <div className="col-span-3">Employee Details</div>
+            <div className="col-span-2">Date</div>
+            <div className="col-span-2 text-center">Check In</div>
+            <div className="col-span-2 text-center">Check Out</div>
+            <div className="col-span-1 text-center">Total</div>
+            <div className="col-span-2 text-right">Status / Actions</div>
+          </div>
+
+          {isLoading ? (
+            <div className="py-20 text-center">
+              <RefreshCw className="animate-spin inline-block text-indigo-500 mb-2" />{" "}
+              <p className="text-slate-400 font-bold uppercase text-[12px]">
+                Loading...
+              </p>
+            </div>
+          ) : filteredData.length === 0 ? (
+            <div className="py-20 text-center border-2 border-dashed border-slate-100 rounded-3xl text-slate-400 uppercase font-black text-[12px]">
+              No Records Found
+            </div>
+          ) : (
+            filteredData.map((row) => (
+              <div
+                key={row.id}
+                className={`relative flex flex-col lg:grid lg:grid-cols-12 items-center p-5 md:p-6 lg:px-10 lg:py-6 rounded-[24px] md:rounded-[32px] border-2 transition-all duration-300 ${
+                  editingId === row.id
+                    ? "border-indigo-500 bg-white shadow-xl z-10"
+                    : "bg-white border-slate-50 hover:border-slate-200"
+                }`}
+              >
+                <div className="col-span-3 flex items-center gap-4 md:gap-5 w-full mb-4 lg:mb-0">
+                  <div
+                    className={`w-12 h-12 md:w-14 md:h-14 rounded-2xl ${row.color} text-white flex items-center justify-center font-black text-sm shadow-md`}
+                  >
+                    {row.initial}
+                  </div>
+                  <div className="flex-1">
+                    <h6 className="text-[15px] md:text-[16px] font-bold text-slate-800 leading-tight">
+                      {row.name}
+                    </h6>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+                      {row.dept}
+                    </p>
+                  </div>
+                  <div className="lg:hidden text-[11px] font-black bg-slate-100 px-3 py-1 rounded-full text-slate-500 uppercase">
+                    {row.date}
+                  </div>
+                </div>
+
+                <div className="hidden lg:block col-span-2 text-[14px] font-bold text-slate-500 tabular-nums">
+                  {row.date}
+                </div>
+
+                <div className="w-full lg:col-span-4 grid grid-cols-2 gap-3 mb-4 lg:mb-0">
+                  <div className="flex flex-col gap-1">
+                    <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase ml-1">
+                      Check In
+                    </span>
+                    {editingId === row.id ? (
+                      <input
+                        type="text"
+                        value={row.in}
+                        onChange={(e) =>
+                          handleInputChange(row.id, "in", e.target.value)
+                        }
+                        className="w-full text-center py-3 rounded-xl bg-indigo-50/50 border border-indigo-100 text-[12px] font-bold text-indigo-600 outline-none"
+                      />
+                    ) : (
+                      <div className="text-center text-[12px] font-bold text-slate-700 bg-slate-50/50 py-3 rounded-xl border border-transparent">
+                        {row.in}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase ml-1">
+                      Check Out
+                    </span>
+                    {editingId === row.id ? (
+                      <input
+                        type="text"
+                        value={row.out}
+                        onChange={(e) =>
+                          handleInputChange(row.id, "out", e.target.value)
+                        }
+                        className="w-full text-center py-3 rounded-xl bg-indigo-50/50 border border-indigo-100 text-[12px] font-bold text-indigo-600 outline-none"
+                      />
+                    ) : (
+                      <div className="text-center text-[12px] font-bold text-slate-700 bg-slate-50/50 py-3 rounded-xl border border-transparent">
+                        {row.out}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="w-full lg:col-span-3 flex items-center justify-between lg:justify-end gap-4 mt-2 lg:mt-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                  <div className="flex flex-col lg:items-center">
+                    <span className="lg:hidden text-[9px] font-black text-slate-400 uppercase mb-1">
+                      Total Hours
+                    </span>
+                    <span
+                      className={`text-[14px] md:text-[15px] font-black tabular-nums ${
+                        row.hrs === "Invalid Time"
+                          ? "text-rose-500"
+                          : "text-slate-800"
+                      }`}
+                    >
+                      {/* Always format from minutes */}
+                      {row.totalMinutes != null
+                        ? formatSmartTime(row.totalMinutes)
+                        : row.hrs}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {editingId === row.id ? (
+                      <select
+                        value={row.type}
+                        onChange={(e) =>
+                          handleInputChange(row.id, "type", e.target.value)
+                        }
+                        className="px-3 py-2 rounded-xl border border-indigo-200 text-[10px] font-black uppercase text-indigo-600 bg-white"
+                      >
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                        <option value="late">Late</option>
+                        <option value="halfday">Half Day</option>
+                        <option value="ontime">On Time</option>
+                        <option value="onleave">On Leave</option>
+                        <option value="overtime">Overtime</option>
+                        <option value="earlyleaver">Early Leaver</option>
+                        <option value="missedout">Missed Out</option>
+                      </select>
+                    ) : (
+                      <span
+                        className={`px-4 py-2 rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest border shadow-sm ${
+                          statusStyles[row.type] || "bg-white border-slate-100"
+                        }`}
+                      >
+                        {row.status}
+                      </span>
+                    )}
+
+                    <div className="flex gap-1">
+                      {editingId === row.id ? (
+                        <button
+                          onClick={() => saveRow(row.id)}
+                          disabled={row.hrs === "Invalid Time"}
+                          className={`p-2.5 rounded-xl text-white ${
+                            row.hrs === "Invalid Time"
+                              ? "bg-slate-200"
+                              : "bg-indigo-600"
+                          }`}
+                        >
+                          <Save size={16} />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setEditingId(row.id)}
+                          className="p-2.5 rounded-xl bg-slate-100 text-slate-400 hover:text-indigo-600 transition-all"
+                        >
+                          <Pencil size={16} />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => deleteRow(row.id)}
+                        className="p-2.5 rounded-xl bg-rose-50 text-rose-300 hover:text-rose-600 transition-all"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }
