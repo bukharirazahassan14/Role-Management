@@ -49,6 +49,56 @@ export default function ModernTimeSheet() {
   const [isLoading, setIsLoading] = useState(false);
   const popupRef = useRef(null);
 
+  const [permissions, setPermissions] = useState({
+    adminPanel: false,
+  });
+
+  // ✅ Fetch and set permissions from userAccess
+  useEffect(() => {
+    const accessData = JSON.parse(localStorage.getItem("userAccess") || "{}");
+    const formAccess = accessData.formAccess || [];
+
+    const activeFormId = localStorage.getItem("activeForm");
+
+    // ✅ Extract userId from accessData
+    if (accessData.userId) {
+      //
+    } else {
+      console.warn("⚠️ No userId found in userAccess data.");
+    }
+
+    if (!activeFormId || formAccess.length === 0) {
+      console.warn("⚠️ No form access data found for this user.");
+      return;
+    }
+
+    const currentForm = formAccess.find(
+      (f) => String(f.formId) === String(activeFormId)
+    );
+
+    if (currentForm) {
+      if (currentForm.fullAccess) {
+        setPermissions({
+          adminPanel: true,
+        });
+      } else if (currentForm.partialAccess?.enabled) {
+        const perms = currentForm.partialAccess.permissions || {};
+        setPermissions({
+          adminPanel: perms.adminPanel || false,
+        });
+      } else {
+        setPermissions({
+          adminPanel: false,
+        });
+      }
+    } else {
+      console.warn("⚠️ No matching form access found.");
+    }
+  }, []);
+
+  // Example usage
+  const canApplyadminPanel = permissions.adminPanel;
+
   // ✅ FIXED HELPER: Standardized for both files (e.g. 4.5 hours)
   const formatSmartTime = (totalMinutes) => {
     if (!totalMinutes || totalMinutes <= 0) return "0 hours";
@@ -326,17 +376,19 @@ export default function ModernTimeSheet() {
             className="flex justify-end items-center gap-3 relative"
             ref={popupRef}
           >
-            <button
-              onClick={() => setIsAdminMode(!isAdminMode)}
-              className="flex items-center gap-2 bg-white border border-slate-200 px-6 py-3 rounded-xl text-slate-600 font-bold text-[11px] shadow-sm hover:bg-slate-50 transition-all uppercase tracking-wider"
-            >
-              {isAdminMode ? (
-                <ShieldCheck size={14} className="text-indigo-500" />
-              ) : (
-                <User size={14} />
-              )}
-              <span>{isAdminMode ? "Employee Mode" : "Admin Mode"}</span>
-            </button>
+            {canApplyadminPanel && (
+              <button
+                onClick={() => setIsAdminMode(!isAdminMode)}
+                className="flex items-center gap-2 bg-white border border-slate-200 px-6 py-3 rounded-xl text-slate-600 font-bold text-[11px] shadow-sm hover:bg-slate-50 transition-all uppercase tracking-wider"
+              >
+                {isAdminMode ? (
+                  <ShieldCheck size={14} className="text-indigo-500" />
+                ) : (
+                  <User size={14} />
+                )}
+                <span>{isAdminMode ? "Employee Mode" : "Admin Mode"}</span>
+              </button>
+            )}
             {!isAdminMode && (
               <button
                 disabled={isCheckedIn} // Disable if currently clocked in
