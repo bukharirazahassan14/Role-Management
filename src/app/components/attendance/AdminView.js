@@ -777,245 +777,233 @@ export default function AdminTimeSheet() {
       )}
 
       {isModalOpen && (
-  <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-    {/* Backdrop */}
-    <div
-      className="absolute inset-0 bg-black/30 backdrop-blur-sm"
-      onClick={() => setIsModalOpen(false)}
-    />
-
-    {/* Modal */}
-    <div className="relative bg-white w-full max-w-6xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-      {/* Header */}
-      <div className="flex items-center justify-between p-6 border-b border-slate-100">
-        <h3 className="text-2xl font-extrabold text-slate-900">
-          Manual Attendance Entry
-        </h3>
-        <button
-          onClick={() => setIsModalOpen(false)}
-          className="p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500"
-        >
-          ✕
-        </button>
-      </div>
-
-      {/* Date Selector */}
-      <div className="p-6 border-b border-slate-100 flex items-center gap-4">
-        <label className="text-sm font-bold text-slate-600 uppercase">
-          Select Date:
-        </label>
-        <input
-          type="date"
-          value={modalDate}
-          onChange={async (e) => {
-            setModalDate(e.target.value);
-            await fetchManualEntryUsers(e.target.value);
-            setSelectedRows([]);
-          }}
-          className="px-4 py-2 rounded-xl border bg-slate-50"
-        />
-      </div>
-
-      {/* Table */}
-      <div className="p-6 max-h-[65vh] overflow-y-auto">
-        {/* Header Row */}
-        <div className="grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 text-xs font-bold uppercase text-slate-400 border-b px-4 py-2 sticky top-0 bg-white z-10">
-          <input
-            type="checkbox"
-            checked={
-              manualUsers.length > 0 &&
-              selectedRows.length === manualUsers.length
-            }
-            onChange={(e) => {
-              const checked = e.target.checked;
-
-              setSelectedRows(
-                checked ? manualUsers.map((u) => u._id) : []
-              );
-
-              setManualUsers((prev) =>
-                prev.map((u) =>
-                  checked
-                    ? {
-                        ...u,
-                        check_in: u.check_in || "10:00",
-                        check_out: u.check_out || "19:00",
-                        status: u.status || "PRESENT",
-                      }
-                    : { ...u, check_in: "", check_out: "", status: "" }
-                )
-              );
-            }}
-            className="w-4 h-4 accent-indigo-600"
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+            onClick={() => setIsModalOpen(false)}
           />
-          <div>User</div>
-          <div>Date</div>
-          <div>Check In</div>
-          <div>Check Out</div>
-          <div>Status</div>
-        </div>
 
-        {/* Rows */}
-        {manualUsers.length === 0 ? (
-          <p className="text-center text-slate-400 py-10">
-            No missing entries
-          </p>
-        ) : (
-          manualUsers.map((u, index) => {
-            const isSelected = selectedRows.includes(u._id);
-
-            const toggleRow = (checked) => {
-              setSelectedRows((prev) =>
-                checked
-                  ? [...new Set([...prev, u._id])]
-                  : prev.filter((id) => id !== u._id)
-              );
-
-              setManualUsers((prev) =>
-                prev.map((row, i) =>
-                  i === index
-                    ? checked
-                      ? {
-                          ...row,
-                          check_in: row.check_in || "10:00",
-                          check_out: row.check_out || "19:00",
-                          status: row.status || "PRESENT",
-                        }
-                      : { ...row, check_in: "", check_out: "", status: "" }
-                    : row
-                )
-              );
-            };
-
-            return (
-              <div
-                key={u._id}
-                className={`grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 items-center p-3 rounded-xl border ${
-                  isSelected
-                    ? "bg-indigo-50 border-indigo-200"
-                    : "border-slate-200"
-                }`}
+          {/* Modal */}
+          <div className="relative bg-white w-full max-w-6xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+            {/* Header */}
+            <div className="flex items-center justify-between p-6 border-b border-slate-100">
+              <h3 className="text-2xl font-extrabold text-slate-900">
+                Manual Attendance Entry
+              </h3>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500"
               >
-                {/* Checkbox */}
+                ✕
+              </button>
+            </div>
+
+            {/* Date Selector */}
+            <div className="p-6 border-b border-slate-100 flex items-center gap-4">
+              <label className="text-sm font-bold text-slate-600 uppercase">
+                Select Date:
+              </label>
+              <input
+                type="date"
+                value={modalDate}
+                onChange={async (e) => {
+                  setModalDate(e.target.value);
+                  await fetchManualEntryUsers(e.target.value);
+                  setSelectedRows([]);
+                }}
+                className="px-4 py-2 rounded-xl border bg-slate-50"
+              />
+            </div>
+
+            {/* Table */}
+            <div className="p-6 max-h-[65vh] overflow-y-auto">
+              {/* Header Row */}
+              <div className="grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 text-xs font-bold uppercase text-slate-400 border-b px-4 py-2 sticky top-0 bg-white z-10">
                 <input
                   type="checkbox"
-                  checked={isSelected}
-                  onChange={(e) => toggleRow(e.target.checked)}
+                  checked={
+                    manualUsers.length > 0 &&
+                    selectedRows.length === manualUsers.length
+                  }
+                  onChange={(e) => {
+                    const isAllChecked = e.target.checked;
+
+                    // 1. Update IDs
+                    setSelectedRows(
+                      isAllChecked ? manualUsers.map((u) => u._id) : []
+                    );
+
+                    // 2. Update all row values immediately
+                    setManualUsers((prev) =>
+                      prev.map((u) => ({
+                        ...u,
+                        check_in: isAllChecked ? "10:00" : "-",
+                        check_out: isAllChecked ? "19:00" : "-",
+                        status: isAllChecked ? "PRESENT" : "ONLEAVE",
+                      }))
+                    );
+                  }}
                   className="w-4 h-4 accent-indigo-600"
                 />
+                <div>User</div>
+                <div>Date</div>
+                <div>Check In</div>
+                <div>Check Out</div>
+                <div>Status</div>
+              </div>
 
-                {/* User */}
-                <div>
-                  <p className="font-bold text-slate-900">{u.name}</p>
-                  <p className="text-[10px] text-slate-400 uppercase">
-                    {u.jd}
-                  </p>
-                </div>
+              {/* Rows */}
+              {manualUsers.length === 0 ? (
+                <p className="text-center text-slate-400 py-10">
+                  No missing entries
+                </p>
+              ) : (
+                manualUsers.map((u, index) => {
+                  const isSelected = selectedRows.includes(u._id);
 
-                {/* Date */}
-                <input
-                  type="date"
-                  value={u.date}
-                  readOnly
-                  className="px-3 py-2 rounded-xl border bg-slate-100"
-                />
-
-                {/* Check In */}
-                <input
-                  type="time"
-                  value={u.check_in}
-                  onChange={(e) => {
-                    setManualUsers((prev) =>
-                      prev.map((row, i) =>
-                        i === index
-                          ? { ...row, check_in: e.target.value }
-                          : row
-                      )
+                  // FIXED TOGGLE FUNCTION
+                  const handleRowCheckbox = (checked) => {
+                    // Update IDs list
+                    setSelectedRows((prev) =>
+                      checked
+                        ? [...prev, u._id]
+                        : prev.filter((id) => id !== u._id)
                     );
-                    if (!isSelected)
-                      setSelectedRows((prev) => [...prev, u._id]);
-                  }}
-                  className="px-3 py-2 rounded-xl border bg-slate-50"
-                />
 
-                {/* Check Out */}
-                <input
-                  type="time"
-                  value={u.check_out}
-                  onChange={(e) => {
-                    setManualUsers((prev) =>
-                      prev.map((row, i) =>
-                        i === index
-                          ? { ...row, check_out: e.target.value }
-                          : row
-                      )
-                    );
-                    if (!isSelected)
-                      setSelectedRows((prev) => [...prev, u._id]);
-                  }}
-                  className="px-3 py-2 rounded-xl border bg-slate-50"
-                />
-
-                {/* Status */}
-                <select
-                  value={u.status.toLowerCase()}
-                  onChange={(e) => {
+                    // Update this specific row's values
                     setManualUsers((prev) =>
                       prev.map((row, i) =>
                         i === index
                           ? {
                               ...row,
-                              status: e.target.value.toUpperCase(),
+                              check_in: checked ? "10:00" : "-",
+                              check_out: checked ? "19:00" : "-",
+                              status: checked ? "PRESENT" : "ONLEAVE",
                             }
                           : row
                       )
                     );
-                    if (!isSelected)
-                      setSelectedRows((prev) => [...prev, u._id]);
-                  }}
-                  className="px-3 py-2 rounded-xl border bg-white font-bold uppercase"
-                >
-                  {[
-                    "present",
-                    "absent",
-                    "late",
-                    "halfday",
-                    "ontime",
-                    "onleave",
-                    "overtime",
-                    "earlyleaver",
-                    "missedout",
-                  ].map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            );
-          })
-        )}
-      </div>
+                  };
 
-      {/* Footer */}
-      <div className="flex justify-end gap-3 p-6 border-t bg-slate-50">
-        <button
-          onClick={() => setIsModalOpen(false)}
-          className="px-6 py-3 rounded-xl border bg-white"
-        >
-          Close
-        </button>
-        <button
-          onClick={handleSaveSelected}
-          className="px-6 py-3 rounded-xl bg-indigo-600 text-white"
-        >
-          Save
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+                  return (
+                    <div
+                      key={u._id}
+                      className={`grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 items-center p-3 rounded-xl border mt-2 ${
+                        isSelected
+                          ? "bg-indigo-50 border-indigo-200"
+                          : "border-slate-200"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(e) => handleRowCheckbox(e.target.checked)}
+                        className="w-4 h-4 accent-indigo-600"
+                      />
 
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          {u.name || `${u.firstName} ${u.lastName}`}
+                        </p>
+                        <p className="text-[10px] text-slate-400 uppercase">
+                          {u.dept || u.jd}
+                        </p>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={u.date}
+                        disabled
+                        className="px-3 py-2 rounded-xl border bg-slate-100 text-slate-500 text-sm"
+                      />
+
+                      <input
+                        type="time"
+                        value={u.check_in === "-" ? "" : u.check_in}
+                        onChange={(e) => {
+                          setManualUsers((prev) =>
+                            prev.map((row, i) =>
+                              i === index
+                                ? { ...row, check_in: e.target.value }
+                                : row
+                            )
+                          );
+                        }}
+                        className="px-3 py-2 rounded-xl border bg-slate-50"
+                      />
+
+                      <input
+                        type="time"
+                        value={u.check_out === "-" ? "" : u.check_out}
+                        onChange={(e) => {
+                          setManualUsers((prev) =>
+                            prev.map((row, i) =>
+                              i === index
+                                ? { ...row, check_out: e.target.value }
+                                : row
+                            )
+                          );
+                        }}
+                        className="px-3 py-2 rounded-xl border bg-slate-50"
+                      />
+
+                      <select
+                        value={u.status.toLowerCase()}
+                        onChange={(e) => {
+                          setManualUsers((prev) =>
+                            prev.map((row, i) =>
+                              i === index
+                                ? {
+                                    ...row,
+                                    status: e.target.value.toUpperCase(),
+                                  }
+                                : row
+                            )
+                          );
+                        }}
+                        className="px-3 py-2 rounded-xl border bg-white font-bold uppercase text-xs"
+                      >
+                        {[
+                          "present",
+                          "absent",
+                          "late",
+                          "halfday",
+                          "ontime",
+                          "onleave",
+                          "overtime",
+                          "earlyleaver",
+                          "missedout",
+                        ].map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt.toUpperCase()}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex justify-end gap-3 p-6 border-t bg-slate-50">
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="px-6 py-3 rounded-xl border bg-white font-bold text-slate-600"
+              >
+                Close
+              </button>
+              <button
+                onClick={handleSaveSelected}
+                className="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all"
+              >
+                Save {selectedRows.length > 0 ? `(${selectedRows.length})` : ""}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 1. STATS CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
