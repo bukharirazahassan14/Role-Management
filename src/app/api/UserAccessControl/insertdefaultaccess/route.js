@@ -73,7 +73,7 @@ export async function POST(req) {
           noAccess: false,
           partialAccess: {
             enabled: true,
-            permissions: { view: true, edit: false, add: false, delete: false, applyKpi: true, applyIncrement: false, applyGAP: false, applyRPT: false , setSalary: false, payslipHistory: true, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: true, hrDashboard: false },
+            permissions: { view: true, edit: false, add: false, delete: false, applyKpi: true, applyIncrement: false, applyGAP: false, applyRPT: false , setSalary: false, payslipHistory: true, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: true, hrDashboard: false, adminPanel: false, employeePanel: true },
           },
         };
       }

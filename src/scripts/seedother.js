@@ -220,6 +220,8 @@ export async function updateAttendance() {
                 applyIncrement: false,
                 applyGAP: false,
                 applyRPT: false,
+                adminPanel: false, 
+                employeePanel: true
               },
             },
           },

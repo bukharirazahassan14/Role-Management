@@ -1,3 +1,5 @@
+//app/api/UserAccessControl/updatesingleaccess/route.js
+
 import connectToDB from "@/lib/mongodb.js";
 import { ObjectId } from "mongodb";
 
@@ -18,7 +20,7 @@ export async function PUT(req) {
     }
 
     // 🧠 Default permissions
-    let permissions = { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false, setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: false, hrDashboard: false };
+    let permissions = { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false, setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: false, hrDashboard: false ,adminPanel: false, employeePanel: true};
     let enabled = true; // ✅ Always true for partial access updates
 
     // ✅ Case 1: Boolean (true / false)
@@ -36,6 +38,8 @@ export async function PUT(req) {
         adminDashboard: userAccessValue,
         userDashboard: userAccessValue,
         hrDashboard: userAccessValue,
+        adminPanel: userAccessValue,
+        employeePanel: userAccessValue,
       };
     }
 
@@ -54,6 +58,9 @@ export async function PUT(req) {
         adminDashboard: !!userAccessValue.adminDashboard,
                 userDashboard: !!userAccessValue.userDashboard,
                 hrDashboard: !!userAccessValue.hrDashboard,
+                adminPanel: userAccessValue.adminPanel,
+        employeePanel: userAccessValue.employeePanel,
+
       };
       // Force enabled = true (you requested it should always be true)
       enabled = true;
