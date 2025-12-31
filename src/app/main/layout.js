@@ -49,9 +49,8 @@ export default function MainLayout({ children }) {
     : pathname.includes("/timesheet")
     ? "Time Sheet"
     : pathname.includes("/UserProfile")
-    ? isStaff
-      ? "User Profile"
-      : "My Profile"
+    ? "Profile"
+    
     : "";
 
   return (
