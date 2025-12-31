@@ -4,6 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  User,
+  ShieldCheck,
   Briefcase,
   ClipboardCheck,
   ChevronLeft,
@@ -24,9 +26,22 @@ export default function Sidebar() {
   const [forms, setForms] = useState([]);
   const [currentUserRole, setCurrentUserRole] = useState("");
   const [userID, setUserID] = useState("");
+
+  // Submenu Open States
+  const [openDashboard, setOpenDashboard] = useState(false);
   const [openPerformance, setOpenPerformance] = useState(false);
   const [openPayroll, setOpenPayroll] = useState(false);
+  const [openAttendance, setOpenAttendance] = useState(false);
+
   const [showAssetsManagement, setShowAssetsManagement] = useState(false);
+
+  // ✅ PERMISSIONS STATES
+  const [dashboardPermissions, setDashboardPermissions] = useState({
+    admin: false,
+    hr: false,
+    employee: false,
+    showMenuIcon: false,
+  });
 
   const [performanceButtonPermissions, setPerformanceButtonPermissions] =
     useState({
@@ -42,7 +57,6 @@ export default function Sidebar() {
     showMenuIcon: false,
   });
 
-  const [openAttendance, setOpenAttendance] = useState(false);
   const [attendancePermissions, setAttendancePermissions] = useState({
     timeSheet: false,
     showMenuIcon: false,
@@ -77,29 +91,54 @@ export default function Sidebar() {
         );
         const formAccess = accessData.formAccess || [];
 
+        // 🚀 DASHBOARD PERMISSIONS
+        const dashboardForm = data.find((f) => f.name === "Dashboard");
+        if (dashboardForm) {
+          const access = formAccess.find(
+            (fa) => String(fa.formId) === String(dashboardForm._id)
+          );
+          if (access) {
+            if (access.fullAccess) {
+              setDashboardPermissions({
+                admin: true,
+                hr: true,
+                employee: true,
+                showMenuIcon: true,
+              });
+            } else {
+              const perms = access.partialAccess?.permissions || {};
+              setDashboardPermissions({
+                admin: perms.adminDashboard || false,
+                hr: perms.hrDashboard || false,
+                employee: perms.userDashboard || false,
+                showMenuIcon:
+                  access.partialAccess?.enabled &&
+                  (perms.adminDashboard ||
+                    perms.hrDashboard ||
+                    perms.userDashboard),
+              });
+            }
+          }
+        }
+
         // 🚀 ASSETS MANAGEMENT PERMISSIONS
         const assetsForm = data.find((f) => f.name === "Assets Management");
         if (assetsForm) {
           const access = formAccess.find(
             (fa) => String(fa.formId) === String(assetsForm._id)
           );
-
           if (access) {
             let shouldShow = false;
-
             if (access.fullAccess) {
               shouldShow = true;
             } else if (access.partialAccess?.enabled) {
               const perms = access.partialAccess.permissions || {};
-
               const relevantPerms = [
                 perms.view,
                 perms.edit,
                 perms.add,
                 perms.delete,
               ];
-
-              // 🚀 MODIFICATION HERE: Check if ALL relevant permissions are true
               shouldShow = relevantPerms.every(Boolean);
             }
             setShowAssetsManagement(shouldShow);
@@ -114,7 +153,6 @@ export default function Sidebar() {
           const access = formAccess.find(
             (fa) => String(fa.formId) === String(performanceForm._id)
           );
-
           if (access) {
             if (access.fullAccess) {
               setPerformanceButtonPermissions({
@@ -125,18 +163,12 @@ export default function Sidebar() {
               });
             } else {
               const perms = access.partialAccess?.permissions || {};
-              const evalAllowed =
-                perms.view || perms.edit || perms.add || perms.delete;
-              const gapAllowed = perms.applyGAP;
-              const rptAllowed = perms.applyRPT;
-
-              const hasAnyPermission = evalAllowed || gapAllowed || rptAllowed;
-
+              const hasAny = perms.view || perms.applyGAP || perms.applyRPT;
               setPerformanceButtonPermissions({
-                evaluation: evalAllowed,
-                goal: gapAllowed,
-                report: rptAllowed,
-                showMenuIcon: access.partialAccess?.enabled && hasAnyPermission,
+                evaluation: perms.view || false,
+                goal: perms.applyGAP || false,
+                report: perms.applyRPT || false,
+                showMenuIcon: access.partialAccess?.enabled && hasAny,
               });
             }
           }
@@ -148,7 +180,6 @@ export default function Sidebar() {
           const access = formAccess.find(
             (fa) => String(fa.formId) === String(payrollForm._id)
           );
-
           if (access) {
             if (access.fullAccess) {
               setPayrollButtonPermissions({
@@ -158,12 +189,12 @@ export default function Sidebar() {
               });
             } else {
               const perms = access.partialAccess?.permissions || {};
-
               setPayrollButtonPermissions({
                 setSalary: perms.setSalary || false,
                 viewSalary: perms.payslipHistory || false,
                 showMenuIcon:
-                  access.partialAccess?.enabled && perms.payslipHistory,
+                  access.partialAccess?.enabled &&
+                  (perms.setSalary || perms.payslipHistory),
               });
             }
           }
@@ -176,38 +207,36 @@ export default function Sidebar() {
           const access = formAccess.find(
             (fa) => String(fa.formId) === String(attendanceForm._id)
           );
-
           if (access) {
-            if (access.fullAccess) {
-              setAttendancePermissions({
-                timeSheet: true,
-                showMenuIcon: true,
-              });
-            } else {
-              const perms = access.partialAccess?.permissions || {};
-              // You can map specific DB permissions here if needed
-              // For now, we enable it if partial access is on
-              setAttendancePermissions({
-                timeSheet: perms.view || true,
-                showMenuIcon: access.partialAccess?.enabled,
-              });
-            }
+            setAttendancePermissions({
+              timeSheet: access.fullAccess || access.partialAccess?.enabled,
+              showMenuIcon: access.fullAccess || access.partialAccess?.enabled,
+            });
           }
         }
       } catch (error) {
         console.error("❌ Error loading forms:", error);
       }
     }
-
     fetchForms();
   }, []);
 
-  // Handle main or submenu click
   const handleItemClick = (item, subPath = null) => {
     const path = subPath ? `/main/${subPath}` : item.href;
-
     setActiveItem(subPath || item._id);
     localStorage.setItem("activeForm", item._id);
+
+    if (item.name === "Dashboard" && !subPath) {
+      if (isCollapsed) {
+        if (dashboardPermissions.admin) router.replace("/main/dashboard");
+        else if (dashboardPermissions.hr) router.replace("/main/hrdashboard");
+        else if (dashboardPermissions.employee)
+          router.replace("/main/userdashboard");
+        return;
+      }
+      setOpenDashboard(!openDashboard);
+      return;
+    }
 
     if (item.name === "Payroll Setup" && !subPath) {
       if (isCollapsed) {
@@ -235,14 +264,11 @@ export default function Sidebar() {
       setOpenAttendance(!openAttendance);
       return;
     }
-
     router.replace(path);
   };
 
-// BUILD NAV ITEMS + SUBMENU FLAGS
   const navItems = useMemo(() => {
     if (forms.length === 0) return [];
-
     const accessData = JSON.parse(localStorage.getItem("userAccess") || "{}");
     const formAccess = accessData.formAccess || [];
 
@@ -251,42 +277,24 @@ export default function Sidebar() {
         const access = formAccess.find(
           (a) => String(a.formId) === String(form._id)
         );
-
-        if (!access) return false;
-        if (access.noAccess) return false;
+        if (!access || access.noAccess) return false;
         if (access.fullAccess) return true;
 
-        const perms = access.partialAccess?.permissions || {};
-        const hasAnyPermission = Object.values(perms).some(Boolean);
-        if (!hasAnyPermission) return false;
-
-        if (
-          form.name === "Performance Management" &&
-          !performanceButtonPermissions.showMenuIcon
-        )
-          return false;
-
-        if (
-          form.name === "Payroll Setup" &&
-          !payrollButtonPermissions.showMenuIcon
-        )
-          return false;
-
-        // 🚀 ASSETS MANAGEMENT check
-        if (form.name === "Assets Management") {
-          return showAssetsManagement;
-        }
-
+        if (form.name === "Dashboard") return dashboardPermissions.showMenuIcon;
+        if (form.name === "Performance Management")
+          return performanceButtonPermissions.showMenuIcon;
+        if (form.name === "Payroll Setup")
+          return payrollButtonPermissions.showMenuIcon;
+        if (form.name === "Assets Management") return showAssetsManagement;
+        if (form.name === "Attendance Management")
+          return attendancePermissions.showMenuIcon;
         return true;
       })
       .map((f) => {
         let path = f.name.toLowerCase().replace(/\s+/g, "");
-
-        // Path Overrides
         if (f.name === "Performance Management") path = "weeklyevaluation";
         if (f.name === "Assets Management") path = "Assets";
-        if (f.name === "Attendance Management") path = "timesheet"; // ✅ Link to your new page
-
+        if (f.name === "Attendance Management") path = "timesheet";
         if (
           f.name === "Users" &&
           !["Super Admin", "Admin", "HR", "Manager"].includes(currentUserRole)
@@ -298,13 +306,12 @@ export default function Sidebar() {
           _id: f._id,
           name: f.name,
           href: `/main/${path}`,
-
-          // ⭐ SUBMENU FLAG
-          submenu:
-            f.name === "Performance Management" || 
-            f.name === "Payroll Setup" ||
-            f.name === "Attendance Management", // ✅ Enable submenu for Attendance
-
+          submenu: [
+            "Dashboard",
+            "Performance Management",
+            "Payroll Setup",
+            "Attendance Management",
+          ].includes(f.name),
           icon:
             f.name === "Dashboard"
               ? LayoutDashboard
@@ -314,7 +321,7 @@ export default function Sidebar() {
               ? Users
               : f.name === "Payroll Setup"
               ? Wallet
-              : f.name === "Attendance Management" // ✅ Clock Icon
+              : f.name === "Attendance Management"
               ? Clock
               : f.name === "Assets Management"
               ? Package
@@ -325,20 +332,19 @@ export default function Sidebar() {
     forms,
     userID,
     currentUserRole,
+    dashboardPermissions,
     performanceButtonPermissions,
     payrollButtonPermissions,
+    attendancePermissions,
     showAssetsManagement,
   ]);
 
   const sidebarWidth = isCollapsed ? "w-17" : "w-68";
-  const sidebarPadding = isCollapsed ? "px-2" : "px-3";
   const ToggleIcon = isCollapsed ? ChevronRight : ChevronLeft;
 
   return (
     <aside
-      className={`${sidebarWidth} ${sidebarPadding} bg-gradient-to-b from-gray-950 to-indigo-800 text-white 
-        flex flex-col py-6 space-y-4 shadow-xl h-screen sticky top-0 z-20 rounded-r-2xl
-        transition-all duration-300 ease-in-out`}
+      className={`${sidebarWidth} px-3 bg-gradient-to-b from-gray-950 to-indigo-800 text-white flex flex-col py-6 space-y-4 shadow-xl h-screen sticky top-0 z-20 rounded-r-2xl transition-all duration-300 ease-in-out`}
     >
       {/* Toggle Button */}
       <div
@@ -354,18 +360,11 @@ export default function Sidebar() {
         </button>
       </div>
 
-      {/* NAVIGATION */}
       <nav className="flex flex-col space-y-1">
         {navItems.map((item) => {
           const isActive = activeItem === item._id || pathname === item.href;
           const Icon = item.icon;
-          const iconSize = isCollapsed ? 28 : 18;
-
-          const showArrow =
-            !isCollapsed &&
-            item.submenu &&
-            (item.name === "Performance Management" ||
-              item.name === "Payroll Setup");
+          const showArrow = !isCollapsed && item.submenu;
 
           return (
             <div key={item.name} className="w-full">
@@ -373,82 +372,134 @@ export default function Sidebar() {
               <div className="relative group w-full">
                 <button
                   onClick={() => handleItemClick(item)}
-                  className={`
-                    w-full flex items-center 
-                    ${
-                      isCollapsed
-                        ? "justify-center p-2.5"
-                        : "justify-between px-2.5 py-1.5"
-                    }
-                    rounded-xl font-medium text-sm transition-all
-                    ${
-                      isActive
-                        ? "bg-indigo-600 text-white shadow-lg"
-                        : "text-gray-200 hover:bg-indigo-700/40 hover:text-white"
-                    }
-                  `}
+                  className={`w-full flex items-center ${
+                    isCollapsed
+                      ? "justify-center p-2.5"
+                      : "justify-between px-2.5 py-1.5"
+                  } rounded-xl font-medium text-sm transition-all ${
+                    isActive
+                      ? "bg-indigo-600 text-white shadow-lg"
+                      : "text-gray-200 hover:bg-indigo-700/40 hover:text-white"
+                  }`}
                 >
                   <div
                     className={`flex items-center ${
                       isCollapsed ? "justify-center" : "space-x-2"
                     }`}
                   >
-                    <Icon size={iconSize} />
-
+                    <Icon size={isCollapsed ? 28 : 18} />
                     {!isCollapsed && (
                       <span className="truncate">
-                        {["Super Admin", "Admin", "HR", "Manager"].includes(
-                          currentUserRole
-                        )
-                          ? item.name
-                          : item.name === "Users"
+                        {item.name === "Users" &&
+                        !["Admin", "HR"].includes(currentUserRole)
                           ? "My Profile"
                           : item.name}
                       </span>
                     )}
                   </div>
-
-                  {/* ⭐ FIXED ARROW */}
                   {showArrow && (
                     <span>
-                      {item.name === "Performance Management" ? (
-                        openPerformance ? (
+                      {item.name === "Dashboard" &&
+                        (openDashboard ? (
                           <ChevronUp size={18} />
                         ) : (
                           <ChevronDown size={18} />
-                        )
-                      ) : item.name === "Payroll Setup" ? (
-                        openPayroll ? (
+                        ))}
+                      {item.name === "Performance Management" &&
+                        (openPerformance ? (
                           <ChevronUp size={18} />
                         ) : (
                           <ChevronDown size={18} />
-                        )
-                      ) : item.name === "Attendance Management" ? ( // Add this
-                        openAttendance ? (
+                        ))}
+                      {item.name === "Payroll Setup" &&
+                        (openPayroll ? (
                           <ChevronUp size={18} />
                         ) : (
                           <ChevronDown size={18} />
-                        )
-                      ) : null}
+                        ))}
+                      {item.name === "Attendance Management" &&
+                        (openAttendance ? (
+                          <ChevronUp size={18} />
+                        ) : (
+                          <ChevronDown size={18} />
+                        ))}
                     </span>
                   )}
                 </button>
-
-                {/* Tooltip when collapsed */}
-                {isCollapsed && (
-                  <span
-                    className="
-                      absolute left-14 top-1/2 -translate-y-1/2 
-                      whitespace-nowrap bg-black text-white text-xs 
-                      py-1 px-3 rounded-lg shadow-lg opacity-0 
-                      group-hover:opacity-100 group-hover:translate-x-1 
-                      transition-all duration-200 pointer-events-none
-                    "
-                  >
-                    {item.name}
-                  </span>
-                )}
               </div>
+
+              {/* DASHBOARD SUBMENU */}
+              {item.name === "Dashboard" && openDashboard && !isCollapsed && (
+                <div className="ml-7 mt-3 space-y-2 border-l-2 border-white/20 pl-4">
+                  <button
+                    onClick={() => setOpenDashboard(!openDashboard)}
+                    className="w-full text-left text-[11px] font-black text-white/90 uppercase tracking-[2.5px] mb-3 px-2 flex items-center gap-2 hover:text-indigo-300 transition-colors group/hrm"
+                  >
+                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full group-hover/hrm:scale-125 transition-transform"></div>
+                    HRM SYSTEM
+                  </button>
+                  {dashboardPermissions.admin && (
+                    <button
+                      onClick={() => handleItemClick(item, "dashboard")}
+                      className={`w-full flex items-center text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
+                        activeItem === "dashboard"
+                          ? "bg-indigo-600 text-white shadow-md"
+                          : "text-gray-300 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <ShieldCheck
+                        size={18}
+                        className={
+                          activeItem === "dashboard"
+                            ? "text-white"
+                            : "text-indigo-400"
+                        }
+                      />
+                      <span className="ml-3">Admin Panel</span>
+                    </button>
+                  )}
+                  {dashboardPermissions.hr && (
+                    <button
+                      onClick={() => handleItemClick(item, "hrdashboard")}
+                      className={`w-full flex items-center text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
+                        activeItem === "hrdashboard"
+                          ? "bg-indigo-600 text-white shadow-md"
+                          : "text-gray-300 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <Users
+                        size={18}
+                        className={
+                          activeItem === "hrdashboard"
+                            ? "text-white"
+                            : "text-indigo-400"
+                        }
+                      />
+                      <span className="ml-3">HR Panel</span>
+                    </button>
+                  )}
+                  {dashboardPermissions.employee && (
+                    <button
+                      onClick={() => handleItemClick(item, "userdashboard")}
+                      className={`w-full flex items-center text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
+                        activeItem === "userdashboard"
+                          ? "bg-indigo-600 text-white shadow-md"
+                          : "text-gray-300 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <User
+                        size={18}
+                        className={
+                          activeItem === "userdashboard"
+                            ? "text-white"
+                            : "text-indigo-400"
+                        }
+                      />
+                      <span className="ml-3">Employee Panel</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* PERFORMANCE SUBMENU */}
               {item.name === "Performance Management" &&
@@ -470,7 +521,6 @@ export default function Sidebar() {
                         <span className="ml-2">Performance Evaluation</span>
                       </button>
                     )}
-
                     {performanceButtonPermissions.goal && (
                       <button
                         onClick={() =>
@@ -486,7 +536,6 @@ export default function Sidebar() {
                         <span className="ml-2">Goal Setting</span>
                       </button>
                     )}
-
                     {performanceButtonPermissions.report && (
                       <button
                         onClick={() =>
@@ -521,12 +570,11 @@ export default function Sidebar() {
                       <span className="ml-2">Set Salary</span>
                     </button>
                   )}
-
                   {payrollButtonPermissions.viewSalary && (
                     <button
                       onClick={() => handleItemClick(item, "Payslip")}
                       className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                        activeItem === "viewsalary"
+                        activeItem === "Payslip"
                           ? "bg-indigo-600 text-white"
                           : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
                       }`}
@@ -538,7 +586,7 @@ export default function Sidebar() {
                 </div>
               )}
 
-              {/* ⭐ ADD ATTENDANCE SUBMENU ⭐ */}
+              {/* ATTENDANCE SUBMENU */}
               {item.name === "Attendance Management" &&
                 openAttendance &&
                 !isCollapsed && (

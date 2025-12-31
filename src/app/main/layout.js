@@ -17,18 +17,15 @@ export default function MainLayout({ children }) {
     }
   }, []);
 
-  // ✅ If role is Staff or Temp Staff, show "My Profile" instead of "User Profile"
-  const isStaff =
-    currentUserRole === "Super Admin" || currentUserRole === "Admin" || currentUserRole === "HR" || currentUserRole === "Manager";
-
+ 
   const title = pathname.includes("/dashboard")
-    ? isStaff
-      ? "Team Dashboard"
-      : "Dashboard"
+    ?"Team Dashboard"
     : pathname.includes("/users")
-    ? isStaff
-      ? "User Profile"
-      : ""
+    ?  "User Profile"
+    : pathname.includes("/userdashboard")
+    ? "Dashboard"  
+    : pathname.includes("/hrdashboard")
+    ? "Dashboard"  
     : pathname.includes("/roles")
     ? "Roles"
     : pathname.includes("/weeklyevaluation")

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import MainLayout from "@/app/components/Dashboard";
 import StaffDashboard from "@/app/components/StaffDashboard";
+import HRDashboard from "@/app/components/HRDashboard";
 
 export default function MainPage() {
   const [userRole, setUserRole] = useState(null);
@@ -84,7 +85,7 @@ export default function MainPage() {
   // Fallback for HR Dashboard or No Access
   if (permissions.hrDashboard) {
     // Assuming HR Dashboard also uses MainLayout or a specific view
-    return <MainLayout />;
+    return <HRDashboard />;
   }
 
   // Final Fallback if no permissions are matched

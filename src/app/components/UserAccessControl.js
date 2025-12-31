@@ -1107,19 +1107,26 @@ export default function UserAccessControl() {
         };
         const { enabled, type } = accessState;
 
-        // Determine if Full Access is implicitly selected (if admin is selected AND the user selected Full Access globally)
-        // NOTE: The backend needs to know which global selector the user chose to update all users (Full/Partial/No).
-        // For individual updates, we derive the access level from the user's specific settings.
-
-        // If not enabled, it's No Access.
+       
         if (!enabled || !type) {
           selectedAccess = "No Access";
           userAccessValue = false; // Corresponds to `noAccess: true` on backend
         }
         // If enabled and type is 'admin', treat it as full access for this user.
         else if (type === "admin") {
-          selectedAccess = "Full Access";
-          userAccessValue = true; // Corresponds to `fullAccess: true` on backend
+          selectedAccess = "Partial Access";
+          // Partial access object
+          userAccessValue = {
+            view: enabled,
+            edit: enabled,
+            add: enabled,
+            delete: enabled,
+
+            // Only one of these will be true, based on 'type'
+            adminDashboard: type === "admin",
+            userDashboard: type === "user",
+            hrDashboard: type === "hr",
+          };
         }
         // If enabled but type is 'hr' or 'user', it's Partial Access.
         else {

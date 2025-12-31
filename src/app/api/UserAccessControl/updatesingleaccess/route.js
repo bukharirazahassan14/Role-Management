@@ -20,7 +20,25 @@ export async function PUT(req) {
     }
 
     // 🧠 Default permissions
-    let permissions = { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false, setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: false, hrDashboard: false ,adminPanel: false, employeePanel: true};
+    let permissions = {
+      view: false,
+      edit: false,
+      add: false,
+      delete: false,
+      applyKpi: false,
+      applyIncrement: false,
+      applyGAP: false,
+      applyRPT: false,
+      setSalary: false,
+      payslipHistory: false,
+      payslipGenerate: false,
+      monthlySetup: false,
+      adminDashboard: false,
+      userDashboard: false,
+      hrDashboard: false,
+      adminPanel: false,
+      employeePanel: true,
+    };
     let enabled = true; // ✅ Always true for partial access updates
 
     // ✅ Case 1: Boolean (true / false)
@@ -34,7 +52,10 @@ export async function PUT(req) {
         applyIncrement: userAccessValue,
         applyGAP: userAccessValue,
         applyRPT: userAccessValue,
-        setSalary: userAccessValue, payslipHistory: userAccessValue, payslipGenerate: userAccessValue, monthlySetup: userAccessValue,
+        setSalary: userAccessValue,
+        payslipHistory: userAccessValue,
+        payslipGenerate: userAccessValue,
+        monthlySetup: userAccessValue,
         adminDashboard: userAccessValue,
         userDashboard: userAccessValue,
         hrDashboard: userAccessValue,
@@ -54,13 +75,15 @@ export async function PUT(req) {
         applyIncrement: !!userAccessValue.applyIncrement,
         applyGAP: !!userAccessValue.applyGAP,
         applyRPT: !!userAccessValue.applyRPT,
-        setSalary: !!userAccessValue.setSalary, payslipHistory: !!userAccessValue.payslipHistory, payslipGenerate: !!userAccessValue.payslipGenerate, monthlySetup: !!userAccessValue.monthlySetup,
+        setSalary: !!userAccessValue.setSalary,
+        payslipHistory: !!userAccessValue.payslipHistory,
+        payslipGenerate: !!userAccessValue.payslipGenerate,
+        monthlySetup: !!userAccessValue.monthlySetup,
         adminDashboard: !!userAccessValue.adminDashboard,
-                userDashboard: !!userAccessValue.userDashboard,
-                hrDashboard: !!userAccessValue.hrDashboard,
-                adminPanel: userAccessValue.adminPanel,
+        userDashboard: !!userAccessValue.userDashboard,
+        hrDashboard: !!userAccessValue.hrDashboard,
+        adminPanel: userAccessValue.adminPanel,
         employeePanel: userAccessValue.employeePanel,
-
       };
       // Force enabled = true (you requested it should always be true)
       enabled = true;
@@ -108,9 +131,8 @@ export async function PUT(req) {
     );
   } catch (error) {
     console.error("❌ Update failed:", error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500 }
-    );
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+    });
   }
 }
