@@ -15,6 +15,7 @@ import {
   ChevronUp,
   ChevronDown,
   Clock,
+  CalendarDays,
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 
@@ -32,6 +33,9 @@ export default function Sidebar() {
   const [openPerformance, setOpenPerformance] = useState(false);
   const [openPayroll, setOpenPayroll] = useState(false);
   const [openAttendance, setOpenAttendance] = useState(false);
+  
+  // ✅ NEW: State for HR Panel Subcategories
+  const [openHRSubmenu, setOpenHRSubmenu] = useState(false);
 
   const [showAssetsManagement, setShowAssetsManagement] = useState(false);
 
@@ -458,26 +462,61 @@ export default function Sidebar() {
                       <span className="ml-3">Admin Panel</span>
                     </button>
                   )}
+
+                  {/* HR Panel with New Sub-categories */}
                   {dashboardPermissions.hr && (
-                    <button
-                      onClick={() => handleItemClick(item, "hrdashboard")}
-                      className={`w-full flex items-center text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
-                        activeItem === "hrdashboard"
-                          ? "bg-indigo-600 text-white shadow-md"
-                          : "text-gray-300 hover:text-white hover:bg-white/10"
-                      }`}
-                    >
-                      <Users
-                        size={18}
-                        className={
+                    <div className="space-y-1">
+                      <button
+                        onClick={() => {
+                          setOpenHRSubmenu(!openHRSubmenu);
+                          handleItemClick(item, "hrdashboard");
+                        }}
+                        className={`w-full flex items-center justify-between text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
                           activeItem === "hrdashboard"
-                            ? "text-white"
-                            : "text-indigo-400"
-                        }
-                      />
-                      <span className="ml-3">HR Panel</span>
-                    </button>
+                            ? "bg-indigo-600 text-white shadow-md"
+                            : "text-gray-300 hover:text-white hover:bg-white/10"
+                        }`}
+                      >
+                        <div className="flex items-center">
+                          <Users
+                            size={18}
+                            className={
+                              activeItem === "hrdashboard"
+                                ? "text-white"
+                                : "text-indigo-400"
+                            }
+                          />
+                          <span className="ml-3">HR Panel</span>
+                        </div>
+                        {openHRSubmenu ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      </button>
+
+                      {/* ✅ HR SUBCATEGORIES: Attendance, Leave, Payroll */}
+                      {openHRSubmenu && (
+                        <div className="ml-6 space-y-1 border-l border-white/10 pl-4 py-1">
+                          <button
+                            onClick={() => handleItemClick(item, "hrdashboard")}
+                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
+                          >
+                            <Clock size={14} className="mr-2" /> Attendance
+                          </button>
+                          <button
+                            onClick={() => handleItemClick(item, "hrdashboard")}
+                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
+                          >
+                            <CalendarDays size={14} className="mr-2" /> Leave
+                          </button>
+                          <button
+                            onClick={() => handleItemClick(item, "hrdashboard")}
+                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
+                          >
+                            <Wallet size={14} className="mr-2" /> Payroll
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
+
                   {dashboardPermissions.employee && (
                     <button
                       onClick={() => handleItemClick(item, "userdashboard")}

@@ -3,15 +3,24 @@ const nextConfig = {
   reactStrictMode: false,
 
   images: {
+    // Allows external images from pravatar
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'i.pravatar.cc',
+        pathname: '/**',
+      },
+    ],
+    // Your existing local patterns
     localPatterns: [
       {
         pathname: '/**',               // ✅ Allow ALL images inside /public
       },
       {
-        pathname: '/uploads/profiles/**', // (Optional) Still included if needed
+        pathname: '/uploads/profiles/**', 
       },
       {
-        pathname: '/avatar.png', // (Optional) Still included if needed
+        pathname: '/avatar.png', 
       },
     ],
   },
