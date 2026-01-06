@@ -17,6 +17,8 @@ import {
   Mail,
   Calendar,
   Check,
+  Timer,
+  Clock,
 } from "lucide-react"; // icons
 
 import useIsMobile from "../hooks/useIsMobile"; // adjust path if needed
@@ -90,6 +92,9 @@ export default function Users() {
     iban: "",
     password: "",
     isActive: true,
+    shiftIn: "",
+    shiftOut: "",
+    lateMark: "",
   });
 
   const [viewMode, setViewMode] = useState("list"); // "list" | "card"
@@ -208,7 +213,7 @@ export default function Users() {
         emergencyContact: selectedUser.emergencyContact || "",
         emergencyRelation: selectedUser.emergencyRelation || "",
         cnic: selectedUser.cnic || "",
-        role: selectedUser.role?._id || "", // ✅ only store _id, not whole object
+        role: selectedUser.role?._id || "", 
         medicalCondition: selectedUser.medicalCondition || "",
         jd: selectedUser.jd || "",
         exp: selectedUser.exp || "",
@@ -216,8 +221,11 @@ export default function Users() {
         accNumber: selectedUser.accNumber || "",
         bankName: selectedUser.bankName || "",
         iban: selectedUser.iban || "",
-        password: "", // never prefill passwords
+        password: "", 
         isActive: selectedUser.isActive ?? true,
+        shiftIn: selectedUser.shiftIn || "10:00",
+        shiftOut: selectedUser.shiftOut || "19:00",
+        lateMark: selectedUser.lateMark || "30",
       });
     }
   }, [selectedUser]);
@@ -348,7 +356,6 @@ export default function Users() {
         } else if (data && typeof data === "object") {
           setUsers([data]);
         }
-        
       } catch (err) {
         console.error("Error fetching users:", err);
       } finally {
@@ -421,7 +428,11 @@ export default function Users() {
       iban: formData.get("iban"),
       joiningDate: formData.get("joiningDate"),
       isActive: formData.get("isActive") !== null,
+      shiftIn: formData.get("shiftIn"),
+      shiftOut: formData.get("shiftOut"),
+      lateMark: formData.get("lateMark"),
     };
+    
     try {
       const res = await fetch(
         selectedUser ? `/api/users/${userFormData.id}` : "/api/users",
@@ -994,6 +1005,63 @@ export default function Users() {
                     className="form-input-modern bg-white text-gray-900"
                     placeholder="PK36MEZN0000001234567890"
                   />
+                </div>
+              </div>
+            </div>
+
+            {/* 🕒 Shift & Attendance Settings */}
+            <div className="border border-gray-200 bg-gray-50 rounded-2xl p-5 shadow-sm">
+              <h3 className="text-md font-semibold text-gray-800 mb-4">
+                🕒 Working Hours
+              </h3>
+
+              <div className="space-y-5">
+                {/* Shift In */}
+                <div>
+                  <label className="form-label">Clock In Time</label>
+                  <input
+                    id="shiftIn"
+                    name="shiftIn"
+                    type="time"
+                    required
+                    defaultValue={selectedUser?.shiftIn || "10:00"}
+                    className="form-input-modern bg-white text-gray-900"
+                  />
+                </div>
+
+                {/* Shift Out */}
+                <div>
+                  <label className="form-label">Clock Out Time</label>
+                  <input
+                    id="shiftOut"
+                    name="shiftOut"
+                    type="time"
+                    required
+                    defaultValue={selectedUser?.shiftOut || "19:00"}
+                    className="form-input-modern bg-white text-gray-900"
+                  />
+                </div>
+
+                {/* Late Mark */}
+                <div>
+                  <label className="form-label text-red-600 font-bold">
+                    Late Mark After (Minutes)
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="lateMark"
+                      name="lateMark"
+                      type="number"
+                      required
+                      min="0"
+                      placeholder="30"
+                      defaultValue={selectedUser?.lateMark || 30}
+                      className="form-input-modern bg-white text-gray-900 pr-16"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400">
+                      MINUTES
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>

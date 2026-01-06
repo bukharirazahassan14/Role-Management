@@ -7,93 +7,175 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  Calendar,
   UserMinus,
   UserCheck,
   Coffee,
   Sun,
   Timer,
-  AlertCircle,
+  ArrowRight,
+  MoreVertical,
+  Activity,
+  Layers,
+  Calendar,
 } from "lucide-react";
 
 export default function AttendanceDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [absentEmployees, setAbsentEmployees] = useState([]); // Ticker Data
-  const [stats, setStats] = useState({ Presents: 0, Late: 0, Absents: 0 }); // Cards Data
+  const [absentEmployees, setAbsentEmployees] = useState([]);
+  const [stats, setStats] = useState({ Presents: 0, Late: 0, Absents: 0 });
+  const [checkInTimeline, setCheckInTimeline] = useState([]); // Binded to API
+  const [pendingRequests, setPendingRequests] = useState([]); // Fetched from API
   const [isLoading, setIsLoading] = useState(true);
+  const [toast, setToast] = useState({ message: "", type: "" });
 
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 11 }, (_, i) => currentYear - i);
-  
+
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMonth, setSelectedMonth] = useState("Jan");
 
   const months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", 
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
   ];
-
   const days = Array.from({ length: 31 }, (_, i) => i + 1);
 
-  // Fetch Ticker Data (No Check-In list)
   useEffect(() => {
-    const fetchAbsentUsers = async () => {
+    const fetchData = async () => {
       try {
-        const response = await fetch("/api/dashboardAttendance/getNoCheckIn", {
-          method: "POST",
-        });
-        const data = await response.json();
-        setAbsentEmployees(data);
+        const [absentRes, statsRes, timelineRes, queueRes] = await Promise.all([
+          fetch("/api/dashboardAttendance/getNoCheckIn", { method: "POST" }),
+          fetch("/api/dashboardAttendance/statuscounts", { method: "POST" }),
+          fetch("/api/dashboardAttendance/getCheckIn", { method: "POST" }),
+          fetch("/api/dashboardAttendance/regularization", { method: "POST" }),
+        ]);
+
+        const absentData = await absentRes.json();
+        const statsData = await statsRes.json();
+        const timelineData = await timelineRes.json();
+        const queueData = await queueRes.json();
+
+        setAbsentEmployees(absentData);
+        setStats(statsData);
+        setCheckInTimeline(timelineData);
+        setPendingRequests(queueData);
       } catch (error) {
-        console.error("Failed to fetch absent list:", error);
+        console.error("Dashboard fetch error:", error);
       } finally {
         setIsLoading(false);
       }
     };
-
-    fetchAbsentUsers();
+    fetchData();
   }, []);
 
-  // Fetch Stats Counts (Presents, Late, Absents)
-  useEffect(() => {
-    const fetchStatusCounts = async () => {
-      try {
-        const response = await fetch("/api/dashboardAttendance/statuscounts", {
-          method: "POST",
-        });
-        const data = await response.json();
-        setStats(data);
-      } catch (error) {
-        console.error("Failed to fetch status counts:", error);
+  const handleRequestStatus = async (requestId, status, userId) => {
+  if (!requestId || !status || !userId) return;
+
+  try {
+    const res = await fetch(
+      "/api/dashboardAttendance/regularization/approvedecline",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId, status, userId }), // Added userId
       }
-    };
+    );
 
-    fetchStatusCounts();
-  }, []);
+    const data = await res.json();
+
+    if (data.success) {
+      // Remove the processed request from the queue
+      setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
+
+      setToast({
+        message: `Request ${status} successfully!`,
+        type: "success",
+      });
+    } else {
+      setToast({ message: data.error || "Failed", type: "error" });
+    }
+  } catch (err) {
+    setToast({ message: "Network Error", type: "error" });
+  }
+
+  setTimeout(() => setToast({ message: "", type: "" }), 3000);
+};
+
 
   const employeeData = [
-    { id: 1, name: "Arjun Sharma", role: "UI Designer", leave: 2, attendance: { 1: "P", 2: "P", 3: "L", 4: "P", 5: "A", 6: "HD", 7: "H", 8: "Late" } },
-    { id: 2, name: "Sana Khan", role: "Developer", leave: 0, attendance: { 1: "P", 2: "P", 3: "P", 4: "P", 5: "P", 6: "H", 7: "H", 8: "P" } },
-    { id: 3, name: "Dinesh Mehra", role: "Manager", leave: 5, attendance: { 1: "A", 2: "A", 3: "P", 4: "L", 5: "P", 6: "HD", 7: "H", 8: "Late" } },
-    { id: 4, name: "Priya Rai", role: "QA Engineer", leave: 1, attendance: { 1: "P", 2: "P", 6: "P", 7: "H", 8: "P" } },
-  ];
-
-  const pendingRequests = [
-    { id: 11, name: "Arjun S.", date: "Dec 31, 2025", details: "Check In / Out" }, 
-    { id: 12, name: "Sana K.", date: "Dec 30, 2025", details: "On Leave" },
-    { id: 13, name: "Dinesh M.", date: "Dec 29, 2025", details: "Half Day" },
-    { id: 14, name: "Priya R.", date: "Dec 29, 2025", details: "Check In / Out" },
-    { id: 15, name: "Rahul V.", date: "Dec 28, 2025", details: "On Leave" },
-    { id: 16, name: "Anita B.", date: "Dec 28, 2025", details: "Check In" },
+    {
+      id: 1,
+      name: "Arjun Sharma",
+      role: "UI Designer",
+      leave: 2,
+      attendance: {
+        1: "P",
+        2: "P",
+        3: "L",
+        4: "P",
+        5: "A",
+        6: "HD",
+        7: "H",
+        8: "Late",
+      },
+    },
+    {
+      id: 2,
+      name: "Sana Khan",
+      role: "Developer",
+      leave: 0,
+      attendance: {
+        1: "P",
+        2: "P",
+        3: "P",
+        4: "P",
+        5: "P",
+        6: "H",
+        7: "H",
+        8: "P",
+      },
+    },
+    {
+      id: 3,
+      name: "Dinesh Mehra",
+      role: "Manager",
+      leave: 5,
+      attendance: {
+        1: "A",
+        2: "A",
+        3: "P",
+        4: "L",
+        5: "P",
+        6: "HD",
+        7: "H",
+        8: "Late",
+      },
+    },
+    {
+      id: 4,
+      name: "Priya Rai",
+      role: "QA Engineer",
+      leave: 1,
+      attendance: { 1: "P", 2: "P", 6: "P", 7: "H", 8: "P" },
+    },
   ];
 
   const getInitials = (name) => {
     if (!name) return "??";
     const parts = name.trim().split(" ");
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-    return name[0].toUpperCase();
+    return parts.length >= 2
+      ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+      : name[0].toUpperCase();
   };
 
   const filteredEmployees = employeeData.filter((emp) =>
@@ -101,205 +183,346 @@ export default function AttendanceDashboard() {
   );
 
   return (
-    <div className="flex-1 min-w-0 min-h-screen bg-[#FBFBFE] p-4 md:p-8 font-sans antialiased text-slate-800">
-      {/* GLOBAL CSS TO HIDE SCROLLBARS WHILE KEEPING SCROLL FUNCTIONALITY */}
+    <div className="w-full min-h-screen bg-[#F9FAFB] p-4 md:p-6 font-sans antialiased text-slate-900 overflow-x-hidden">
       <style jsx global>{`
-        .scrollbar-hide::-webkit-scrollbar {
-          display: none !important;
-        }
-        .scrollbar-hide {
-          -ms-overflow-style: none !important;
-          scrollbar-width: none !important;
-        }
+        .scrollbar-hide::-webkit-scrollbar { display: none !important; }
+        .scrollbar-hide { -ms-overflow-style: none !important; scrollbar-width: none !important; }
+        .modern-shadow { shadow-sm shadow-slate-200/50; }
       `}</style>
-            
+
+      {/* ---------------- TOAST ---------------- */}
+      {toast.message && (
+        <div
+          className={`fixed top-6 right-6 px-6 py-4 rounded-xl text-white font-bold z-50 transition-all duration-300 ${
+            toast.type === "success" ? "bg-emerald-500" : "bg-rose-500"
+          }`}
+        >
+          {toast.message}
+        </div>
+      )}
+
       {/* TOP ROW: TICKER + STATS */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
-        
-        {/* SECTION A: TODAY'S NOT CLOCK IN */}
-        <div className={`rounded-3xl border p-6 shadow-[0_8px_30px_rgb(0,0,0,0.02)] flex flex-col justify-center min-w-0 transition-colors duration-500 ${absentEmployees.length > 0 ? 'bg-rose-50/40 border-rose-100' : 'bg-emerald-50 border-emerald-100'}`}>
-          <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-2">
-              <div className={`w-2.5 h-2.5 rounded-full animate-pulse ${absentEmployees.length > 0 ? 'bg-rose-500' : 'bg-emerald-500'}`} />
-              <h3 className="font-bold text-slate-700 text-sm uppercase tracking-[0.2em]">Not Clocked In</h3>
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
+        {/* LIVE MONITORING CARD */}
+        <div className="rounded-[2rem] border border-white bg-white/70 backdrop-blur-md p-7 shadow-[0_8px_30px_rgba(0,0,0,0.04)] relative overflow-hidden">
+          <div className="flex justify-between items-center mb-8">
+            <div className="flex items-center gap-4">
+              <div className="w-11 h-11 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-200/50">
+                <Activity size={20} className="text-white" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-800 text-[14px] uppercase tracking-[0.12em] leading-none">
+                  Today&apos;s Not Check In
+                </h3>
+                <p className="text-[10px] text-slate-400 font-bold uppercase mt-1.5 tracking-widest">
+                  Real-time Feed
+                </p>
+              </div>
             </div>
-            <span className={`text-[10px] font-bold uppercase tracking-widest ${absentEmployees.length > 0 ? 'text-rose-400' : 'text-emerald-500'}`}>Live</span>
+
+            <div className="flex items-center gap-2.5 px-4 py-1.5 bg-rose-50/50 border border-rose-100/50 rounded-full">
+              <div className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+              </div>
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-600">
+                Attendance Alert
+              </span>
+            </div>
           </div>
 
-          <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide items-center justify-center min-h-[80px]">
+          <div className="flex gap-5 overflow-x-auto pb-2 scrollbar-hide items-start justify-start min-h-[120px]">
             {isLoading ? (
-               <div className="flex gap-4 w-full">
-                 {[1,2,3,4].map(i => (
-                   <div key={i} className="w-14 h-14 rounded-2xl bg-rose-100/50 animate-pulse" />
-                 ))}
-               </div>
+              <div className="flex gap-5 w-full">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="flex flex-col items-center">
+                    <div className="w-16 h-16 rounded-[1.5rem] bg-slate-100/80 animate-pulse mb-3" />
+                    <div className="w-10 h-2 bg-slate-100 rounded-full animate-pulse" />
+                  </div>
+                ))}
+              </div>
             ) : absentEmployees.length > 0 ? (
-              <div className="flex gap-4 w-full overflow-x-auto scrollbar-hide">
+              <div className="flex gap-6 pl-1">
                 {absentEmployees.map((emp, idx) => (
-                  <div key={idx} className="flex flex-col items-center min-w-[65px] group">
-                    <div className="w-14 h-14 rounded-2xl bg-white border border-rose-100 flex items-center justify-center text-rose-500 font-bold mb-2 shadow-sm relative transition-all duration-300 group-hover:border-rose-400">
-                      {getInitials(emp.name)}
-                      <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-white rounded-full flex items-center justify-center shadow-sm">
-                        <div className="w-1.5 h-1.5 bg-rose-500 rounded-full" />
+                  <div
+                    key={idx}
+                    className="flex flex-col items-center min-w-[75px] group"
+                  >
+                    <div className="relative">
+                      <div className="w-16 h-16 rounded-[1.5rem] bg-white border border-slate-100 flex items-center justify-center text-slate-400 font-bold text-sm mb-3 shadow-sm ring-4 ring-slate-50 group-hover:ring-blue-50 group-hover:border-blue-400 group-hover:text-blue-600 group-hover:-translate-y-1.5 transition-all duration-500">
+                        {getInitials(emp.name)}
+                      </div>
+                      <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-white border border-slate-100 rounded-lg flex items-center justify-center shadow-sm">
+                        <UserMinus
+                          size={10}
+                          className="text-slate-400 group-hover:text-rose-500"
+                        />
                       </div>
                     </div>
-                    <span className="text-[9px] font-bold text-slate-500 text-center uppercase tracking-wider truncate w-full px-1">
-                      {emp.name.split(' ')[0]}
+                    <span className="text-[11px] font-bold text-slate-500 text-center uppercase tracking-tight group-hover:text-slate-800 transition-colors">
+                      {emp.name.split(" ")[0]}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center animate-in fade-in zoom-in duration-500 text-center">
-                 <div className="relative mb-3">
-                    <div className="absolute inset-0 bg-emerald-200/40 rounded-full animate-ping scale-150 opacity-20" />
-                    <div className="relative w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center shadow-lg transition-transform hover:scale-105">
-                      <CheckCircle2 size={32} className="text-white" strokeWidth={3} />
-                    </div>
-                 </div>
-                 <p className="text-xs font-bold text-emerald-900 uppercase tracking-[0.1em]">All Employees Present</p>
-                 <p className="text-[10px] font-bold text-emerald-600/70 uppercase tracking-widest mt-0.5">Team Operations 100%</p>
+              <div className="flex items-center gap-5 w-full bg-emerald-500/[0.03] p-6 rounded-[2rem] border border-emerald-500/10">
+                <div className="w-14 h-14 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-xl shadow-emerald-200/50 ring-4 ring-emerald-50">
+                  <CheckCircle2
+                    size={24}
+                    className="text-white"
+                    strokeWidth={2.5}
+                  />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-slate-800 uppercase tracking-tight">
+                    Team fully active
+                  </p>
+                  <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mt-1">
+                    All Employees are Clocked In
+                  </p>
+                </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* THREE STATS CARDS */}
+        {/* STATS CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { label: "Presents", val: stats.Presents, color: "emerald", icon: UserCheck },
-            { label: "Absents", val: stats.Absents, color: "rose", icon: UserMinus },
-            { label: "Late", val: stats.Late, color: "orange", icon: Clock },
+            {
+              label: "Presents",
+              val: stats.Presents,
+              icon: UserCheck,
+              color: "bg-blue-500",
+              shadow: "shadow-blue-100",
+            },
+            {
+              label: "Absents",
+              val: stats.Absents,
+              icon: UserMinus,
+              color: "bg-rose-500",
+              shadow: "shadow-rose-100",
+            },
+            {
+              label: "Late",
+              val: stats.Late,
+              icon: Clock,
+              color: "bg-orange-500",
+              shadow: "shadow-orange-100",
+            },
           ].map((item) => (
-            <div key={item.label} className={`bg-${item.color}-50/40 rounded-3xl border border-${item.color}-100 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.02)] flex flex-col items-center justify-center text-center group transition-all`}>
-              <div className={`w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-${item.color}-600 mb-4 shadow-sm group-hover:scale-110 transition-transform`}>
-                <item.icon size={24} />
+            <div
+              key={item.label}
+              className="bg-white/80 backdrop-blur-sm rounded-[2.2rem] border border-white p-7 flex flex-col items-center justify-center text-center group shadow-[0_8px_30px_rgba(0,0,0,0.02)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.04)] hover:-translate-y-1 transition-all duration-500"
+            >
+              <div
+                className={`w-14 h-14 ${item.color} ${item.shadow} rounded-[1.4rem] flex items-center justify-center mb-5 shadow-lg transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3`}
+              >
+                <item.icon size={24} className="text-white" strokeWidth={2.5} />
               </div>
-              <span className={`text-[10px] font-bold text-${item.color}-600/70 uppercase tracking-[0.2em] mb-1`}>{item.label}</span>
-              <span className="text-2xl font-bold text-slate-800 tracking-tight">{item.val}</span>
-            </div>
-          ))}
-        </div>
-      </div>
 
-     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-8">
-  {/* ATTENDANCE ANALYSIS CHART - MODERNIZED */}
-  <div className="lg:col-span-12 xl:col-span-8 bg-white rounded-3xl border border-slate-100 p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.02)] flex flex-col min-w-0 min-h-[450px]">
-    <div className="flex justify-between items-start mb-10">
-      <div>
-        <h3 className="font-bold text-slate-700 text-sm uppercase tracking-[0.2em]">Attendance Analysis</h3>
-        <p className="text-[10px] text-slate-400 font-bold uppercase mt-1 tracking-wider">Monthly Performance Tracking</p>
-      </div>
-      <div className="flex items-center gap-6">
-        {[
-          { label: 'Present', color: 'bg-blue-600' },
-          { label: 'Late', color: 'bg-orange-500' },
-          { label: 'Absent', color: 'bg-slate-200' }
-        ].map((item) => (
-          <div key={item.label} className="flex items-center gap-2">
-            <div className={`w-2.5 h-2.5 rounded-full ${item.color}`} />
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{item.label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    {/* CHART CONTAINER */}
-    <div className="flex flex-1 gap-6 relative">
-      {/* Y-AXIS LABELS */}
-      <div className="flex flex-col justify-between text-[10px] font-bold text-slate-300 pb-10 h-64 tracking-tighter">
-        <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
-      </div>
-
-      {/* BARS & GRID */}
-      <div className="flex-1 flex items-end justify-between h-64 relative border-b border-slate-100 pb-4 overflow-x-auto scrollbar-hide">
-        {/* LIGHT BACKGROUND GRID LINES */}
-        <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pb-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="w-full border-t border-slate-50" />
-          ))}
-        </div>
-
-        {months.map((month, idx) => {
-          const heights = [
-            { onTime: "60%", late: "20%", absent: "10%" },
-            { onTime: "55%", late: "25%", absent: "15%" },
-            { onTime: "65%", late: "15%", absent: "10%" },
-            { onTime: "70%", late: "10%", absent: "15%" },
-            { onTime: "80%", late: "5%", absent: "10%" },
-            { onTime: "45%", late: "30%", absent: "20%" },
-            { onTime: "50%", late: "20%", absent: "25%" },
-            { onTime: "40%", late: "40%", absent: "15%" },
-            { onTime: "70%", late: "15%", absent: "10%" },
-            { onTime: "75%", late: "10%", absent: "10%" },
-            { onTime: "65%", late: "20%", absent: "10%" },
-            { onTime: "60%", late: "15%", absent: "20%" }
-          ];
-          return (
-            <div key={month} className="flex flex-col items-center min-w-[32px] md:flex-1 h-full justify-end group z-10">
-              <div className="w-full flex flex-col-reverse rounded-t-xl overflow-hidden max-w-[12px] md:max-w-[14px] h-full bg-slate-50/50 transition-all duration-300 group-hover:scale-x-125">
-                <div style={{ height: heights[idx].onTime }} className="bg-blue-600 w-full transition-all duration-500" />
-                <div style={{ height: heights[idx].late }} className="bg-orange-500 w-full transition-all duration-500" />
-                <div style={{ height: heights[idx].absent }} className="bg-slate-200 w-full transition-all duration-500" />
-              </div>
-              <span className="text-[10px] text-slate-400 mt-5 font-bold uppercase tracking-widest transition-colors group-hover:text-blue-600">
-                {month}
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.25em] mb-2">
+                {item.label}
+              </span>
+              <span className="text-4xl font-black text-slate-800 tracking-tightest">
+                {item.val}
               </span>
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
-    </div>
-  </div>
 
-  {/* PENDING REQUESTS - MAINTAINED HEIGHT TO MATCH NEW CHART */}
-  <div className="lg:col-span-12 xl:col-span-4 bg-indigo-50/30 rounded-3xl border border-indigo-100 p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.02)] flex flex-col h-[450px]">
-    <h3 className="font-bold text-slate-700 mb-6 text-sm uppercase tracking-[0.2em] flex-shrink-0">
-      Pending Requests
-    </h3>
-    <div className="space-y-4 overflow-y-auto scrollbar-hide flex-1 pr-1">
-      {pendingRequests.map((req) => (
-        <div key={req.id} className="flex flex-col sm:flex-row items-center justify-between p-4 bg-white rounded-2xl border border-indigo-50 gap-4 shadow-sm hover:border-indigo-200 transition-colors">
-          <div className="flex items-center gap-4 truncate">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 flex-shrink-0 flex items-center justify-center text-[11px] font-bold text-indigo-500 uppercase">
-              {req.name[0]}
-            </div>
-            <div className="truncate">
-              <p className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">{req.name}</p>
-              <p className="text-[9px] text-indigo-400 font-bold uppercase tracking-widest mt-1">{req.date}</p>
-              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">{req.details}</p>
+      {/* LOGS & QUEUE */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-6 items-stretch">
+        {/* CHECK-IN LOG */}
+        <div className="lg:col-span-8 bg-white rounded-[2.5rem] border border-white p-8 shadow-[0_4px_25px_rgba(0,0,0,0.02)] relative">
+          <div className="flex justify-between items-center mb-10">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-blue-600 rounded-2xl shadow-lg shadow-blue-100">
+                <Layers size={20} className="text-white" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-800 text-[16px] uppercase tracking-wider leading-none">
+                  Today&apos;s Clock In
+                </h3>
+                <p className="text-[11px] text-slate-400 font-bold uppercase mt-1 tracking-widest">
+                  Live Pulse
+                </p>
+              </div>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button className="p-2 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-500 hover:text-white transition-all">
-              <CheckCircle2 size={16} />
-            </button>
-            <button className="p-2 bg-rose-50 text-rose-500 rounded-xl hover:bg-rose-500 hover:text-white transition-all">
-              <XCircle size={16} />
-            </button>
+
+          <div className="space-y-3 max-h-[280px] overflow-y-auto scrollbar-hide px-1 relative">
+            <div className="absolute left-[27px] top-0 bottom-0 w-[1px] bg-slate-100 z-0" />
+
+            {checkInTimeline.map((log, idx) => (
+              <div
+                key={idx}
+                className="relative z-10 flex items-center justify-between p-4 bg-white border border-slate-50 rounded-[1.8rem] hover:shadow-xl hover:shadow-slate-200/40 hover:border-blue-100 transition-all group cursor-default"
+              >
+                <div className="flex items-center gap-5">
+                  <div className="relative">
+                    <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-xs font-bold text-slate-400 border border-slate-100 uppercase group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-all duration-300">
+                      {getInitials(log.name)}
+                    </div>
+                    <div
+                      className={`absolute -right-1 -top-1 w-6 h-6 rounded-lg flex items-center justify-center border-2 border-white shadow-sm transition-transform group-hover:scale-110 ${
+                        log.status === "Present" || log.status === "On Time"
+                          ? "bg-emerald-500"
+                          : "bg-orange-500"
+                      }`}
+                    >
+                      {log.status === "Present" || log.status === "On Time" ? (
+                        <CheckCircle2 size={12} className="text-white" />
+                      ) : (
+                        <Clock size={12} className="text-white" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-[14px] font-bold text-slate-800 uppercase tracking-tight">
+                      {log.name}
+                    </h4>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                        {log.role || "Staff"}
+                      </p>
+                      <span className="w-1 h-1 bg-slate-200 rounded-full" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-10">
+                  <div className="text-right">
+                    <p className="text-[14px] font-bold text-slate-700 tabular-nums">
+                      {log.time}
+                    </p>
+                    <p className="text-[9px] font-bold text-slate-300 uppercase tracking-widest">
+                      Entry Time
+                    </p>
+                  </div>
+                  <div
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-extrabold uppercase tracking-widest transition-colors ${
+                      log.status === "Present" || log.status === "On Time"
+                        ? "bg-emerald-50 text-emerald-600"
+                        : "bg-orange-50 text-orange-600"
+                    }`}
+                  >
+                    {log.status === "Present" || log.status === "On Time" ? (
+                      <UserCheck size={14} />
+                    ) : (
+                      <Timer size={14} />
+                    )}
+                    <span>{log.status}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-      ))}
+
+        {/* QUEUE CARD */}
+<div className="lg:col-span-4 bg-white/80 backdrop-blur-md rounded-[2.5rem] border border-white p-8 shadow-[0_8px_30px_rgba(0,0,0,0.02)] flex flex-col relative overflow-hidden">
+  <div className="flex items-center justify-between mb-10">
+    <div className="flex items-center gap-4">
+      <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 ring-4 ring-indigo-50">
+        <Clock size={20} className="text-white" strokeWidth={2.5} />
+      </div>
+      <div>
+        <h3 className="font-bold text-slate-800 text-[15px] uppercase tracking-[0.15em] leading-none">
+          Regularization
+        </h3>
+        <p className="text-[9px] text-slate-400 font-bold uppercase mt-1.5 tracking-widest">
+          Pending Review
+        </p>
+      </div>
     </div>
+    <span className="px-3 py-1.5 bg-blue-600/10 text-blue-600 rounded-xl text-[9px] font-black tracking-[0.2em] uppercase border border-blue-100">
+      {pendingRequests.length} Action
+    </span>
+  </div>
+
+  <div className="space-y-5 overflow-y-auto scrollbar-hide flex-1 max-h-[300px] pr-1">
+    {pendingRequests.map((req) => (
+      <div
+        key={req.id}
+        className="group relative p-6 bg-white border border-slate-100 rounded-[2.2rem] hover:shadow-[0_20px_40px_rgba(0,0,0,0.04)] hover:border-blue-200 transition-all duration-500"
+      >
+        <div className="flex items-center gap-4 mb-5">
+          <div className="w-12 h-12 rounded-[1.2rem] bg-slate-50 border border-slate-100 flex items-center justify-center text-[13px] font-black text-slate-700 shadow-sm transition-all duration-500 group-hover:scale-110 group-hover:bg-white group-hover:shadow-md group-hover:border-blue-400">
+            {getInitials(req.name)} {/* Shows initials */}
+          </div>
+          <div className="truncate">
+            <p className="text-[14px] font-black text-slate-800 uppercase tracking-tight truncate leading-none">
+              {req.name}
+            </p>
+            <div className="flex items-center gap-1.5 mt-2">
+              <Calendar size={11} className="text-blue-400" />
+              <p className="text-[11px] text-slate-400 font-bold uppercase tracking-widest">
+                {req.date}
+              </p>
+            </div>
+            
+          </div>
+        </div>
+
+        <div className="mb-6 px-4 py-3 bg-slate-50/80 rounded-2xl border border-slate-50 group-hover:bg-blue-50/50 group-hover:border-blue-100/50 transition-all duration-300">
+          <p className="text-[10px] font-bold text-slate-500 group-hover:text-blue-600 uppercase tracking-widest leading-relaxed">
+            {req.details}
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            onClick={() => handleRequestStatus(req.id, "Approved", req.userId)}
+            className="flex-[1.5] py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-[1.2rem] font-bold text-[9px] uppercase tracking-[0.2em] transition-all duration-300 shadow-lg shadow-blue-100"
+          >
+            Approve
+          </button>
+          <button
+            onClick={() => handleRequestStatus(req.id, "Rejected", req.userId)}
+            className="flex-1 py-3.5 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-[1.2rem] font-bold text-[9px] uppercase tracking-[0.2em] transition-all duration-300 border border-slate-100 hover:border-rose-100"
+          >
+            Decline
+          </button>
+        </div>
+      </div>
+    ))}
   </div>
 </div>
 
+      </div>
+
       {/* MASTER ATTENDANCE GRID */}
-      <div className="bg-slate-50/50 rounded-3xl border border-slate-200/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden w-full">
-        <div className="p-6 pb-0 flex flex-col lg:flex-row gap-6 items-center justify-between">
-          <div className="flex flex-col sm:flex-row items-center gap-6 w-full lg:w-auto">
-            <h2 className="font-bold text-slate-700 text-sm uppercase tracking-[0.2em] whitespace-nowrap">Attendance Summary</h2>
-            
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <div className="bg-white p-1 rounded-2xl border border-slate-200/60 shadow-sm flex overflow-x-auto scrollbar-hide max-w-full">
+      <div className="bg-white rounded-[2.5rem] border border-white shadow-[0_10px_40px_rgba(0,0,0,0.03)] overflow-hidden w-full">
+        <div className="p-8 pb-4 flex flex-col xl:flex-row gap-6 items-center justify-between">
+          <div className="flex flex-col md:flex-row items-center gap-6 w-full xl:w-auto">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-100 ring-4 ring-indigo-50">
+                <Calendar size={20} className="text-white" strokeWidth={2.5} />
+              </div>
+              <div>
+                <h2 className="font-black text-slate-800 text-[16px] uppercase tracking-tight whitespace-nowrap">
+                  Attendance Matrix
+                </h2>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-1">
+                  Monthly Insights
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 w-full md:w-auto">
+              <div className="bg-slate-50/80 backdrop-blur-sm p-1.5 rounded-[1.3rem] border border-slate-100 shadow-inner flex overflow-x-auto scrollbar-hide">
                 {months.map((m) => (
                   <button
                     key={m}
                     onClick={() => setSelectedMonth(m)}
-                    className={`px-4 py-2 rounded-xl text-[10px] font-bold uppercase tracking-widest flex-shrink-0 transition-all ${
-                      selectedMonth === m 
-                        ? "bg-blue-600 text-white shadow-md shadow-blue-200" 
-                        : "text-slate-400 hover:text-blue-500"
+                    className={`px-4 py-2 rounded-[0.9rem] text-[10px] font-black uppercase tracking-widest flex-shrink-0 transition-all duration-300 ${
+                      selectedMonth === m
+                        ? "bg-white text-blue-600 shadow-md ring-1 ring-slate-100"
+                        : "text-slate-400 hover:text-slate-600"
                     }`}
                   >
                     {m}
@@ -307,70 +530,138 @@ export default function AttendanceDashboard() {
                 ))}
               </div>
 
-              <div className="relative flex-shrink-0">
+              <div className="relative flex-shrink-0 group">
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  className="appearance-none bg-white pl-4 pr-10 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-widest text-slate-600 border border-slate-200/60 shadow-sm outline-none cursor-pointer"
+                  className="appearance-none bg-slate-50 pl-4 pr-10 py-2.5 rounded-[1rem] text-[10px] font-black uppercase tracking-widest text-slate-700 border border-slate-100 shadow-inner outline-none cursor-pointer hover:bg-white hover:border-blue-200 transition-all"
                 >
-                  {years.map((y) => <option key={y} value={y}>{y}</option>)}
+                  {years.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
                 </select>
-                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
+                <ChevronDown
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-blue-500 transition-colors pointer-events-none"
+                  size={14}
+                  strokeWidth={3}
+                />
               </div>
             </div>
           </div>
 
-          <div className="relative w-full lg:w-80 group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+          <div className="relative w-full xl:w-80 group">
+            <Search
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors"
+              size={18}
+              strokeWidth={2.5}
+            />
             <input
               type="text"
-              placeholder="SEARCH EMPLOYEE..."
+              placeholder="SEARCH MEMBER..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-6 py-3.5 bg-white border border-slate-200/60 rounded-2xl text-[11px] font-bold uppercase tracking-[0.1em] outline-none focus:ring-4 focus:ring-blue-50 transition-all shadow-sm"
+              className="w-full pl-12 pr-6 py-3.5 bg-slate-50 border border-slate-100 rounded-[1.2rem] text-[11px] font-bold text-slate-800 uppercase tracking-widest outline-none focus:ring-4 focus:ring-blue-50 focus:bg-white focus:border-blue-200 transition-all shadow-inner"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto w-full mt-6">
-          <table className="w-full text-left border-collapse min-w-[1000px]">
+        <div className="w-full mt-4 overflow-x-auto scrollbar-hide">
+          <table className="w-full min-w-[1200px] table-fixed text-left border-separate border-spacing-0">
             <thead>
-              <tr className="bg-slate-100/50">
-                <th className="p-6 sticky left-0 bg-slate-50 z-10 text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] border-b border-slate-200">Employee</th>
+              <tr className="bg-slate-50/40">
+                <th className="w-[180px] p-5 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] border-b border-slate-100 sticky left-0 bg-slate-50 z-10">
+                  Member
+                </th>
                 {days.map((d) => (
-                  <th key={d} className="p-2 text-center text-[10px] font-bold text-slate-400 min-w-[38px] border-b border-slate-200">{d}</th>
+                  <th
+                    key={d}
+                    className="w-[35px] py-4 text-center text-[10px] font-black text-slate-400 border-b border-slate-100 uppercase tracking-tighter"
+                  >
+                    {d.toString().padStart(2, "0")}
+                  </th>
                 ))}
-                <th className="p-6 text-center text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] border-b border-slate-200">Leave</th>
+                <th className="w-[80px] p-5 text-center text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] border-b border-slate-100">
+                  LV
+                </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-50">
               {filteredEmployees.map((emp) => (
-                <tr key={emp.id} className="hover:bg-blue-50/30 transition-colors bg-white/40">
-                  <td className="p-6 sticky left-0 bg-white z-10 flex items-center gap-4 border-b border-slate-100">
-                    <div className="w-9 h-9 rounded-xl bg-slate-100 flex-shrink-0 flex items-center justify-center text-[11px] font-bold text-slate-500 border border-slate-200/50 shadow-inner uppercase">
-                      {getInitials(emp.name)}
-                    </div>
-                    <div className="truncate">
-                      <p className="text-xs font-bold text-slate-700 uppercase tracking-wider leading-tight truncate">{emp.name}</p>
-                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-[0.1em] mt-0.5 truncate">{emp.role}</p>
+                <tr
+                  key={emp.id}
+                  className="group hover:bg-blue-50/30 transition-all duration-300"
+                >
+                  <td className="p-5 border-b border-slate-50 sticky left-0 bg-white group-hover:bg-[#F5F8FF] z-10 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-slate-100 flex-shrink-0 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200 group-hover:border-blue-300 group-hover:text-blue-600 transition-all">
+                        {getInitials(emp.name)}
+                      </div>
+                      <div className="truncate">
+                        <p className="text-[12px] font-black text-slate-800 uppercase tracking-tight leading-none mb-1">
+                          {emp.name}
+                        </p>
+                        <p className="text-[8px] text-slate-400 font-bold uppercase tracking-widest">
+                          {emp.role}
+                        </p>
+                      </div>
                     </div>
                   </td>
                   {days.map((d) => (
-                    <td key={d} className="p-1 border-b border-slate-100">
-                      <div className="flex justify-center">
-                        {emp.attendance[d] === "P" && <CheckCircle2 size={16} className="text-blue-600" />}
-                        {emp.attendance[d] === "A" && <XCircle size={16} className="text-rose-600" />}
-                        {emp.attendance[d] === "L" && <Coffee size={14} className="text-indigo-600" />}
-                        {emp.attendance[d] === "HD" && <Timer size={14} className="text-amber-600" />}
-                        {emp.attendance[d] === "Late" && <Clock size={14} className="text-orange-600" />}
-                        {emp.attendance[d] === "H" && <Sun size={14} className="text-emerald-600" />}
-                        {!emp.attendance[d] && <div className="w-2 h-2 bg-slate-200 rounded-full opacity-30" />}
+                    <td key={d} className="py-4 border-b border-slate-50">
+                      <div className="flex justify-center transition-all duration-300 group-hover:scale-110">
+                        {emp.attendance[d] === "P" && (
+                          <CheckCircle2
+                            size={16}
+                            className="text-blue-600 drop-shadow-sm"
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        {emp.attendance[d] === "A" && (
+                          <XCircle
+                            size={16}
+                            className="text-rose-500 drop-shadow-sm"
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        {emp.attendance[d] === "L" && (
+                          <Coffee
+                            size={15}
+                            className="text-indigo-500"
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        {emp.attendance[d] === "HD" && (
+                          <Timer
+                            size={15}
+                            className="text-amber-500"
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        {emp.attendance[d] === "Late" && (
+                          <Clock
+                            size={15}
+                            className="text-orange-500"
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        {emp.attendance[d] === "H" && (
+                          <Sun
+                            size={15}
+                            className="text-emerald-500"
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        {!emp.attendance[d] && (
+                          <div className="w-1.5 h-1.5 bg-slate-100 rounded-full" />
+                        )}
                       </div>
                     </td>
                   ))}
-                  <td className="p-6 text-center border-b border-slate-100">
-                    <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-3 py-1.5 rounded-full border border-rose-100 uppercase tracking-widest">
-                      {emp.leave}
+                  <td className="p-5 text-center border-b border-slate-50">
+                    <span className="text-[10px] font-black text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200 group-hover:bg-white group-hover:border-blue-200 transition-all">
+                      {emp.leave.toString().padStart(2, "0")}
                     </span>
                   </td>
                 </tr>
@@ -379,21 +670,27 @@ export default function AttendanceDashboard() {
           </table>
         </div>
 
-        {/* LEGEND SECTION */}
-        <div className="p-6 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-6 items-center justify-center lg:justify-start">
+        <div className="p-8 bg-slate-50/50 border-t border-slate-100 flex flex-wrap gap-x-10 gap-y-4 items-center justify-center lg:justify-start">
           {[
-            { icon: CheckCircle2, lbl: "Present", color: "blue" },
-            { icon: XCircle, lbl: "Absent", color: "rose" },
-            { icon: Coffee, lbl: "On Leave", color: "indigo" },
-            { icon: Timer, lbl: "Half Day", color: "amber" },
-            { icon: Clock, lbl: "Late", color: "orange" },
-            { icon: Sun, lbl: "Holiday", color: "emerald" },
+            { icon: CheckCircle2, lbl: "Present", color: "text-blue-600" },
+            { icon: XCircle, lbl: "Absent", color: "text-rose-500" },
+            { icon: Coffee, lbl: "Leave", color: "text-indigo-500" },
+            { icon: Timer, lbl: "Half Day", color: "text-amber-500" },
+            { icon: Clock, lbl: "Late", color: "text-orange-500" },
+            { icon: Sun, lbl: "Holiday", color: "text-emerald-500" },
           ].map((item) => (
-            <div key={item.lbl} className="flex items-center gap-2">
-              <div className={`w-6 h-6 bg-${item.color}-50 border border-${item.color}-100 rounded flex items-center justify-center`}>
-                <item.icon size={12} className={`text-${item.color}-600`} />
-              </div>
-              <span className="text-[9px] font-bold text-slate-500 uppercase tracking-[0.15em]">{item.lbl}</span>
+            <div
+              key={item.lbl}
+              className="flex items-center gap-2.5 group cursor-default"
+            >
+              <item.icon
+                size={14}
+                className={`${item.color} transition-transform group-hover:scale-125`}
+                strokeWidth={2.5}
+              />
+              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                {item.lbl}
+              </span>
             </div>
           ))}
         </div>

@@ -255,6 +255,8 @@ export default function ModernTimeSheet() {
       alert("Please provide a reason for the correction.");
       return;
     }
+
+   
     const payload = {
       userId: storedId,
       regularizationdate: regDate,
@@ -391,17 +393,13 @@ export default function ModernTimeSheet() {
             )}
             {!isAdminMode && (
               <button
-                disabled={isCheckedIn} // Disable if currently clocked in
+                
                 onClick={() => setIsPopupOpen(!isPopupOpen)}
-                className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[11px] shadow-lg transition-all uppercase tracking-wider ${
-                  isCheckedIn
-                    ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none" // Disabled Style
-                    : "bg-indigo-600 text-white hover:bg-indigo-700" // Active Style
-                }`}
+                className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[11px] shadow-lg transition-all uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700`}
               >
                 <FileText size={14} />
                 <span>
-                  {isCheckedIn ? "Shift in Progress" : "Request Regularization"}
+                Request Regularization
                 </span>
               </button>
             )}

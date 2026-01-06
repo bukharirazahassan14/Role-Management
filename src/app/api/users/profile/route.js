@@ -64,6 +64,9 @@ export async function GET(req) {
               description: "$roleDetails.description",
             },
             salary: 1,
+            shiftIn: 1,
+            shiftOut: 1,
+            lateMark: 1,
           },
         },
       ])

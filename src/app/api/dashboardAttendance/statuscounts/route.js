@@ -1,5 +1,4 @@
-
-//app/api/dashboardAttendance/statuscounts/route.js
+// app/api/dashboardAttendance/statuscounts/route.js
 
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
@@ -19,10 +18,6 @@ export async function POST() {
     // PKT day end (23:59:59)
     const pktEnd = new Date();
     pktEnd.setUTCHours(23 - 5, 59, 59, 999);
-
-    // PKT Late threshold (10:30 AM)
-    const pktLateThreshold = new Date();
-    pktLateThreshold.setUTCHours(10 - 5, 30, 0, 0);
 
     /*************************************************
      * Aggregation
@@ -58,12 +53,54 @@ export async function POST() {
           }
         },
 
+        // Build late threshold dynamically from shiftIn + lateMark
+        {
+          $addFields: {
+            shiftHour: {
+              $toInt: { $arrayElemAt: [{ $split: ["$shiftIn", ":"] }, 0] }
+            },
+            shiftMinute: {
+              $toInt: { $arrayElemAt: [{ $split: ["$shiftIn", ":"] }, 1] }
+            },
+            lateMinutes: { $toInt: "$lateMark" }
+          }
+        },
+
+        {
+          $addFields: {
+            shiftInDatePKT: {
+              $dateAdd: {
+                startDate: pktStart,
+                unit: "minute",
+                amount: {
+                  $add: [
+                    { $multiply: ["$shiftHour", 60] },
+                    "$shiftMinute"
+                  ]
+                }
+              }
+            }
+          }
+        },
+
+        {
+          $addFields: {
+            lateThresholdPKT: {
+              $dateAdd: {
+                startDate: "$shiftInDatePKT",
+                unit: "minute",
+                amount: "$lateMinutes"
+              }
+            }
+          }
+        },
+
         // Flags per user
         {
           $addFields: {
             hasCheckIn: { $gt: [{ $size: "$todayAttendance" }, 0] },
 
-            // Present = status Present OR Late
+            // Present = Present OR Late
             isPresent: {
               $gt: [
                 {
@@ -81,7 +118,7 @@ export async function POST() {
               ]
             },
 
-            // Late = check-in after 10:30 AM PKT
+            // Late = check-in after user's late threshold
             isLate: {
               $gt: [
                 {
@@ -90,7 +127,7 @@ export async function POST() {
                       input: "$todayAttendance",
                       as: "att",
                       cond: {
-                        $gt: ["$$att.checkIn", pktLateThreshold]
+                        $gt: ["$$att.checkIn", "$lateThresholdPKT"]
                       }
                     }
                   }
@@ -122,11 +159,12 @@ export async function POST() {
       ])
       .toArray();
 
-    return new Response(JSON.stringify(result[0] || {
-      Presents: 0,
-      Late: 0,
-      Absents: 0
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify(
+        result[0] || { Presents: 0, Late: 0, Absents: 0 }
+      ),
+      { status: 200 }
+    );
 
   } catch (err) {
     console.error("ATTENDANCE SUMMARY API ERROR:", err);

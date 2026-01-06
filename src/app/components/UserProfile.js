@@ -19,6 +19,7 @@ import {
   Lock,
   DollarSign,
   Banknote,
+  Timer,
 } from "lucide-react";
 
 import { Doughnut, Bar } from "react-chartjs-2";
@@ -360,13 +361,15 @@ export default function UserProfile({ searchParams }) {
   const [success, setSuccess] = useState(true);
   const [originalUser, setOriginalUser] = useState(null);
   const availableYears = useMemo(generateYearOptions, []);
-
+  const [role, setRole] = useState("");
   const [permissions, setPermissions] = useState({
     applyIncrement: false,
   });
 
   // ✅ Fetch and set permissions from userAccess
   useEffect(() => {
+    const savedRole = localStorage.getItem("userRole");
+    setRole(savedRole || "");
     const accessData = JSON.parse(localStorage.getItem("userAccess") || "{}");
     const formAccess = accessData.formAccess || [];
 
@@ -408,6 +411,7 @@ export default function UserProfile({ searchParams }) {
     }
   }, []);
 
+  const isSuperAdmin = role === "Super Admin";
   // Example usage
   const canApplyIncrement = permissions.applyIncrement;
 
@@ -1137,6 +1141,70 @@ export default function UserProfile({ searchParams }) {
                   No files attached.
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+     {/* ✅ SHIFTS SECTION - ACCESSED VIA LOCALSTORAGE "userRole" */}
+      <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-100 border-l-8 border-l-indigo-500">
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
+          <div className="flex items-center">
+            <div className="p-3 bg-indigo-50 rounded-xl mr-4"><Timer className="w-6 h-6 text-indigo-600" /></div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-800">🏆 Working Hours</h2>
+              <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Standard Schedule</p>
+            </div>
+          </div>
+
+          <div className="flex-grow grid grid-cols-1 md:grid-cols-3 gap-6 w-full lg:w-auto">
+            {/* Clock In */}
+            <div className="relative">
+              <label className="block text-xs font-bold text-indigo-500 mb-1 ml-1 uppercase">Clock In Time</label>
+              <div className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? 'bg-gray-100 border-gray-200' : 'bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-indigo-400'}`}>
+                <Clock className="w-4 h-4 ml-2 text-gray-400" />
+                <input 
+                  type="time" 
+                  value={user.shiftIn || "10:00"} 
+                  readOnly={!isSuperAdmin}
+                  onChange={(e) => handleFieldChange("shiftIn", e.target.value)}
+                  onBlur={(e) => handleFieldBlur("shiftIn", e.target.value)}
+                  className={`w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
+                />
+              </div>
+            </div>
+
+            {/* Clock Out */}
+            <div className="relative">
+              <label className="block text-xs font-bold text-indigo-500 mb-1 ml-1 uppercase">Clock Out Time</label>
+              <div className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? 'bg-gray-100 border-gray-200' : 'bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-indigo-400'}`}>
+                <Clock className="w-4 h-4 ml-2 text-gray-400" />
+                <input 
+                  type="time" 
+                  value={user.shiftOut || "19:00"}
+                  readOnly={!isSuperAdmin}
+                  onChange={(e) => handleFieldChange("shiftOut", e.target.value)}
+                  onBlur={(e) => handleFieldBlur("shiftOut", e.target.value)}
+                  className={`w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
+                />
+              </div>
+            </div>
+
+            {/* Late Mark */}
+            <div className="relative">
+              <label className="block text-xs font-bold text-red-500 mb-1 ml-1 uppercase">Late Mark After</label>
+              <div className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? 'bg-gray-100 border-gray-200' : 'bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-red-400'}`}>
+                <Timer className="w-4 h-4 ml-2 text-gray-400" />
+                <input 
+                  type="number" 
+                  value={user.lateMark || 30}
+                  readOnly={!isSuperAdmin}
+                  onChange={(e) => handleFieldChange("lateMark", e.target.value)}
+                  onBlur={(e) => handleFieldBlur("lateMark", e.target.value)}
+                  className={`w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
+                />
+                <span className="pr-3 text-xs font-bold text-gray-400">MINS</span>
+              </div>
             </div>
           </div>
         </div>

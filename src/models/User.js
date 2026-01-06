@@ -106,6 +106,19 @@ const UserSchema = new mongoose.Schema({
     default: true 
   },
 
+  shiftIn: {
+    type: String, 
+    maxlength: 8
+  },
+  shiftOut: {
+    type: String, 
+    maxlength: 8
+  },
+  lateMark: {
+    type: String, 
+    maxlength: 2
+  },
+
   created_at: { 
     type: Date, 
     default: Date.now 

@@ -40,8 +40,8 @@ export default function AdminTimeSheet() {
 
   // ✅ New States for Missing Users Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isFetchingUsers, setIsFetchingUsers] = useState(false);
 
+  const [isFetchingUsers, setIsFetchingUsers] = useState(false);
   const [defaultCheckIn, setDefaultCheckIn] = useState(""); // e.g., "09:00"
   const [defaultCheckOut, setDefaultCheckOut] = useState(""); // e.g., "18:00"
   const [defaultStatus, setDefaultStatus] = useState("present");
@@ -130,7 +130,6 @@ export default function AdminTimeSheet() {
       setIsLoading(true);
       const response = await fetch(`/api/attendance/admin-all`);
       const data = await response.json();
-
       if (response.ok) {
         const formattedHistory = data.history.map((item) => {
           const fullName = `${item.user?.firstName || ""} ${
@@ -1457,12 +1456,13 @@ export default function AdminTimeSheet() {
                       {editingId === row.id ? (
                         <button
                           onClick={() => saveRow(row.id)}
-                          disabled={row.hrs === "Invalid Time"}
-                          className={`p-2.5 rounded-xl text-white ${
-                            row.hrs === "Invalid Time"
-                              ? "bg-slate-200"
-                              : "bg-indigo-600"
-                          }`}
+                          className="p-2.5 rounded-xl text-white bg-indigo-600"
+                          // disabled={row.hrs === "Invalid Time"}
+                          // className={`p-2.5 rounded-xl text-white ${
+                          //   row.hrs === "Invalid Time"
+                          //     ? "bg-slate-200"
+                          //     : "bg-indigo-600"
+                          // }`}
                         >
                           <Save size={16} />
                         </button>

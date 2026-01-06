@@ -71,6 +71,9 @@ export async function POST(req) {
       iban: body.iban,
       joiningDate: body.joiningDate,
       isActive: body.isActive,
+      shiftIn: body.shiftIn,
+      shiftOut: body.shiftOut,
+      lateMark: body.lateMark,
     });
 
     const savedUser = await newUser.save();

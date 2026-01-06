@@ -64,6 +64,9 @@ export async function PUT(req, context) {
       iban: body.iban,
       joiningDate: body.joiningDate,
       isActive: body.isActive,
+      shiftIn: body.shiftIn,
+      shiftOut: body.shiftOut,
+      lateMark: body.lateMark,
     };
 
     // ✅ If password provided, hash it
