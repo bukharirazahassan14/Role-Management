@@ -57,12 +57,13 @@ export default function EmployeeView({
     initializeDates();
   }, []);
 
-  // ✅ Helper: Format time correctly
+  // ✅ FIXED HELPER: Ensures 69.63 mins displays as 1.2 hours correctly
   const formatSmartTime = (totalMinutes) => {
     if (!totalMinutes || totalMinutes <= 0) return "0 hours";
     if (totalMinutes < 60) {
       return `${Math.round(totalMinutes)} mins`;
     } else {
+      // 69.63 / 60 = 1.1605 -> fixed(1) = 1.2
       const hrs = Number((totalMinutes / 60).toFixed(1));
       return `${hrs} ${hrs === 1 ? "hour" : "hours"}`;
     }
@@ -102,7 +103,6 @@ export default function EmployeeView({
           const cIn = record.checkIn ? new Date(record.checkIn) : null;
           const cOut = record.checkOut ? new Date(record.checkOut) : null;
 
-          // Mapping logic for categorization
           let category = "present";
           const lowerStatus = record.status?.toLowerCase() || "";
           
@@ -137,7 +137,7 @@ export default function EmployeeView({
             hours: record.totalHours ? formatSmartTime(record.totalHours) : "",
             rawMinutes: record.totalHours || 0,
             status: record.status || "Present",
-            type: category, // Using dynamic category here
+            type: category,
           };
         });
         setHistory(formattedHistory);
@@ -325,7 +325,10 @@ export default function EmployeeView({
                 ) : shiftEnded ? (
                   <>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 mb-0.5">Total Duration</span>
-                    <span className="text-sm font-bold text-slate-800">{formatSmartTime(parseFloat(decimalHours || 0) * 60)}</span>
+                    <span className="text-sm font-bold text-slate-800">
+                        {/* FIX: Using raw minutes from the latest history record for accuracy */}
+                        {formatSmartTime(history[0]?.rawMinutes || 0)}
+                    </span>
                   </>
                 ) : <span className="text-[11px] font-semibold text-slate-400 italic">No activity recorded today</span>}
               </div>
@@ -376,7 +379,6 @@ export default function EmployeeView({
               ) : activeTab === "activity" ? (
                 history.length > 0 ? (
                   history.map((h, i) => {
-                    // Dynamic coloring for history list based on type
                     const isPresent = h.type === "present";
                     const isAbsent = h.type === "absent";
                     const isHalfDay = h.type === "halfday";

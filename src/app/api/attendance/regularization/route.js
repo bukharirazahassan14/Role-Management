@@ -1,3 +1,4 @@
+// app/api/attendance/regularization/route.js
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
 
@@ -5,62 +6,103 @@ export async function POST(req) {
   try {
     await connectToDB();
     const body = await req.json();
-    
-    const { 
-      userId, 
-      regularizationdate, 
-      correctioncategory, 
-      actualin, 
-      actualout, 
-      description 
+
+    const {
+      userId,
+      regularizationdate,
+      correctioncategory,
+      actualin,
+      actualout,
+      description,
     } = body;
 
     if (!userId || !regularizationdate || !correctioncategory || !description) {
-      return new Response(JSON.stringify({ error: "Missing parameters" }), { status: 400 });
+      return new Response(
+        JSON.stringify({ error: "Missing parameters" }),
+        { status: 400 }
+      );
     }
 
-    const regularizationCollection = mongoose.connection.db.collection("regularization");
+    const db = mongoose.connection.db;
+    const regularizationCollection = db.collection("regularization");
+    const attendanceCollection = db.collection("attendance");
+
     const userObjId = new mongoose.Types.ObjectId(userId);
 
-    // ✅ FIX: Match the exact Date format used in your Attendance Log
-    // This ensures that "2025-12-23" becomes "2025-12-22T19:00:00.000Z" (Standard PKT date start)
-    const targetDate = new Date(regularizationdate);
-    targetDate.setUTCHours(0, 0, 0, 0); 
-    // If you want it to match your specific -5hr offset (19:00), use:
-    // targetDate.setUTCHours(-5, 0, 0, 0); 
+    /**
+     * ✅ PKT → UTC conversion
+     * Treat incoming date as PKT 00:00, convert to UTC for storage
+     */
+    const [year, month, day] = regularizationdate.split("-").map(Number);
+    const targetDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0)); // 00:00 PKT
+    targetDate.setUTCHours(targetDate.getUTCHours() - 5); // UTC storage
 
-    // 1. CHECK: Existing request
+    // 1️⃣ Block duplicate pending requests
     const existingRequest = await regularizationCollection.findOne({
       userId: userObjId,
       regularizationdate: targetDate,
-      status: "Pending" // Only block if there is a pending request
+      status: "Pending",
     });
 
     if (existingRequest) {
       return new Response(
-        JSON.stringify({ error: "A pending request for this date already exists." }), 
+        JSON.stringify({
+          error: "A pending request for this date already exists.",
+        }),
         { status: 409 }
       );
     }
 
-    // 2. INSERT: Use 24h strings directly from the frontend
+    /**
+     * 2️⃣ If correction is OUT → fetch checkIn from attendance
+     */
+    let resolvedCheckIn = actualin || null;
+
+    if (correctioncategory === "out") {
+      const attendance = await attendanceCollection.findOne({
+        userId: userObjId,
+        date: targetDate,
+      });
+
+      if (!attendance || !attendance.checkIn) {
+        return new Response(
+          JSON.stringify({
+            error: "No attendance check-in found for this date",
+          }),
+          { status: 404 }
+        );
+      }
+
+      // ✅ Use stored value AS-IS
+      resolvedCheckIn = attendance.checkIn;
+    }
+
+    // 3️⃣ Insert regularization
     const newRecord = {
       userId: userObjId,
       regularizationdate: targetDate,
       correctioncategory,
-      actualin: (correctioncategory === 'in' || correctioncategory === 'both') ? actualin : null,
-      actualout: (correctioncategory === 'out' || correctioncategory === 'both') ? actualout : null,
+      actualin:
+        correctioncategory === "in" || correctioncategory === "both"
+          ? actualin
+          : resolvedCheckIn,
+      actualout:
+        correctioncategory === "out" || correctioncategory === "both"
+          ? actualout
+          : null,
       description,
       status: "Pending",
-      submittedAt: new Date()
+      submittedAt: new Date(),
     };
 
     await regularizationCollection.insertOne(newRecord);
 
     return new Response(JSON.stringify({ success: true }), { status: 200 });
-
   } catch (err) {
     console.error("Regularization API Error:", err);
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    return new Response(
+      JSON.stringify({ error: err.message }),
+      { status: 500 }
+    );
   }
 }

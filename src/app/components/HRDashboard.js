@@ -79,38 +79,37 @@ export default function AttendanceDashboard() {
   }, []);
 
   const handleRequestStatus = async (requestId, status, userId) => {
-  if (!requestId || !status || !userId) return;
+    if (!requestId || !status || !userId) return;
 
-  try {
-    const res = await fetch(
-      "/api/dashboardAttendance/regularization/approvedecline",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId, status, userId }), // Added userId
+    try {
+      const res = await fetch(
+        "/api/dashboardAttendance/regularization/approvedecline",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId, status, userId }), // Added userId
+        }
+      );
+
+      const data = await res.json();
+
+      if (data.success) {
+        // Remove the processed request from the queue
+        setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
+
+        setToast({
+          message: `Request ${status} successfully!`,
+          type: "success",
+        });
+      } else {
+        setToast({ message: data.error || "Failed", type: "error" });
       }
-    );
-
-    const data = await res.json();
-
-    if (data.success) {
-      // Remove the processed request from the queue
-      setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
-
-      setToast({
-        message: `Request ${status} successfully!`,
-        type: "success",
-      });
-    } else {
-      setToast({ message: data.error || "Failed", type: "error" });
+    } catch (err) {
+      setToast({ message: "Network Error", type: "error" });
     }
-  } catch (err) {
-    setToast({ message: "Network Error", type: "error" });
-  }
 
-  setTimeout(() => setToast({ message: "", type: "" }), 3000);
-};
-
+    setTimeout(() => setToast({ message: "", type: "" }), 3000);
+  };
 
   const employeeData = [
     {
@@ -424,75 +423,77 @@ export default function AttendanceDashboard() {
         </div>
 
         {/* QUEUE CARD */}
-<div className="lg:col-span-4 bg-white/80 backdrop-blur-md rounded-[2.5rem] border border-white p-8 shadow-[0_8px_30px_rgba(0,0,0,0.02)] flex flex-col relative overflow-hidden">
-  <div className="flex items-center justify-between mb-10">
-    <div className="flex items-center gap-4">
-      <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 ring-4 ring-indigo-50">
-        <Clock size={20} className="text-white" strokeWidth={2.5} />
-      </div>
-      <div>
-        <h3 className="font-bold text-slate-800 text-[15px] uppercase tracking-[0.15em] leading-none">
-          Regularization
-        </h3>
-        <p className="text-[9px] text-slate-400 font-bold uppercase mt-1.5 tracking-widest">
-          Pending Review
-        </p>
-      </div>
-    </div>
-    <span className="px-3 py-1.5 bg-blue-600/10 text-blue-600 rounded-xl text-[9px] font-black tracking-[0.2em] uppercase border border-blue-100">
-      {pendingRequests.length} Action
-    </span>
-  </div>
-
-  <div className="space-y-5 overflow-y-auto scrollbar-hide flex-1 max-h-[300px] pr-1">
-    {pendingRequests.map((req) => (
-      <div
-        key={req.id}
-        className="group relative p-6 bg-white border border-slate-100 rounded-[2.2rem] hover:shadow-[0_20px_40px_rgba(0,0,0,0.04)] hover:border-blue-200 transition-all duration-500"
-      >
-        <div className="flex items-center gap-4 mb-5">
-          <div className="w-12 h-12 rounded-[1.2rem] bg-slate-50 border border-slate-100 flex items-center justify-center text-[13px] font-black text-slate-700 shadow-sm transition-all duration-500 group-hover:scale-110 group-hover:bg-white group-hover:shadow-md group-hover:border-blue-400">
-            {getInitials(req.name)} {/* Shows initials */}
-          </div>
-          <div className="truncate">
-            <p className="text-[14px] font-black text-slate-800 uppercase tracking-tight truncate leading-none">
-              {req.name}
-            </p>
-            <div className="flex items-center gap-1.5 mt-2">
-              <Calendar size={11} className="text-blue-400" />
-              <p className="text-[11px] text-slate-400 font-bold uppercase tracking-widest">
-                {req.date}
-              </p>
+        <div className="lg:col-span-4 bg-white/80 backdrop-blur-md rounded-[2.5rem] border border-white p-8 shadow-[0_8px_30px_rgba(0,0,0,0.02)] flex flex-col relative overflow-hidden">
+          <div className="flex items-center justify-between mb-10">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 ring-4 ring-indigo-50">
+                <Clock size={20} className="text-white" strokeWidth={2.5} />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-800 text-[15px] uppercase tracking-[0.15em] leading-none">
+                  Regularization
+                </h3>
+                <p className="text-[9px] text-slate-400 font-bold uppercase mt-1.5 tracking-widest">
+                  Pending Review
+                </p>
+              </div>
             </div>
-            
+            <span className="px-3 py-1.5 bg-blue-600/10 text-blue-600 rounded-xl text-[9px] font-black tracking-[0.2em] uppercase border border-blue-100">
+              {pendingRequests.length} Action
+            </span>
+          </div>
+
+          <div className="space-y-5 overflow-y-auto scrollbar-hide flex-1 max-h-[300px] pr-1">
+            {pendingRequests.map((req) => (
+              <div
+                key={req.id}
+                className="group relative p-6 bg-white border border-slate-100 rounded-[2.2rem] hover:shadow-[0_20px_40px_rgba(0,0,0,0.04)] hover:border-blue-200 transition-all duration-500"
+              >
+                <div className="flex items-center gap-4 mb-5">
+                  <div className="w-12 h-12 rounded-[1.2rem] bg-slate-50 border border-slate-100 flex items-center justify-center text-[13px] font-black text-slate-700 shadow-sm transition-all duration-500 group-hover:scale-110 group-hover:bg-white group-hover:shadow-md group-hover:border-blue-400">
+                    {getInitials(req.name)} {/* Shows initials */}
+                  </div>
+                  <div className="truncate">
+                    <p className="text-[14px] font-black text-slate-800 uppercase tracking-tight truncate leading-none">
+                      {req.name}
+                    </p>
+                    <div className="flex items-center gap-1.5 mt-2">
+                      <Calendar size={11} className="text-blue-400" />
+                      <p className="text-[11px] text-slate-400 font-bold uppercase tracking-widest">
+                        {req.date}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mb-6 px-4 py-3 bg-slate-50/80 rounded-2xl border border-slate-50 group-hover:bg-blue-50/50 group-hover:border-blue-100/50 transition-all duration-300">
+                  <p className="text-[10px] font-bold text-slate-500 group-hover:text-blue-600 uppercase tracking-widest leading-relaxed">
+                    {req.details}
+                  </p>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() =>
+                      handleRequestStatus(req.id, "Approved", req.userId)
+                    }
+                    className="flex-[1.5] py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-[1.2rem] font-bold text-[9px] uppercase tracking-[0.2em] transition-all duration-300 shadow-lg shadow-blue-100"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() =>
+                      handleRequestStatus(req.id, "Rejected", req.userId)
+                    }
+                    className="flex-1 py-3.5 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-[1.2rem] font-bold text-[9px] uppercase tracking-[0.2em] transition-all duration-300 border border-slate-100 hover:border-rose-100"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-
-        <div className="mb-6 px-4 py-3 bg-slate-50/80 rounded-2xl border border-slate-50 group-hover:bg-blue-50/50 group-hover:border-blue-100/50 transition-all duration-300">
-          <p className="text-[10px] font-bold text-slate-500 group-hover:text-blue-600 uppercase tracking-widest leading-relaxed">
-            {req.details}
-          </p>
-        </div>
-
-        <div className="flex gap-3">
-          <button
-            onClick={() => handleRequestStatus(req.id, "Approved", req.userId)}
-            className="flex-[1.5] py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-[1.2rem] font-bold text-[9px] uppercase tracking-[0.2em] transition-all duration-300 shadow-lg shadow-blue-100"
-          >
-            Approve
-          </button>
-          <button
-            onClick={() => handleRequestStatus(req.id, "Rejected", req.userId)}
-            className="flex-1 py-3.5 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-[1.2rem] font-bold text-[9px] uppercase tracking-[0.2em] transition-all duration-300 border border-slate-100 hover:border-rose-100"
-          >
-            Decline
-          </button>
-        </div>
-      </div>
-    ))}
-  </div>
-</div>
-
       </div>
 
       {/* MASTER ATTENDANCE GRID */}

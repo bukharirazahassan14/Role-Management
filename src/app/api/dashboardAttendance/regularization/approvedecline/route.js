@@ -34,16 +34,10 @@ export async function POST(req) {
       { $set: { status } }
     );
 
-    // 3️⃣ If approved → insert/update attendance
+    // 3️⃣ If approved → update attendance
     if (status === "Approved") {
 
-      /**
-       * ===============================
-       * ✅ FIXED DATE LOGIC (PKT SAFE)
-       * ===============================
-       */
-
-      // Extract PKT calendar date (YYYY-MM-DD)
+      // 🔹 PKT calendar date (YYYY-MM-DD)
       const pktDateStr = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Karachi",
         year: "numeric",
@@ -51,27 +45,52 @@ export async function POST(req) {
         day: "2-digit",
       }).format(regRequest.regularizationdate);
 
-      // ✅ Attendance date = PKT midnight → UTC
+      // 🔹 Attendance date = PKT midnight → UTC
       const attendanceDate = new Date(`${pktDateStr}T00:00:00+05:00`);
 
-      // ✅ Build check-in / check-out from PKT date
-      const checkInDate = regRequest.actualin
-        ? new Date(`${pktDateStr}T${regRequest.actualin}:00+05:00`)
-        : null;
+      /**
+       * ===============================
+       * ✅ SAFE CHECK-IN / CHECK-OUT
+       * ===============================
+       */
 
-      const checkOutDate = regRequest.actualout
-        ? new Date(`${pktDateStr}T${regRequest.actualout}:00+05:00`)
-        : null;
+      let checkInDate = null;
+      let checkOutDate = null;
 
+      // ✅ actualin
+      if (regRequest.actualin) {
+        if (regRequest.actualin instanceof Date) {
+          checkInDate = regRequest.actualin;
+        } else {
+          checkInDate = new Date(
+            `${pktDateStr}T${regRequest.actualin}:00+05:00`
+          );
+        }
+      }
+
+      // ✅ actualout
+      if (regRequest.actualout) {
+        if (regRequest.actualout instanceof Date) {
+          checkOutDate = regRequest.actualout;
+        } else {
+          checkOutDate = new Date(
+            `${pktDateStr}T${regRequest.actualout}:00+05:00`
+          );
+        }
+      }
+
+      // 🔹 Calculate minutes
       let totalHours = 0;
       if (checkInDate && checkOutDate) {
-        totalHours = Math.round((checkOutDate - checkInDate) / 60000);
+        totalHours = Math.round(
+          (checkOutDate.getTime() - checkInDate.getTime()) / 60000
+        );
       }
 
       const attendanceRecord = {
         userId: new mongoose.Types.ObjectId(userId),
-        date: attendanceDate,        // ✅ 2026-01-05T19:00:00.000Z
-        checkIn: checkInDate,        // ✅ 2026-01-06T08:00:00.000Z
+        date: attendanceDate,
+        checkIn: checkInDate,
         checkOut: checkOutDate,
         created_at: new Date(),
         status: "Present",

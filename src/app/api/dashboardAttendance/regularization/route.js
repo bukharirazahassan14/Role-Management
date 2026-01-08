@@ -12,10 +12,10 @@ export async function POST() {
 
     const result = await regularizationCollection
       .aggregate([
-        // 🔹 Only pending requests
+        // 🔹 Only Pending Requests
         { $match: { status: "Pending" } },
 
-        // 🔹 Join user
+        // 🔹 Join User
         {
           $lookup: {
             from: "users",
@@ -26,96 +26,100 @@ export async function POST() {
         },
         { $unwind: "$user" },
 
-        // 🔹 Build Date objects from string time (PKT)
+        // 🔹 Normalize IN / OUT to Date (PKT)
         {
           $addFields: {
-            actualInDate: {
+            inDate: {
               $cond: [
-                { $ne: ["$actualin", null] },
+                { $eq: [{ $type: "$actualin" }, "date"] },
+                "$actualin",
                 {
-                  $dateFromString: {
-                    dateString: {
-                      $concat: [
-                        {
-                          $dateToString: {
-                            date: "$regularizationdate",
-                            format: "%Y-%m-%d",
-                          },
+                  $cond: [
+                    { $ne: ["$actualin", null] },
+                    {
+                      $dateFromString: {
+                        dateString: {
+                          $concat: [
+                            {
+                              $dateToString: {
+                                date: "$regularizationdate",
+                                format: "%Y-%m-%d",
+                                timezone: "Asia/Karachi",
+                              },
+                            },
+                            " ",
+                            "$actualin",
+                          ],
                         },
-                        " ",
-                        "$actualin",
-                      ],
+                        format: "%Y-%m-%d %H:%M",
+                        timezone: "Asia/Karachi",
+                      },
                     },
-                    format: "%Y-%m-%d %H:%M",
-                    timezone: "Asia/Karachi",
-                  },
+                    null,
+                  ],
                 },
-                null,
               ],
             },
-            actualOutDate: {
+            outDate: {
               $cond: [
-                { $ne: ["$actualout", null] },
+                { $eq: [{ $type: "$actualout" }, "date"] },
+                "$actualout",
                 {
-                  $dateFromString: {
-                    dateString: {
-                      $concat: [
-                        {
-                          $dateToString: {
-                            date: "$regularizationdate",
-                            format: "%Y-%m-%d",
-                          },
+                  $cond: [
+                    { $ne: ["$actualout", null] },
+                    {
+                      $dateFromString: {
+                        dateString: {
+                          $concat: [
+                            {
+                              $dateToString: {
+                                date: "$regularizationdate",
+                                format: "%Y-%m-%d",
+                                timezone: "Asia/Karachi",
+                              },
+                            },
+                            " ",
+                            "$actualout",
+                          ],
                         },
-                        " ",
-                        "$actualout",
-                      ],
+                        format: "%Y-%m-%d %H:%M",
+                        timezone: "Asia/Karachi",
+                      },
                     },
-                    format: "%Y-%m-%d %H:%M",
-                    timezone: "Asia/Karachi",
-                  },
+                    null,
+                  ],
                 },
-                null,
               ],
             },
           },
         },
 
-        // 🔹 Extract PKT parts
+        // 🔹 Extract PKT Parts
         {
           $addFields: {
             inParts: {
               $cond: [
-                { $ne: ["$actualInDate", null] },
-                {
-                  $dateToParts: {
-                    date: "$actualInDate",
-                    timezone: "Asia/Karachi",
-                  },
-                },
+                { $ne: ["$inDate", null] },
+                { $dateToParts: { date: "$inDate", timezone: "Asia/Karachi" } },
                 null,
               ],
             },
             outParts: {
               $cond: [
-                { $ne: ["$actualOutDate", null] },
-                {
-                  $dateToParts: {
-                    date: "$actualOutDate",
-                    timezone: "Asia/Karachi",
-                  },
-                },
+                { $ne: ["$outDate", null] },
+                { $dateToParts: { date: "$outDate", timezone: "Asia/Karachi" } },
                 null,
               ],
             },
           },
         },
 
-        // 🔹 Final response
+        // 🔹 Final Response
         {
           $project: {
             _id: 0,
-            id: "$_id",                   // Regularization ID
-            userId: "$user._id",          // <-- Added userId
+            id: "$_id",
+            userId: "$user._id",
             name: { $concat: ["$user.firstName", " ", "$user.lastName"] },
             date: {
               $dateToString: {
@@ -125,13 +129,13 @@ export async function POST() {
               },
             },
 
+            // 🔹 Fixed Details with proper PKT 12h formatting
             details: {
               $cond: [
                 { $eq: ["$correctioncategory", "both"] },
                 {
                   $concat: [
                     "both : ",
-
                     // IN
                     {
                       $concat: [
@@ -154,28 +158,15 @@ export async function POST() {
                         {
                           $cond: [
                             { $lt: ["$inParts.minute", 10] },
-                            {
-                              $concat: [
-                                "0",
-                                { $toString: "$inParts.minute" },
-                              ],
-                            },
+                            { $concat: ["0", { $toString: "$inParts.minute" }] },
                             { $toString: "$inParts.minute" },
                           ],
                         },
                         " ",
-                        {
-                          $cond: [
-                            { $gte: ["$inParts.hour", 12] },
-                            "PM",
-                            "AM",
-                          ],
-                        },
+                        { $cond: [{ $gte: ["$inParts.hour", 12] }, "PM", "AM"] },
                       ],
                     },
-
                     " - ",
-
                     // OUT
                     {
                       $concat: [
@@ -198,29 +189,17 @@ export async function POST() {
                         {
                           $cond: [
                             { $lt: ["$outParts.minute", 10] },
-                            {
-                              $concat: [
-                                "0",
-                                { $toString: "$outParts.minute" },
-                              ],
-                            },
+                            { $concat: ["0", { $toString: "$outParts.minute" }] },
                             { $toString: "$outParts.minute" },
                           ],
                         },
                         " ",
-                        {
-                          $cond: [
-                            { $gte: ["$outParts.hour", 12] },
-                            "PM",
-                            "AM",
-                          ],
-                        },
+                        { $cond: [{ $gte: ["$outParts.hour", 12] }, "PM", "AM"] },
                       ],
                     },
                   ],
                 },
-
-                // 🔹 IN or OUT only
+                // 🔹 Single IN or OUT
                 {
                   $concat: [
                     "$correctioncategory",
@@ -233,9 +212,15 @@ export async function POST() {
                             {
                               $toString: {
                                 $cond: [
-                                  { $gt: ["$inParts.hour", 12] },
-                                  { $subtract: ["$inParts.hour", 12] },
-                                  "$inParts.hour",
+                                  { $eq: ["$inParts.hour", 0] },
+                                  12,
+                                  {
+                                    $cond: [
+                                      { $gt: ["$inParts.hour", 12] },
+                                      { $subtract: ["$inParts.hour", 12] },
+                                      "$inParts.hour",
+                                    ],
+                                  },
                                 ],
                               },
                             },
@@ -243,23 +228,12 @@ export async function POST() {
                             {
                               $cond: [
                                 { $lt: ["$inParts.minute", 10] },
-                                {
-                                  $concat: [
-                                    "0",
-                                    { $toString: "$inParts.minute" },
-                                  ],
-                                },
+                                { $concat: ["0", { $toString: "$inParts.minute" }] },
                                 { $toString: "$inParts.minute" },
                               ],
                             },
                             " ",
-                            {
-                              $cond: [
-                                { $gte: ["$inParts.hour", 12] },
-                                "PM",
-                                "AM",
-                              ],
-                            },
+                            { $cond: [{ $gte: ["$inParts.hour", 12] }, "PM", "AM"] },
                           ],
                         },
                         {
@@ -267,9 +241,15 @@ export async function POST() {
                             {
                               $toString: {
                                 $cond: [
-                                  { $gt: ["$outParts.hour", 12] },
-                                  { $subtract: ["$outParts.hour", 12] },
-                                  "$outParts.hour",
+                                  { $eq: ["$outParts.hour", 0] },
+                                  12,
+                                  {
+                                    $cond: [
+                                      { $gt: ["$outParts.hour", 12] },
+                                      { $subtract: ["$outParts.hour", 12] },
+                                      "$outParts.hour",
+                                    ],
+                                  },
                                 ],
                               },
                             },
@@ -277,23 +257,12 @@ export async function POST() {
                             {
                               $cond: [
                                 { $lt: ["$outParts.minute", 10] },
-                                {
-                                  $concat: [
-                                    "0",
-                                    { $toString: "$outParts.minute" },
-                                  ],
-                                },
+                                { $concat: ["0", { $toString: "$outParts.minute" }] },
                                 { $toString: "$outParts.minute" },
                               ],
                             },
                             " ",
-                            {
-                              $cond: [
-                                { $gte: ["$outParts.hour", 12] },
-                                "PM",
-                                "AM",
-                              ],
-                            },
+                            { $cond: [{ $gte: ["$outParts.hour", 12] }, "PM", "AM"] },
                           ],
                         },
                       ],
@@ -307,7 +276,7 @@ export async function POST() {
       ])
       .toArray();
 
-    return new Response(JSON.stringify(result || []), { status: 200 });
+    return new Response(JSON.stringify(result), { status: 200 });
   } catch (err) {
     console.error("REGULARIZATION API ERROR:", err);
     return new Response(JSON.stringify({ error: err.message }), {

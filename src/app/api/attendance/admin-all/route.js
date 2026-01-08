@@ -30,46 +30,73 @@ export async function POST(req) {
     await connectToDB();
     const { requestId, status } = await req.json();
 
-    const regularizationCol = mongoose.connection.db.collection("regularization");
-    const attendanceCol = mongoose.connection.db.collection("attendance");
+    if (!requestId || !status) {
+      return new Response(
+        JSON.stringify({ error: "requestId and status are required" }),
+        { status: 400 }
+      );
+    }
 
-    const request = await regularizationCol.findOne({ _id: new mongoose.Types.ObjectId(requestId) });
-    if (!request) return new Response(JSON.stringify({ error: "Request not found" }), { status: 404 });
+    const db = mongoose.connection.db;
+    const regularizationCol = db.collection("regularization");
+    const attendanceCol = db.collection("attendance");
 
+    // 1️⃣ Fetch the regularization request
+    const request = await regularizationCol.findOne({
+      _id: new mongoose.Types.ObjectId(requestId),
+    });
+
+    if (!request) {
+      return new Response(
+        JSON.stringify({ error: "Request not found" }),
+        { status: 404 }
+      );
+    }
+
+    const userId = request.userId;
+
+    // 2️⃣ Update the request status first
+    await regularizationCol.updateOne(
+      { _id: request._id },
+      { $set: { status } }
+    );
+
+    // 3️⃣ If approved → update attendance
     if (status === "Approved") {
-      const userId = request.userId;
-      
-      // ✅ STEP 1: Normalize Date to match Employee Process (19:00:00.000Z)
-      // We take the requested date and force it to the PKT start-of-day equivalent
-      const attendanceDate = new Date(request.regularizationdate);
-      attendanceDate.setUTCHours(-5, 0, 0, 0); 
+      // 🔹 Convert regularizationdate to PKT YYYY-MM-DD string
+      const pktDateStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Karachi",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(request.regularizationdate);
 
-      // ✅ STEP 2: Helper to combine Date + 24h string into a UTC Date Object
+      // 🔹 PKT midnight → UTC Date
+      const attendanceDate = new Date(`${pktDateStr}T00:00:00+05:00`);
+
+      // 🔹 Helper: PKT time string → UTC Date
       const buildDateTime = (timeStr) => {
         if (!timeStr) return null;
-        const [hrs, mins] = timeStr.split(":").map(Number);
-        const dt = new Date(request.regularizationdate);
-        // Subtract 5 to convert PKT input to UTC
-        dt.setUTCHours(hrs - 5, mins, 0, 0);
-        return dt;
+        return new Date(`${pktDateStr}T${timeStr}:00+05:00`);
       };
 
       const requestedCheckIn = buildDateTime(request.actualin);
       const requestedCheckOut = buildDateTime(request.actualout);
 
-      // ✅ STEP 3: Calculate totalHours if both times exist
+      // 🔹 Calculate total minutes
       let totalMinutes = 0;
       if (requestedCheckIn && requestedCheckOut) {
-        const diffMs = requestedCheckOut - requestedCheckIn;
-        totalMinutes = parseFloat((diffMs / 60000).toFixed(2));
+        totalMinutes = Math.round(
+          (requestedCheckOut.getTime() - requestedCheckIn.getTime()) / 60000
+        );
       }
 
-      // ✅ STEP 4: UPSERT (Update existing employee record or create new)
+      // 🔹 Prepare attendance record
       const updateData = {
-        userId: userId,
+        userId,
         date: attendanceDate,
         status: "Present",
-        created_at: new Date()
+        created_at: new Date(),
       };
 
       if (request.correctioncategory === "in") {
@@ -78,11 +105,10 @@ export async function POST(req) {
         updateData.totalHours = 0;
       } else if (request.correctioncategory === "out") {
         updateData.checkOut = requestedCheckOut;
-        // If updating "out", we try to calculate hours based on existing checkIn
         const existing = await attendanceCol.findOne({ userId, date: attendanceDate });
         if (existing && existing.checkIn) {
-            const diff = requestedCheckOut - new Date(existing.checkIn);
-            updateData.totalHours = parseFloat((diff / 60000).toFixed(2));
+          const diff = requestedCheckOut - new Date(existing.checkIn);
+          updateData.totalHours = Math.round(diff / 60000);
         }
       } else if (request.correctioncategory === "both") {
         updateData.checkIn = requestedCheckIn;
@@ -90,21 +116,15 @@ export async function POST(req) {
         updateData.totalHours = totalMinutes;
       }
 
+      // 🔹 Upsert attendance record
       await attendanceCol.updateOne(
-        { userId: userId, date: attendanceDate },
+        { userId, date: attendanceDate },
         { $set: updateData },
         { upsert: true }
       );
     }
 
-    // Finally update regularization request status
-    await regularizationCol.updateOne(
-      { _id: new mongoose.Types.ObjectId(requestId) },
-      { $set: { status: status } }
-    );
-
     return new Response(JSON.stringify({ message: `Request ${status}` }), { status: 200 });
-
   } catch (err) {
     console.error("API Error:", err);
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
