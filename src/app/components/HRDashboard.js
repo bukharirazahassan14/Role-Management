@@ -12,12 +12,16 @@ import {
   Coffee,
   Sun,
   Timer,
-  ArrowRight,
-  MoreVertical,
   Activity,
   Layers,
   Calendar,
+  RefreshCw,
 } from "lucide-react";
+
+ const monthsMap = {
+    Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6,
+    Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12,
+  };
 
 export default function AttendanceDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -25,7 +29,9 @@ export default function AttendanceDashboard() {
   const [stats, setStats] = useState({ Presents: 0, Late: 0, Absents: 0 });
   const [checkInTimeline, setCheckInTimeline] = useState([]); // Binded to API
   const [pendingRequests, setPendingRequests] = useState([]); // Fetched from API
+  const [monthlyData, setMonthlyData] = useState([]); // ✅ Binded to Matrix API
   const [isLoading, setIsLoading] = useState(true);
+  const [isMatrixLoading, setIsMatrixLoading] = useState(false);
   const [toast, setToast] = useState({ message: "", type: "" });
 
   const currentYear = new Date().getFullYear();
@@ -34,20 +40,8 @@ export default function AttendanceDashboard() {
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMonth, setSelectedMonth] = useState("Jan");
 
-  const months = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
+ 
+  const months = Object.keys(monthsMap);
   const days = Array.from({ length: 31 }, (_, i) => i + 1);
 
   useEffect(() => {
@@ -78,6 +72,32 @@ export default function AttendanceDashboard() {
     fetchData();
   }, []);
 
+  // ✅ NEW EFFECT: Fetch Monthly Insights when Year/Month changes
+  useEffect(() => {
+    const fetchMonthlyMatrix = async () => {
+      setIsMatrixLoading(true);
+      try {
+        const res = await fetch("/api/dashboardAttendance/monthlyinsights", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            year: selectedYear, 
+            month: monthsMap[selectedMonth] 
+          }),
+        });
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setMonthlyData(data);
+        }
+      } catch (error) {
+        console.error("Matrix fetch error:", error);
+      } finally {
+        setIsMatrixLoading(false);
+      }
+    };
+    fetchMonthlyMatrix();
+  }, [selectedYear, selectedMonth]);
+
   const handleRequestStatus = async (requestId, status, userId) => {
     if (!requestId || !status || !userId) return;
 
@@ -94,9 +114,7 @@ export default function AttendanceDashboard() {
       const data = await res.json();
 
       if (data.success) {
-        // Remove the processed request from the queue
         setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
-
         setToast({
           message: `Request ${status} successfully!`,
           type: "success",
@@ -111,64 +129,6 @@ export default function AttendanceDashboard() {
     setTimeout(() => setToast({ message: "", type: "" }), 3000);
   };
 
-  const employeeData = [
-    {
-      id: 1,
-      name: "Arjun Sharma",
-      role: "UI Designer",
-      leave: 2,
-      attendance: {
-        1: "P",
-        2: "P",
-        3: "L",
-        4: "P",
-        5: "A",
-        6: "HD",
-        7: "H",
-        8: "Late",
-      },
-    },
-    {
-      id: 2,
-      name: "Sana Khan",
-      role: "Developer",
-      leave: 0,
-      attendance: {
-        1: "P",
-        2: "P",
-        3: "P",
-        4: "P",
-        5: "P",
-        6: "H",
-        7: "H",
-        8: "P",
-      },
-    },
-    {
-      id: 3,
-      name: "Dinesh Mehra",
-      role: "Manager",
-      leave: 5,
-      attendance: {
-        1: "A",
-        2: "A",
-        3: "P",
-        4: "L",
-        5: "P",
-        6: "HD",
-        7: "H",
-        8: "Late",
-      },
-    },
-    {
-      id: 4,
-      name: "Priya Rai",
-      role: "QA Engineer",
-      leave: 1,
-      attendance: { 1: "P", 2: "P", 6: "P", 7: "H", 8: "P" },
-    },
-  ];
-
   const getInitials = (name) => {
     if (!name) return "??";
     const parts = name.trim().split(" ");
@@ -177,7 +137,8 @@ export default function AttendanceDashboard() {
       : name[0].toUpperCase();
   };
 
-  const filteredEmployees = employeeData.filter((emp) =>
+  // ✅ Updated Filter: Uses monthlyData from API instead of local employeeData
+  const filteredEmployees = monthlyData.filter((emp) =>
     emp.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
@@ -451,7 +412,7 @@ export default function AttendanceDashboard() {
               >
                 <div className="flex items-center gap-4 mb-5">
                   <div className="w-12 h-12 rounded-[1.2rem] bg-slate-50 border border-slate-100 flex items-center justify-center text-[13px] font-black text-slate-700 shadow-sm transition-all duration-500 group-hover:scale-110 group-hover:bg-white group-hover:shadow-md group-hover:border-blue-400">
-                    {getInitials(req.name)} {/* Shows initials */}
+                    {getInitials(req.name)}
                   </div>
                   <div className="truncate">
                     <p className="text-[14px] font-black text-slate-800 uppercase tracking-tight truncate leading-none">
@@ -497,7 +458,14 @@ export default function AttendanceDashboard() {
       </div>
 
       {/* MASTER ATTENDANCE GRID */}
-      <div className="bg-white rounded-[2.5rem] border border-white shadow-[0_10px_40px_rgba(0,0,0,0.03)] overflow-hidden w-full">
+      <div className="bg-white rounded-[2.5rem] border border-white shadow-[0_10px_40px_rgba(0,0,0,0.03)] overflow-hidden w-full relative">
+        {/* Matrix Loader overlay */}
+        {isMatrixLoading && (
+          <div className="absolute inset-0 bg-white/40 backdrop-blur-[1px] z-50 flex items-center justify-center">
+            <RefreshCw className="animate-spin text-blue-600" size={32} />
+          </div>
+        )}
+
         <div className="p-8 pb-4 flex flex-col xl:flex-row gap-6 items-center justify-between">
           <div className="flex flex-col md:flex-row items-center gap-6 w-full xl:w-auto">
             <div className="flex items-center gap-4">
@@ -568,7 +536,7 @@ export default function AttendanceDashboard() {
           </div>
         </div>
 
-        <div className="w-full mt-4 overflow-x-auto scrollbar-hide">
+        <div className="w-full mt-4 overflow-x-auto scrollbar-hide min-h-[300px]">
           <table className="w-full min-w-[1200px] table-fixed text-left border-separate border-spacing-0">
             <thead>
               <tr className="bg-slate-50/40">
@@ -591,7 +559,7 @@ export default function AttendanceDashboard() {
             <tbody className="divide-y divide-slate-50">
               {filteredEmployees.map((emp) => (
                 <tr
-                  key={emp.id}
+                  key={emp._id}
                   className="group hover:bg-blue-50/30 transition-all duration-300"
                 >
                   <td className="p-5 border-b border-slate-50 sticky left-0 bg-white group-hover:bg-[#F5F8FF] z-10 transition-colors">
@@ -604,62 +572,65 @@ export default function AttendanceDashboard() {
                           {emp.name}
                         </p>
                         <p className="text-[8px] text-slate-400 font-bold uppercase tracking-widest">
-                          {emp.role}
+                          {emp.jd}
                         </p>
                       </div>
                     </div>
                   </td>
-                  {days.map((d) => (
-                    <td key={d} className="py-4 border-b border-slate-50">
-                      <div className="flex justify-center transition-all duration-300 group-hover:scale-110">
-                        {emp.attendance[d] === "P" && (
-                          <CheckCircle2
-                            size={16}
-                            className="text-blue-600 drop-shadow-sm"
-                            strokeWidth={2.5}
-                          />
-                        )}
-                        {emp.attendance[d] === "A" && (
-                          <XCircle
-                            size={16}
-                            className="text-rose-500 drop-shadow-sm"
-                            strokeWidth={2.5}
-                          />
-                        )}
-                        {emp.attendance[d] === "L" && (
-                          <Coffee
-                            size={15}
-                            className="text-indigo-500"
-                            strokeWidth={2.5}
-                          />
-                        )}
-                        {emp.attendance[d] === "HD" && (
-                          <Timer
-                            size={15}
-                            className="text-amber-500"
-                            strokeWidth={2.5}
-                          />
-                        )}
-                        {emp.attendance[d] === "Late" && (
-                          <Clock
-                            size={15}
-                            className="text-orange-500"
-                            strokeWidth={2.5}
-                          />
-                        )}
-                        {emp.attendance[d] === "H" && (
-                          <Sun
-                            size={15}
-                            className="text-emerald-500"
-                            strokeWidth={2.5}
-                          />
-                        )}
-                        {!emp.attendance[d] && (
-                          <div className="w-1.5 h-1.5 bg-slate-100 rounded-full" />
-                        )}
-                      </div>
-                    </td>
-                  ))}
+                  {days.map((d) => {
+                    const status = emp.attendance[d.toString()];
+                    return (
+                      <td key={d} className="py-4 border-b border-slate-50">
+                        <div className="flex justify-center transition-all duration-300 group-hover:scale-110">
+                          {status === "P" && (
+                            <CheckCircle2
+                              size={16}
+                              className="text-blue-600 drop-shadow-sm"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                          {status === "A" && (
+                            <XCircle
+                              size={16}
+                              className="text-rose-500 drop-shadow-sm"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                          {status === "L" && (
+                            <Coffee
+                              size={15}
+                              className="text-indigo-500"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                          {status === "HD" && (
+                            <Timer
+                              size={15}
+                              className="text-amber-500"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                          {status === "Late" && (
+                            <Clock
+                              size={15}
+                              className="text-orange-500"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                          {status === "H" && (
+                            <Sun
+                              size={15}
+                              className="text-emerald-500"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                          {!status && (
+                            <div className="w-1.5 h-1.5 bg-slate-100 rounded-full" />
+                          )}
+                        </div>
+                      </td>
+                    );
+                  })}
                   <td className="p-5 text-center border-b border-slate-50">
                     <span className="text-[10px] font-black text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200 group-hover:bg-white group-hover:border-blue-200 transition-all">
                       {emp.leave.toString().padStart(2, "0")}
