@@ -573,7 +573,7 @@ export default function AttendanceDashboard() {
             <thead>
               <tr className="bg-slate-50/40">
                 <th className="w-[180px] p-5 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] border-b border-slate-100 sticky left-0 bg-slate-50 z-10">
-                  Member
+                  Employees
                 </th>
                 {days.map((d) => (
                   <th
