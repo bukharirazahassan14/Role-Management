@@ -1,29 +1,284 @@
+//app/api/attendance/admin-all/route.js
+
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
 
-export async function GET() {
+export async function GET(req) {
   try {
     await connectToDB();
+    
+    // ✅ Extract search parameters from URL
+    const { searchParams } = new URL(req.url);
+    const fromDate = searchParams.get("fromDate");
+    const toDate = searchParams.get("toDate");
+    const search = searchParams.get("search");
+    const status = searchParams.get("status");
+
     const attendanceCol = mongoose.connection.db.collection("attendance");
     const regularizationCol = mongoose.connection.db.collection("regularization");
 
+    // ✅ Build the Match object for Attendance
+    let dateFilter = {};
+    if (fromDate && toDate) {
+      dateFilter.date = {
+        $gte: new Date(new Date(fromDate).setHours(0, 0, 0, 0)),
+        $lte: new Date(new Date(toDate).setHours(23, 59, 59, 999)),
+      };
+    }
+
+    // Add status filter if not "all"
+    if (status && status !== "all") {
+      dateFilter.status = { $regex: new RegExp(`^${status}$`, "i") };
+    }
+
     const history = await attendanceCol.aggregate([
-      { $lookup: { from: "users", localField: "userId", foreignField: "_id", as: "user" } },
+      { $match: dateFilter }, 
+
+      { 
+        $lookup: { 
+          from: "users", 
+          localField: "userId", 
+          foreignField: "_id", 
+          as: "user" 
+        } 
+      },
       { $unwind: "$user" },
+
+      // ✅ Filter by name if search exists
+      ...(search ? [{
+        $match: {
+          $or: [
+            { "user.firstName": { $regex: search, $options: "i" } },
+            { "user.lastName": { $regex: search, $options: "i" } }
+          ]
+        }
+      }] : []),
+
+      /* ===============================
+         PKT Conversion (for time logic)
+      =============================== */
+      {
+        $addFields: {
+          pktCheckIn: {
+            $cond: [
+              { $ne: ["$checkIn", null] },
+              { $dateAdd: { startDate: "$checkIn", unit: "hour", amount: 5 } },
+              null
+            ]
+          },
+          pktCheckOut: {
+            $cond: [
+              { $ne: ["$checkOut", null] },
+              { $dateAdd: { startDate: "$checkOut", unit: "hour", amount: 5 } },
+              null
+            ]
+          }
+        }
+      },
+
+      /* ===============================
+         Minutes calculation
+      =============================== */
+      {
+        $addFields: {
+          checkInMinutes: {
+            $cond: [
+              { $ne: ["$pktCheckIn", null] },
+              {
+                $add: [
+                  { $multiply: [{ $hour: "$pktCheckIn" }, 60] },
+                  { $minute: "$pktCheckIn" }
+                ]
+              },
+              null
+            ]
+          },
+          checkOutMinutes: {
+            $cond: [
+              { $ne: ["$pktCheckOut", null] },
+              {
+                $add: [
+                  { $multiply: [{ $hour: "$pktCheckOut" }, 60] },
+                  { $minute: "$pktCheckOut" }
+                ]
+              },
+              null
+            ]
+          }
+        }
+      },
+
+      /* ===============================
+         Worked minutes
+      =============================== */
+      {
+        $addFields: {
+          workedMinutes: {
+            $cond: [
+              {
+                $and: [
+                  { $ne: ["$checkInMinutes", null] },
+                  { $ne: ["$checkOutMinutes", null] }
+                ]
+              },
+              { $subtract: ["$checkOutMinutes", "$checkInMinutes"] },
+              null
+            ]
+          }
+        }
+      },
+
+      /* ===============================
+         ONLY TWO NEW FIELDS
+      =============================== */
+      {
+        $addFields: {
+          countLate: {
+            $cond: [
+              {
+                $gt: [
+                  "$checkInMinutes",
+                  {
+                    $add: [
+                      {
+                        $add: [
+                          {
+                            $multiply: [
+                              { $toInt: { $arrayElemAt: [{ $split: ["$user.shiftIn", ":"] }, 0] } },
+                              60
+                            ]
+                          },
+                          { $toInt: { $arrayElemAt: [{ $split: ["$user.shiftIn", ":"] }, 1] } }
+                        ]
+                      },
+                      { $toInt: "$user.lateMark" }
+                    ]
+                  }
+                ]
+              },
+              1,
+              0
+            ]
+          },
+
+          countHalfDay: {
+            $cond: [
+              {
+                $and: [
+                  { $ne: ["$workedMinutes", null] },
+                  {
+                    $lt: [
+                      "$workedMinutes",
+                      {
+                        $add: [
+                          {
+                            $divide: [
+                              {
+                                $subtract: [
+                                  {
+                                    $add: [
+                                      {
+                                        $multiply: [
+                                          { $toInt: { $arrayElemAt: [{ $split: ["$user.shiftOut", ":"] }, 0] } },
+                                          60
+                                        ]
+                                      },
+                                      { $toInt: { $arrayElemAt: [{ $split: ["$user.shiftOut", ":"] }, 1] } }
+                                    ]
+                                  },
+                                  {
+                                    $add: [
+                                      {
+                                        $multiply: [
+                                          { $toInt: { $arrayElemAt: [{ $split: ["$user.shiftIn", ":"] }, 0] } },
+                                          60
+                                        ]
+                                      },
+                                      { $toInt: { $arrayElemAt: [{ $split: ["$user.shiftIn", ":"] }, 1] } }
+                                    ]
+                                  }
+                                ]
+                              },
+                              2
+                            ]
+                          },
+                          90 // +1.30 hours rule
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              1,
+              0
+            ]
+          }
+        }
+      },
+
+      /* ===============================
+         ORIGINAL PROJECT (unchanged)
+      =============================== */
+      {
+        $project: {
+          _id: 1,
+          userId: 1,
+          date: 1,
+          checkIn: 1,
+          checkOut: 1,
+          status: 1,
+          totalHours: 1,
+          countLate: 1,
+          countHalfDay: 1,
+          "user.firstName": 1,
+          "user.lastName": 1,
+          "user.jd": 1,
+          "user._id": 1
+        }
+      },
+
       { $sort: { date: -1 } }
     ]).toArray();
 
+    /* ===============================
+       REGULARIZATION (UNCHANGED)
+    =============================== */
     const regularization = await regularizationCol.aggregate([
-      { $lookup: { from: "users", localField: "userId", foreignField: "_id", as: "user" } },
+      { 
+        $lookup: { 
+          from: "users", 
+          localField: "userId", 
+          foreignField: "_id", 
+          as: "user" 
+        } 
+      },
       { $unwind: "$user" },
+      {
+        $project: {
+          _id: 1,
+          userId: 1,
+          regularizationdate: 1,
+          correctioncategory: 1,
+          actualin: 1,
+          actualout: 1,
+          description: 1,
+          status: 1,
+          submittedAt: 1,
+          "user.firstName": 1,
+          "user.lastName": 1,
+          "user.jd": 1
+        }
+      },
       { $sort: { submittedAt: -1 } }
     ]).toArray();
 
     return new Response(JSON.stringify({ history, regularization }), { status: 200 });
+
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 }
+
 
 export async function POST(req) {
   try {

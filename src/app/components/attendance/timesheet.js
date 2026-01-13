@@ -155,37 +155,6 @@ export default function ModernTimeSheet() {
           setProgress(0);
         }
 
-        const formattedHistory = data.history.map((record) => ({
-          date: new Date(record.date).toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }),
-          time: record.checkIn
-            ? `${new Date(record.checkIn).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: true,
-              })} — ${
-                record.checkOut
-                  ? new Date(record.checkOut).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hour12: true,
-                    })
-                  : "Active"
-              }`
-            : "---",
-          hours: record.totalHours
-            ? formatSmartTime(record.totalHours)
-            : "0 hours",
-          rawMinutes: record.totalHours || 0,
-          status: record.status || "Present",
-          type:
-            record.status?.toLowerCase() === "absent" ? "absent" : "present",
-        }));
-        setHistory(formattedHistory);
-
         if (data.regularization) {
           const formattedRegs = data.regularization.map((reg) => ({
             id: reg._id,

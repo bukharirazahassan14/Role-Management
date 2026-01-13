@@ -10,9 +10,9 @@ export async function GET(req) {
     const userId = searchParams.get("userId");
 
     if (!userId || userId === "null" || userId === "undefined") {
-      return new Response(JSON.stringify({ error: "Invalid User ID" }), { 
+      return new Response(JSON.stringify({ error: "Invalid User ID" }), {
         status: 400,
-        headers: { 'Content-Type': 'application/json' }
+        headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -27,54 +27,57 @@ export async function GET(req) {
     // 1. Get User Profile
     const user = await users.findOne({ _id: userObjId });
     if (!user) {
-      return new Response(JSON.stringify({ error: "User not found" }), { 
+      return new Response(JSON.stringify({ error: "User not found" }), {
         status: 404,
-        headers: { 'Content-Type': 'application/json' } 
+        headers: { "Content-Type": "application/json" },
       });
     }
 
     // 2. Get Today's specific record
-    const todayRecord = await attendance.findOne({ userId: userObjId, date: today });
+    const todayRecord = await attendance.findOne({
+      userId: userObjId,
+      date: today,
+    });
 
-    // 3. Get Last 30 Days History
-    const history = await attendance.find({ userId: userObjId })
-      .sort({ date: -1 })
-      .limit(30)
-      .toArray();
-
+    
     // 4. Get Regularization History - Wrap in try/catch or check if collection exists
     let regularizationHistory = [];
     try {
-        regularizationHistory = await regularization.find({ userId: userObjId })
-          .sort({ submittedAt: -1 })
-          .toArray();
+      regularizationHistory = await regularization
+        .find({ userId: userObjId })
+        .sort({ submittedAt: -1 })
+        .toArray();
     } catch (regErr) {
-        console.log("Regularization collection might not exist yet:", regErr.message);
+      console.log(
+        "Regularization collection might not exist yet:",
+        regErr.message
+      );
     }
 
     const responseData = {
       profile: {
-        fullName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || "Employee",
-        jd: user.jd || "Staff"
+        fullName:
+          `${user.firstName || ""} ${user.lastName || ""}`.trim() || "Employee",
+        jd: user.jd || "Staff",
       },
-      today: todayRecord ? {
-        ...todayRecord,
-        recordStatus: todayRecord.checkOut ? 2 : 1 
-      } : { recordStatus: 0 },
-      history: history || [],
-      regularization: regularizationHistory || []
+      today: todayRecord
+        ? {
+            ...todayRecord,
+            recordStatus: todayRecord.checkOut ? 2 : 1,
+          }
+        : { recordStatus: 0 },
+      regularization: regularizationHistory || [],
     };
 
-    return new Response(JSON.stringify(responseData), { 
+    return new Response(JSON.stringify(responseData), {
       status: 200,
-      headers: { 'Content-Type': 'application/json' } 
+      headers: { "Content-Type": "application/json" },
     });
-
   } catch (err) {
     console.error("API Status Error:", err);
-    return new Response(JSON.stringify({ error: err.message }), { 
+    return new Response(JSON.stringify({ error: err.message }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json' } 
+      headers: { "Content-Type": "application/json" },
     });
   }
 }

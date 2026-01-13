@@ -76,7 +76,6 @@ export default function EmployeeView({
     setIsLoading(true);
     try {
       const { timestamp } = await getServerTime();
-
       const response = await fetch("/api/attendance/checkIn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -90,8 +89,10 @@ export default function EmployeeView({
       });
 
       const data = await response.json();
-      
-      if (response.ok && (!data || (Array.isArray(data) && data.length === 0))) {
+      if (
+        response.ok &&
+        (!data || (Array.isArray(data) && data.length === 0))
+      ) {
         setHistory([]);
         return;
       }
@@ -102,23 +103,22 @@ export default function EmployeeView({
         const formattedHistory = recordsArray.map((record, i) => {
           const cIn = record.checkIn ? new Date(record.checkIn) : null;
           const cOut = record.checkOut ? new Date(record.checkOut) : null;
-
-          let category = "present";
+          const displayDate = record.date ? new Date(record.date) : new Date();
           const lowerStatus = record.status?.toLowerCase() || "";
-          
+
+          // Row UI Category Priority
+          let category = "present";
           if (lowerStatus === "absent") category = "absent";
-          else if (lowerStatus === "half day") category = "halfday";
-          else if (lowerStatus === "late") category = "late";
+          else if (record.countHalfDay > 0) category = "halfday";
+          else if (record.countLate > 0) category = "late";
 
           return {
-            id: record._id?.$oid || i,
-            date: record.checkIn
-              ? new Date(record.checkIn).toLocaleDateString("en-GB", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                })
-              : "Today",
+            id: record._id || i,
+            date: displayDate.toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            }),
             time: cIn
               ? `${cIn.toLocaleTimeString([], {
                   hour: "2-digit",
@@ -138,6 +138,10 @@ export default function EmployeeView({
             rawMinutes: record.totalHours || 0,
             status: record.status || "Present",
             type: category,
+            // ✅ Capture raw counts for the stats reducer
+            lateCount: record.countLate || 0,
+            halfDayCount: record.countHalfDay || 0,
+            isAbsent: lowerStatus === "absent",
           };
         });
         setHistory(formattedHistory);
@@ -221,61 +225,83 @@ export default function EmployeeView({
   };
 
   const getInitials = (name) =>
-    name?.split(" ").map((n) => n[0]).join("").toUpperCase() || "??";
+    name
+      ?.split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase() || "??";
 
   return (
     <div className="space-y-10">
       {/* TOP STATS CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {[
-          { 
-            label: "Present", 
-            val: history.filter((h) => h.type === "present").length.toString(), 
-            icon: CheckCircle2, 
-            color: "text-emerald-600", 
-            bg: "bg-emerald-50/60", 
-            border: "border-emerald-100" 
+          {
+            label: "Present",
+            // Counts total unique days present
+            val: history.filter((h) => !h.isAbsent).length.toString(),
+            icon: CheckCircle2,
+            color: "text-emerald-600",
+            bg: "bg-emerald-50/60",
+            border: "border-emerald-100",
           },
-          { 
-            label: "Absent", 
-            val: history.filter((h) => h.type === "absent").length.toString(), 
-            icon: XCircle, 
-            color: "text-rose-600", 
-            bg: "bg-rose-50/60", 
-            border: "border-rose-100" 
+          {
+            label: "Absent",
+            val: history.filter((h) => h.isAbsent).length.toString(),
+            icon: XCircle,
+            color: "text-rose-600",
+            bg: "bg-rose-50/60",
+            border: "border-rose-100",
           },
-          { 
-            label: "Half Days", 
-            val: history.filter((h) => h.type === "halfday").length.toString(), 
-            icon: Clock, 
-            color: "text-amber-600", 
-            bg: "bg-amber-50/60", 
-            border: "border-amber-100" 
+          {
+            label: "Half Days",
+            // ✅ Sums all countHalfDay values from all records
+            val: history
+              .reduce((total, item) => total + (item.halfDayCount || 0), 0)
+              .toString(),
+            icon: Clock,
+            color: "text-amber-600",
+            bg: "bg-amber-50/60",
+            border: "border-amber-100",
           },
-          { 
-            label: "Late", 
-            val: history.filter((h) => h.type === "late").length.toString(), 
-            icon: AlertTriangle, 
-            color: "text-orange-600", 
-            bg: "bg-orange-50/60", 
-            border: "border-orange-100" 
+          {
+            label: "Late",
+            // ✅ Sums all countLate values from all records
+            val: history
+              .reduce((total, item) => total + (item.lateCount || 0), 0)
+              .toString(),
+            icon: AlertTriangle,
+            color: "text-orange-600",
+            bg: "bg-orange-50/60",
+            border: "border-orange-100",
           },
-          { 
-            label: "Total Work", 
-            val: formatSmartTime(history.reduce((acc, curr) => acc + (curr.rawMinutes || 0), 0)), 
-            icon: TrendingUp, 
-            color: "text-indigo-600", 
-            bg: "bg-indigo-50/60", 
-            border: "border-indigo-100" 
+          {
+            label: "Total Work",
+            val: formatSmartTime(
+              history.reduce((acc, curr) => acc + (curr.rawMinutes || 0), 0)
+            ),
+            icon: TrendingUp,
+            color: "text-indigo-600",
+            bg: "bg-indigo-50/60",
+            border: "border-indigo-100",
           },
         ].map((s, i) => (
-          <div key={i} className={`flex items-center gap-4 p-4 rounded-[22px] border shadow-sm transition-all duration-300 hover:shadow-md hover:bg-white group ${s.bg} ${s.border}`}>
-            <div className={`flex-shrink-0 w-10 h-10 rounded-xl bg-white flex items-center justify-center ${s.color} shadow-sm group-hover:scale-110 transition-transform`}>
+          <div
+            key={i}
+            className={`flex items-center gap-4 p-4 rounded-[22px] border shadow-sm transition-all duration-300 hover:shadow-md hover:bg-white group ${s.bg} ${s.border}`}
+          >
+            <div
+              className={`flex-shrink-0 w-10 h-10 rounded-xl bg-white flex items-center justify-center ${s.color} shadow-sm group-hover:scale-110 transition-transform`}
+            >
               <s.icon size={18} strokeWidth={2.5} />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-lg md:text-xl font-black text-slate-800 leading-tight tracking-tight truncate">{s.val || 0}</span>
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest truncate">{s.label}</p>
+              <span className="text-lg md:text-xl font-black text-slate-800 leading-tight tracking-tight truncate">
+                {s.val || 0}
+              </span>
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest truncate">
+                {s.label}
+              </p>
             </div>
           </div>
         ))}
@@ -288,55 +314,145 @@ export default function EmployeeView({
               {getInitials(userProfile?.fullName || "Ahmed Hassan")}
             </div>
             <div>
-              <h4 className="text-xl font-bold text-slate-800 leading-tight tracking-tight">{userProfile?.fullName || "Ahmed Hassan"}</h4>
-              <p className="text-[11px] font-semibold text-indigo-500/70 mt-0.5 uppercase tracking-wider">{userProfile?.jd || "Engineering • Software Architecture"}</p>
+              <h4 className="text-xl font-bold text-slate-800 leading-tight tracking-tight">
+                {userProfile?.fullName || "Ahmed Hassan"}
+              </h4>
+              <p className="text-[11px] font-semibold text-indigo-500/70 mt-0.5 uppercase tracking-wider">
+                {userProfile?.jd || "Engineering • Software Architecture"}
+              </p>
             </div>
           </div>
 
           <div className="bg-white p-10 rounded-[48px] border border-slate-100 shadow-[0_20px_60px_rgb(0,0,0,0.03)] relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50/40 blur-3xl -z-10 rounded-full translate-x-10 -translate-y-10" />
             <div className="flex items-start gap-4 mb-12">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${isCheckedIn ? "bg-emerald-50 text-emerald-600 shadow-sm" : "bg-slate-50 text-slate-300"}`}>
-                {isCheckedIn ? <CircleDot size={24} className="animate-pulse" /> : <Clock size={24} />}
+              <div
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${
+                  isCheckedIn
+                    ? "bg-emerald-50 text-emerald-600 shadow-sm"
+                    : "bg-slate-50 text-slate-300"
+                }`}
+              >
+                {isCheckedIn ? (
+                  <CircleDot size={24} className="animate-pulse" />
+                ) : (
+                  <Clock size={24} />
+                )}
               </div>
               <div>
-                <h5 className="text-base font-bold text-slate-800 tracking-tight">{isCheckedIn ? "Time Tracking Active" : "Session Inactive"}</h5>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{isCheckedIn ? "Recording your work hours" : "Please check in to start"}</p>
+                <h5 className="text-base font-bold text-slate-800 tracking-tight">
+                  {isCheckedIn ? "Time Tracking Active" : "Session Inactive"}
+                </h5>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                  {isCheckedIn
+                    ? "Recording your work hours"
+                    : "Please check in to start"}
+                </p>
               </div>
             </div>
 
-            <div className={`timer-font text-[88px] font-bold tracking-tighter tabular-nums leading-none mb-12 flex justify-center ${isCheckedIn ? "text-slate-800" : "text-slate-200"}`}>{workingHours}</div>
-
-            <div className="space-y-4 mb-10 px-1">
-              <div className="flex justify-between text-[11px] font-bold uppercase tracking-widest"><span className="text-slate-400">Shift Progress</span><span className="text-indigo-600">{progress}%</span></div>
-              <div className="h-3 w-full bg-slate-100 rounded-full p-0.5"><div className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-1000" style={{ width: `${progress}%` }} /></div>
+            <div
+              className={`timer-font text-[88px] font-bold tracking-tighter tabular-nums leading-none mb-12 flex justify-center ${
+                isCheckedIn ? "text-slate-800" : "text-slate-200"
+              }`}
+            >
+              {workingHours}
             </div>
 
-            <div className={`mb-10 p-6 rounded-[28px] border-2 flex items-center gap-5 transition-colors ${isCheckedIn ? "bg-emerald-50/40 border-emerald-100" : shiftEnded ? "bg-indigo-50/40 border-indigo-100" : "bg-slate-50 border-slate-100"}`}>
+            <div className="space-y-4 mb-10 px-1">
+              <div className="flex justify-between text-[11px] font-bold uppercase tracking-widest">
+                <span className="text-slate-400">Shift Progress</span>
+                <span className="text-indigo-600">{progress}%</span>
+              </div>
+              <div className="h-3 w-full bg-slate-100 rounded-full p-0.5">
+                <div
+                  className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-1000"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+
+            <div
+              className={`mb-10 p-6 rounded-[28px] border-2 flex items-center gap-5 transition-colors ${
+                isCheckedIn
+                  ? "bg-emerald-50/40 border-emerald-100"
+                  : shiftEnded
+                  ? "bg-indigo-50/40 border-indigo-100"
+                  : "bg-slate-50 border-slate-100"
+              }`}
+            >
               <div className="w-11 h-11 rounded-full flex items-center justify-center bg-white shadow-sm">
-                {isCheckedIn ? <CircleDot size={20} className="text-emerald-500 animate-pulse" /> : shiftEnded ? <CheckCircle2 size={20} className="text-indigo-500" /> : <XCircle size={20} className="text-slate-300" />}
+                {isCheckedIn ? (
+                  <CircleDot
+                    size={20}
+                    className="text-emerald-500 animate-pulse"
+                  />
+                ) : shiftEnded ? (
+                  <CheckCircle2 size={20} className="text-indigo-500" />
+                ) : (
+                  <XCircle size={20} className="text-slate-300" />
+                )}
               </div>
               <div className="flex flex-col">
                 {isCheckedIn ? (
                   <>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-0.5">Punch-In at</span>
-                    <span className="text-sm font-bold text-slate-800">{checkInTime?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true })}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-0.5">
+                      Punch-In at
+                    </span>
+                    <span className="text-sm font-bold text-slate-800">
+                      {checkInTime?.toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
+                    </span>
                   </>
                 ) : shiftEnded ? (
                   <>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 mb-0.5">Total Duration</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 mb-0.5">
+                      Total Duration
+                    </span>
                     <span className="text-sm font-bold text-slate-800">
-                        {/* FIX: Using raw minutes from the latest history record for accuracy */}
-                        {formatSmartTime(history[0]?.rawMinutes || 0)}
+                      {/* FIX: Using raw minutes from the latest history record for accuracy */}
+                      {formatSmartTime(history[0]?.rawMinutes || 0)}
                     </span>
                   </>
-                ) : <span className="text-[11px] font-semibold text-slate-400 italic">No activity recorded today</span>}
+                ) : (
+                  <span className="text-[11px] font-semibold text-slate-400 italic">
+                    No activity recorded today
+                  </span>
+                )}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-5">
-              <button onClick={handleCheckIn} disabled={isCheckedIn || shiftEnded || isLoading} className={`group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${!isCheckedIn && !shiftEnded ? "bg-emerald-500 text-white shadow-xl shadow-emerald-200 active:scale-95" : "bg-slate-50 text-slate-300 cursor-not-allowed"}`}>{isLoading && !isCheckedIn ? <RefreshCw className="animate-spin" size={18} /> : <LogIn size={18} />} Check In</button>
-              <button onClick={handleCheckOut} disabled={!isCheckedIn || shiftEnded || isLoading} className={`group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${isCheckedIn && !shiftEnded ? "bg-indigo-600 text-white shadow-xl shadow-indigo-200 active:scale-95" : "bg-slate-50 text-slate-300 cursor-not-allowed"}`}><LogOut size={18} /> Check Out</button>
+              <button
+                onClick={handleCheckIn}
+                disabled={isCheckedIn || shiftEnded || isLoading}
+                className={`group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${
+                  !isCheckedIn && !shiftEnded
+                    ? "bg-emerald-500 text-white shadow-xl shadow-emerald-200 active:scale-95"
+                    : "bg-slate-50 text-slate-300 cursor-not-allowed"
+                }`}
+              >
+                {isLoading && !isCheckedIn ? (
+                  <RefreshCw className="animate-spin" size={18} />
+                ) : (
+                  <LogIn size={18} />
+                )}{" "}
+                Check In
+              </button>
+              <button
+                onClick={handleCheckOut}
+                disabled={!isCheckedIn || shiftEnded || isLoading}
+                className={`group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${
+                  isCheckedIn && !shiftEnded
+                    ? "bg-indigo-600 text-white shadow-xl shadow-indigo-200 active:scale-95"
+                    : "bg-slate-50 text-slate-300 cursor-not-allowed"
+                }`}
+              >
+                <LogOut size={18} /> Check Out
+              </button>
             </div>
           </div>
         </div>
@@ -347,25 +463,57 @@ export default function EmployeeView({
             <div className="flex flex-col gap-6 mb-8">
               <div className="flex items-center justify-between">
                 <div className="flex p-1.5 bg-slate-50 rounded-[22px]">
-                  <button onClick={() => setActiveTab("activity")} className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "activity" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-400"}`}>Activity</button>
-                  <button onClick={() => setActiveTab("regularization")} className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "regularization" ? "bg-white text-amber-600 shadow-sm" : "text-slate-400"}`}>Regularization</button>
+                  <button
+                    onClick={() => setActiveTab("activity")}
+                    className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${
+                      activeTab === "activity"
+                        ? "bg-white text-indigo-600 shadow-sm"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    Activity
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("regularization")}
+                    className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${
+                      activeTab === "regularization"
+                        ? "bg-white text-amber-600 shadow-sm"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    Regularization
+                  </button>
                 </div>
               </div>
 
               <div className="flex items-center bg-slate-50/80 p-2 rounded-[24px] border border-slate-100 gap-2">
                 <div className="flex-1 flex items-center px-4 py-2 bg-white rounded-[18px] shadow-sm border border-slate-50">
-                   <Calendar size={16} className="text-indigo-500 mr-3" />
-                   <div className="flex flex-col flex-1">
-                      <span className="text-[8px] font-black uppercase text-slate-400 leading-none mb-1">From Date</span>
-                      <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="text-[12px] font-bold text-slate-700 outline-none bg-transparent w-full cursor-pointer" />
-                   </div>
+                  <Calendar size={16} className="text-indigo-500 mr-3" />
+                  <div className="flex flex-col flex-1">
+                    <span className="text-[8px] font-black uppercase text-slate-400 leading-none mb-1">
+                      From Date
+                    </span>
+                    <input
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      className="text-[12px] font-bold text-slate-700 outline-none bg-transparent w-full cursor-pointer"
+                    />
+                  </div>
                 </div>
                 <div className="h-8 w-[1px] bg-slate-200" />
                 <div className="flex-1 flex items-center px-4 py-2 bg-white rounded-[18px] shadow-sm border border-slate-50">
-                   <div className="flex flex-col flex-1">
-                      <span className="text-[8px] font-black uppercase text-slate-400 leading-none mb-1">To Date</span>
-                      <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="text-[12px] font-bold text-slate-700 outline-none bg-transparent w-full cursor-pointer" />
-                   </div>
+                  <div className="flex flex-col flex-1">
+                    <span className="text-[8px] font-black uppercase text-slate-400 leading-none mb-1">
+                      To Date
+                    </span>
+                    <input
+                      type="date"
+                      value={toDate}
+                      onChange={(e) => setToDate(e.target.value)}
+                      className="text-[12px] font-bold text-slate-700 outline-none bg-transparent w-full cursor-pointer"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -374,7 +522,9 @@ export default function EmployeeView({
               {isLoading ? (
                 <div className="flex flex-col items-center justify-center h-full gap-4">
                   <div className="w-10 h-10 border-4 border-slate-100 border-t-indigo-500 rounded-full animate-spin" />
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Searching records...</p>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                    Searching records...
+                  </p>
                 </div>
               ) : activeTab === "activity" ? (
                 history.length > 0 ? (
@@ -385,28 +535,75 @@ export default function EmployeeView({
                     const isLate = h.type === "late";
 
                     return (
-                      <div key={i} className={`p-5 rounded-[24px] border-2 transition-all duration-300 flex items-center justify-between shadow-sm hover:border-indigo-100 
-                        ${isPresent ? "bg-emerald-50/50 border-emerald-100/60" : 
-                          isAbsent ? "bg-rose-50/50 border-rose-100/60" : 
-                          isHalfDay ? "bg-amber-50/50 border-amber-100/60" : 
-                          isLate ? "bg-orange-50/50 border-orange-100/60" : "bg-slate-50 border-slate-100"}`}>
+                      <div
+                        key={i}
+                        className={`p-5 rounded-[24px] border-2 transition-all duration-300 flex items-center justify-between shadow-sm hover:border-indigo-100 
+            ${
+              isPresent
+                ? "bg-emerald-50/50 border-emerald-100/60"
+                : isAbsent
+                ? "bg-rose-50/50 border-rose-100/60"
+                : isHalfDay
+                ? "bg-amber-50/50 border-amber-100/60"
+                : isLate
+                ? "bg-orange-50/50 border-orange-100/60"
+                : "bg-slate-50 border-slate-100"
+            }`}
+                      >
                         <div className="flex items-center gap-5">
-                          <div className={`w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-sm 
-                            ${isPresent ? "text-emerald-500" : isAbsent ? "text-rose-500" : "text-amber-500"}`}>
-                            {isAbsent ? <XCircle size={20} /> : isHalfDay ? <Clock size={20} /> : <CheckCircle2 size={20} />}
+                          <div
+                            className={`w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-sm 
+                ${
+                  isPresent
+                    ? "text-emerald-500"
+                    : isAbsent
+                    ? "text-rose-500"
+                    : "text-amber-500"
+                }`}
+                          >
+                            {isAbsent ? (
+                              <XCircle size={20} />
+                            ) : isHalfDay ? (
+                              <Clock size={20} />
+                            ) : (
+                              <CheckCircle2 size={20} />
+                            )}
                           </div>
                           <div>
-                            <h6 className="text-[14px] font-bold text-slate-800 tracking-tight">{h.date}</h6>
-                            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">{h.time}</p>
+                            <h6 className="text-[14px] font-bold text-slate-800 tracking-tight">
+                              {h.date}
+                            </h6>
+                            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                              {h.time}
+                            </p>
                           </div>
                         </div>
                         <div className="flex items-center gap-8">
-                          {h.hours && <span className="text-[13px] font-black text-slate-700 tabular-nums">{h.hours}</span>}
-                          <span className={`min-w-[90px] text-center py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border bg-white shadow-sm 
-                            ${isPresent ? "text-emerald-600 border-emerald-100" : 
-                              isAbsent ? "text-rose-600 border-rose-100" : 
-                              isHalfDay ? "text-amber-600 border-amber-100" : "text-orange-600 border-orange-100"}`}>
-                            {h.status}
+                          {h.hours && (
+                            <span className="text-[13px] font-black text-slate-700 tabular-nums">
+                              {h.hours}
+                            </span>
+                          )}
+                          <span
+                            className={`min-w-[100px] text-center py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border bg-white shadow-sm 
+          ${
+            isPresent
+              ? "text-emerald-600 border-emerald-100"
+              : isAbsent
+              ? "text-rose-600 border-rose-100"
+              : isHalfDay
+              ? "text-amber-600 border-amber-100"
+              : "text-orange-600 border-orange-100"
+          }`}
+                          >
+                            {/* ✅ UPDATED STATUS DISPLAY LOGIC */}
+                            {isAbsent
+                              ? "Absent"
+                              : isHalfDay
+                              ? "Half Day"
+                              : isLate
+                              ? "Late"
+                              : "Present"}
                           </span>
                           <ChevronRight size={18} className="text-slate-300" />
                         </div>
@@ -416,19 +613,79 @@ export default function EmployeeView({
                 ) : (
                   <div className="flex flex-col items-center justify-center h-full text-center py-20 text-slate-400 gap-3">
                     <Calendar className="text-slate-200" size={48} />
-                    <p className="text-sm font-semibold">No activity found for these dates</p>
+                    <p className="text-sm font-semibold">
+                      No activity found for these dates
+                    </p>
                   </div>
                 )
               ) : (
-                regRequests?.map((req, i) => (
-                  <div key={req.id || i} className="p-4 bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col gap-2.5 mb-3">
-                    <div className="flex items-center justify-between">
-                      <div><h6 className="text-[13px] font-bold text-slate-800 leading-tight">{req.date}</h6><p className="text-[10px] font-bold text-amber-600 uppercase tracking-wider mt-0.5">{req.type} Correction</p></div>
-                      <span className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest rounded-lg border ${req.status === "Approved" ? "bg-emerald-50 text-emerald-600 border-emerald-100" : req.status === "Rejected" ? "bg-rose-50 text-rose-600 border-rose-100" : "bg-amber-50 text-amber-600 border-amber-100"}`}>{req.status}</span>
+                /* ✅ Updated Regularization Section with Date Filtering */
+                (() => {
+                  const filteredRegs = regRequests?.filter((req) => {
+                    if (!fromDate || !toDate) return true;
+
+                    // Extract date from MongoDB format: req.regularizationdate.$date
+                    const dateVal = req.regularizationdate?.$date || req.date;
+                    if (!dateVal) return true;
+
+                    const reqDate = new Date(dateVal).setHours(0, 0, 0, 0);
+                    const start = new Date(fromDate).setHours(0, 0, 0, 0);
+                    const end = new Date(toDate).setHours(23, 59, 59, 999);
+
+                    return reqDate >= start && reqDate <= end;
+                  });
+
+                  return filteredRegs?.length > 0 ? (
+                    filteredRegs.map((req, i) => (
+                      <div
+                        key={req._id?.$oid || i}
+                        className="p-4 bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col gap-2.5 mb-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h6 className="text-[13px] font-bold text-slate-800 leading-tight">
+                              {req.regularizationdate?.$date
+                                ? new Date(
+                                    req.regularizationdate.$date
+                                  ).toLocaleDateString("en-GB", {
+                                    day: "2-digit",
+                                    month: "short",
+                                    year: "numeric",
+                                  })
+                                : req.date || "N/A"}
+                            </h6>
+                            <p className="text-[10px] font-bold text-amber-600 uppercase tracking-wider mt-0.5">
+                              {req.correctioncategory || req.type} Correction
+                            </p>
+                          </div>
+                          <span
+                            className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest rounded-lg border ${
+                              req.status === "Approved"
+                                ? "bg-emerald-50 text-emerald-600 border-emerald-100"
+                                : req.status === "Rejected"
+                                ? "bg-rose-50 text-rose-600 border-rose-100"
+                                : "bg-amber-50 text-amber-600 border-amber-100"
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </div>
+                        <div className="pl-3 border-l-2 border-slate-100">
+                          <p className="text-[12px] text-slate-500 font-medium leading-relaxed italic">
+                            {req.description}
+                          </p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full py-20 text-slate-400 gap-3">
+                      <AlertTriangle size={32} />
+                      <p className="text-sm font-semibold">
+                        No regularization requests found for these dates
+                      </p>
                     </div>
-                    <div className="pl-3 border-l-2 border-slate-100"><p className="text-[12px] text-slate-500 font-medium leading-relaxed italic">{req.description}</p></div>
-                  </div>
-                )) || <div className="flex flex-col items-center justify-center h-full py-20 text-slate-400 gap-3"><AlertTriangle size={32} /><p className="text-sm font-semibold">No regularization requests found</p></div>
+                  );
+                })()
               )}
             </div>
           </div>
