@@ -21,6 +21,35 @@ export async function POST(req) {
     const result = await usersCollection.aggregate([
       { $match: { isActive: true } },
 
+      // ========================================================
+      // 1. Prepare User Rules (Shift In/Out & Thresholds)
+      // ========================================================
+      {
+        $addFields: {
+          shiftInMins: {
+            $let: {
+              vars: { parts: { $split: [{ $ifNull: ["$shiftIn", "10:00"] }, ":"] } },
+              in: { $add: [{ $multiply: [{ $toInt: { $arrayElemAt: ["$$parts", 0] } }, 60] }, { $toInt: { $arrayElemAt: ["$$parts", 1] } }] }
+            }
+          },
+          shiftOutMins: {
+            $let: {
+              vars: { parts: { $split: [{ $ifNull: ["$shiftOut", "19:00"] }, ":"] } },
+              in: { $add: [{ $multiply: [{ $toInt: { $arrayElemAt: ["$$parts", 0] } }, 60] }, { $toInt: { $arrayElemAt: ["$$parts", 1] } }] }
+            }
+          }
+        }
+      },
+      {
+        $addFields: {
+          lateLimitMins: { $add: ["$shiftInMins", { $toInt: { $ifNull: ["$lateMark", "30"] } }] },
+          // Formula: ((shiftOut - shiftIn) / 2) + 90 mins
+          considerHalfTimeMins: { 
+            $add: [{ $divide: [{ $subtract: ["$shiftOutMins", "$shiftInMins"] }, 2] }, 90] 
+          }
+        }
+      },
+
       // ===============================
       // Calculate days in month (PKT)
       // ===============================
@@ -30,7 +59,7 @@ export async function POST(req) {
             $dayOfMonth: {
               $dateFromParts: {
                 year,
-                month: month + 1, // get last day of month
+                month: month + 1,
                 day: 0,
                 timezone: "+05:00"
               }
@@ -94,29 +123,51 @@ export async function POST(req) {
                       weekday: {
                         $dayOfWeek: {
                           $dateAdd: {
-                            startDate: {
-                              $dateFromParts: { year, month, day: "$$day", hour: 0, minute: 0 }
-                            },
+                            startDate: { $dateFromParts: { year, month, day: "$$day", hour: 0, minute: 0 } },
                             unit: "hour",
-                            amount: 5 // PKT offset
+                            amount: 5
                           }
                         }
                       }
                     },
                     in: {
                       $cond: [
-                        { $in: ["$$weekday", [1, 7]] }, // Sunday=1, Saturday=7
-                        "H", // Weekends always H
+                        { $in: ["$$weekday", [1, 7]] }, "H", // Weekends
                         {
                           $cond: [
-                            { $eq: ["$$record", null] },
-                            null, // Drop day if no attendance
+                            { $eq: ["$$record", null] }, null, // DROP day if NO RECORD in DB
                             {
                               $switch: {
                                 branches: [
-                                  { case: { $eq: ["$$record.status", "Present"] }, then: "P" },
                                   { case: { $eq: ["$$record.status", "Absent"] }, then: "A" },
-                                  { case: { $eq: ["$$record.status", "Onleave"] }, then: "L" }
+                                  { case: { $eq: ["$$record.status", "Onleave"] }, then: "L" },
+                                  { 
+                                    case: { $eq: ["$$record.status", "Present"] }, 
+                                    then: {
+                                      $let: {
+                                        vars: {
+                                          checkInTime: {
+                                            $let: {
+                                              vars: { pktIn: { $dateAdd: { startDate: "$$record.checkIn", unit: "hour", amount: 5 } } },
+                                              in: { $add: [{ $multiply: [{ $hour: "$$pktIn" }, 60] }, { $minute: "$$pktIn" }] }
+                                            }
+                                          },
+                                          actualTotalHours: { $ifNull: ["$$record.totalHours", 0] }
+                                        },
+                                        in: {
+                                          $switch: {
+                                            branches: [
+                                              // 1. Check Half Day Rule
+                                              { case: { $lt: ["$$actualTotalHours", "$considerHalfTimeMins"] }, then: "HD" },
+                                              // 2. Check Late Rule
+                                              { case: { $gt: ["$$checkInTime", "$lateLimitMins"] }, then: "Late" }
+                                            ],
+                                            default: "P"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
                                 ],
                                 default: null
                               }
@@ -134,37 +185,28 @@ export async function POST(req) {
       },
 
       // ===============================
-      // Remove null days & convert to object
+      // Remove null days & Final Project
       // ===============================
       {
         $addFields: {
           attendance: {
             $arrayToObject: {
               $map: {
-                input: {
-                  $filter: {
-                    input: "$attendanceArray",
-                    as: "d",
-                    cond: { $ne: ["$$d.value", null] }
-                  }
-                },
+                input: { $filter: { input: "$attendanceArray", as: "d", cond: { $ne: ["$$d.value", null] } } },
                 as: "d",
-                in: {
-                  k: { $toString: "$$d.day" },
-                  v: "$$d.value"
-                }
+                in: { k: { $toString: "$$d.day" }, v: "$$d.value" }
               }
             }
           }
         }
       },
-
-      // ===============================
-      // Count total Onleave dynamically
-      // ===============================
       {
-        $addFields: {
-          leaveCount: {
+        $project: {
+          _id: 1,
+          name: { $concat: ["$firstName", " ", "$lastName"] },
+          jd: { $ifNull: ["$jd", "—"] },
+          attendance: 1,
+          leave: {
             $size: {
               $filter: {
                 input: { $objectToArray: "$attendance" },
@@ -173,20 +215,6 @@ export async function POST(req) {
               }
             }
           }
-        }
-      },
-
-      // ===============================
-      // Final output
-      // ===============================
-      {
-        $project: {
-          _id: 1,
-          name: { $concat: ["$firstName", " ", "$lastName"] },
-          jd: { $ifNull: ["$jd", "—"] },
-          attendance: 1,
-          leave: { $literal: 2 },      // Fixed leave field
-          leave: "$leaveCount"    // Total Onleave in month
         }
       }
     ]).toArray();
