@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Clock,
   CalendarDays,
+  FileText, 
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 
@@ -33,8 +34,9 @@ export default function Sidebar() {
   const [openPerformance, setOpenPerformance] = useState(false);
   const [openPayroll, setOpenPayroll] = useState(false);
   const [openAttendance, setOpenAttendance] = useState(false);
-  
-  // ✅ NEW: State for HR Panel Subcategories
+  const [openLeave, setOpenLeave] = useState(false); 
+
+  // ✅ State for HR Panel Subcategories
   const [openHRSubmenu, setOpenHRSubmenu] = useState(false);
 
   const [showAssetsManagement, setShowAssetsManagement] = useState(false);
@@ -66,9 +68,25 @@ export default function Sidebar() {
     showMenuIcon: false,
   });
 
+  // ✅ Leave Permissions
+  const [leavePermissions, setLeavePermissions] = useState({
+    leaves: false,
+    showMenuIcon: false,
+  });
+
   const [activeItem, setActiveItem] = useState(
     typeof window !== "undefined" ? localStorage.getItem("activeForm") : null
   );
+
+  useEffect(() => {
+    if (!pathname) return;
+
+    if (pathname.startsWith("/main/hrdashboard")) {
+      setOpenDashboard(true);
+      setOpenHRSubmenu(true);
+      setActiveItem("hrdashboard");
+    }
+  }, [pathname]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -95,7 +113,7 @@ export default function Sidebar() {
         );
         const formAccess = accessData.formAccess || [];
 
-        // 🚀 DASHBOARD PERMISSIONS
+        // DASHBOARD PERMISSIONS
         const dashboardForm = data.find((f) => f.name === "Dashboard");
         if (dashboardForm) {
           const access = formAccess.find(
@@ -125,7 +143,7 @@ export default function Sidebar() {
           }
         }
 
-        // 🚀 ASSETS MANAGEMENT PERMISSIONS
+        // ASSETS MANAGEMENT PERMISSIONS
         const assetsForm = data.find((f) => f.name === "Assets Management");
         if (assetsForm) {
           const access = formAccess.find(
@@ -218,6 +236,20 @@ export default function Sidebar() {
             });
           }
         }
+
+        // LEAVE MANAGEMENT PERMISSIONS
+        const leaveForm = data.find((f) => f.name === "Leave Management");
+        if (leaveForm) {
+          const access = formAccess.find(
+            (fa) => String(fa.formId) === String(leaveForm._id)
+          );
+          if (access) {
+            setLeavePermissions({
+              leaves: access.fullAccess || access.partialAccess?.enabled,
+              showMenuIcon: access.fullAccess || access.partialAccess?.enabled,
+            });
+          }
+        }
       } catch (error) {
         console.error("❌ Error loading forms:", error);
       }
@@ -268,6 +300,16 @@ export default function Sidebar() {
       setOpenAttendance(!openAttendance);
       return;
     }
+
+    if (item.name === "Leave Management" && !subPath) {
+      if (isCollapsed) {
+        router.replace("/main/Leaves");
+        return;
+      }
+      setOpenLeave(!openLeave);
+      return;
+    }
+
     router.replace(path);
   };
 
@@ -292,6 +334,8 @@ export default function Sidebar() {
         if (form.name === "Assets Management") return showAssetsManagement;
         if (form.name === "Attendance Management")
           return attendancePermissions.showMenuIcon;
+        if (form.name === "Leave Management")
+          return leavePermissions.showMenuIcon;
         return true;
       })
       .map((f) => {
@@ -299,6 +343,7 @@ export default function Sidebar() {
         if (f.name === "Performance Management") path = "weeklyevaluation";
         if (f.name === "Assets Management") path = "Assets";
         if (f.name === "Attendance Management") path = "timesheet";
+        if (f.name === "Leave Management") path = "Leaves";
         if (
           f.name === "Users" &&
           !["Super Admin", "Admin", "HR", "Manager"].includes(currentUserRole)
@@ -315,6 +360,7 @@ export default function Sidebar() {
             "Performance Management",
             "Payroll Setup",
             "Attendance Management",
+            "Leave Management", 
           ].includes(f.name),
           icon:
             f.name === "Dashboard"
@@ -329,6 +375,8 @@ export default function Sidebar() {
               ? Clock
               : f.name === "Assets Management"
               ? Package
+              : f.name === "Leave Management" 
+              ? FileText
               : ClipboardCheck,
         };
       });
@@ -340,6 +388,7 @@ export default function Sidebar() {
     performanceButtonPermissions,
     payrollButtonPermissions,
     attendancePermissions,
+    leavePermissions,
     showAssetsManagement,
   ]);
 
@@ -350,12 +399,7 @@ export default function Sidebar() {
     <aside
       className={`${sidebarWidth} px-3 bg-gradient-to-b from-gray-950 to-indigo-800 text-white flex flex-col py-6 space-y-4 shadow-xl h-screen sticky top-0 z-20 rounded-r-2xl transition-all duration-300 ease-in-out`}
     >
-      {/* Toggle Button */}
-      <div
-        className={`flex ${
-          isCollapsed ? "justify-center" : "justify-end"
-        } mb-4`}
-      >
+      <div className={`flex ${isCollapsed ? "justify-center" : "justify-end"} mb-4`}>
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
           className="p-1.5 rounded-full text-indigo-300 bg-gray-900/50 hover:text-white hover:bg-indigo-600 border border-transparent hover:border-white/20 transition duration-300"
@@ -372,7 +416,6 @@ export default function Sidebar() {
 
           return (
             <div key={item.name} className="w-full">
-              {/* MAIN BUTTON */}
               <div className="relative group w-full">
                 <button
                   onClick={() => handleItemClick(item)}
@@ -386,11 +429,7 @@ export default function Sidebar() {
                       : "text-gray-200 hover:bg-indigo-700/40 hover:text-white"
                   }`}
                 >
-                  <div
-                    className={`flex items-center ${
-                      isCollapsed ? "justify-center" : "space-x-2"
-                    }`}
-                  >
+                  <div className={`flex items-center ${isCollapsed ? "justify-center" : "space-x-2"}`}>
                     <Icon size={isCollapsed ? 28 : 18} />
                     {!isCollapsed && (
                       <span className="truncate">
@@ -403,30 +442,11 @@ export default function Sidebar() {
                   </div>
                   {showArrow && (
                     <span>
-                      {item.name === "Dashboard" &&
-                        (openDashboard ? (
-                          <ChevronUp size={18} />
-                        ) : (
-                          <ChevronDown size={18} />
-                        ))}
-                      {item.name === "Performance Management" &&
-                        (openPerformance ? (
-                          <ChevronUp size={18} />
-                        ) : (
-                          <ChevronDown size={18} />
-                        ))}
-                      {item.name === "Payroll Setup" &&
-                        (openPayroll ? (
-                          <ChevronUp size={18} />
-                        ) : (
-                          <ChevronDown size={18} />
-                        ))}
-                      {item.name === "Attendance Management" &&
-                        (openAttendance ? (
-                          <ChevronUp size={18} />
-                        ) : (
-                          <ChevronDown size={18} />
-                        ))}
+                      {item.name === "Dashboard" && (openDashboard ? <ChevronUp size={18} /> : <ChevronDown size={18} />)}
+                      {item.name === "Performance Management" && (openPerformance ? <ChevronUp size={18} /> : <ChevronDown size={18} />)}
+                      {item.name === "Payroll Setup" && (openPayroll ? <ChevronUp size={18} /> : <ChevronDown size={18} />)}
+                      {item.name === "Attendance Management" && (openAttendance ? <ChevronUp size={18} /> : <ChevronDown size={18} />)}
+                      {item.name === "Leave Management" && (openLeave ? <ChevronUp size={18} /> : <ChevronDown size={18} />)}
                     </span>
                   )}
                 </button>
@@ -451,19 +471,10 @@ export default function Sidebar() {
                           : "text-gray-300 hover:text-white hover:bg-white/10"
                       }`}
                     >
-                      <ShieldCheck
-                        size={18}
-                        className={
-                          activeItem === "dashboard"
-                            ? "text-white"
-                            : "text-indigo-400"
-                        }
-                      />
+                      <ShieldCheck size={18} className={activeItem === "dashboard" ? "text-white" : "text-indigo-400"} />
                       <span className="ml-3">Admin Panel</span>
                     </button>
                   )}
-
-                  {/* HR Panel with New Sub-categories */}
                   {dashboardPermissions.hr && (
                     <div className="space-y-1">
                       <button
@@ -472,68 +483,38 @@ export default function Sidebar() {
                           handleItemClick(item, "hrdashboard");
                         }}
                         className={`w-full flex items-center justify-between text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
-                          activeItem === "hrdashboard"
-                            ? "bg-indigo-600 text-white shadow-md"
-                            : "text-gray-300 hover:text-white hover:bg-white/10"
+                          activeItem === "hrdashboard" ? "bg-indigo-600 text-white shadow-md" : "text-gray-300 hover:text-white hover:bg-white/10"
                         }`}
                       >
                         <div className="flex items-center">
-                          <Users
-                            size={18}
-                            className={
-                              activeItem === "hrdashboard"
-                                ? "text-white"
-                                : "text-indigo-400"
-                            }
-                          />
+                          <Users size={18} className={activeItem === "hrdashboard" ? "text-white" : "text-indigo-400"} />
                           <span className="ml-3">HR Panel</span>
                         </div>
                         {openHRSubmenu ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                       </button>
-
-                      {/* ✅ HR SUBCATEGORIES: Attendance, Leave, Payroll */}
                       {openHRSubmenu && (
                         <div className="ml-6 space-y-1 border-l border-white/10 pl-4 py-1">
-                          <button
-                            onClick={() => handleItemClick(item, "hrdashboard")}
-                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
-                          >
+                          <button onClick={() => handleItemClick(item, "hrdashboard")} className={`w-full flex items-center text-[12px] py-1.5 rounded-lg transition-all ${pathname.startsWith("/main/hrdashboard") ? "bg-indigo-600 text-white font-semibold shadow-md" : "text-gray-400 hover:text-white hover:bg-white/10"}`}>
                             <Clock size={14} className="mr-2" /> Attendance
                           </button>
-                          <button
-                            onClick={() => handleItemClick(item, "hrdashboard")}
-                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
-                          >
+                          <button onClick={() => handleItemClick(item, "hrdashboard")} className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors">
                             <CalendarDays size={14} className="mr-2" /> Leave
                           </button>
-                          <button
-                            onClick={() => handleItemClick(item, "hrdashboard")}
-                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
-                          >
+                          <button onClick={() => handleItemClick(item, "hrdashboard")} className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors">
                             <Wallet size={14} className="mr-2" /> Payroll
                           </button>
                         </div>
                       )}
                     </div>
                   )}
-
                   {dashboardPermissions.employee && (
                     <button
                       onClick={() => handleItemClick(item, "userdashboard")}
                       className={`w-full flex items-center text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
-                        activeItem === "userdashboard"
-                          ? "bg-indigo-600 text-white shadow-md"
-                          : "text-gray-300 hover:text-white hover:bg-white/10"
+                        activeItem === "userdashboard" ? "bg-indigo-600 text-white shadow-md" : "text-gray-300 hover:text-white hover:bg-white/10"
                       }`}
                     >
-                      <User
-                        size={18}
-                        className={
-                          activeItem === "userdashboard"
-                            ? "text-white"
-                            : "text-indigo-400"
-                        }
-                      />
+                      <User size={18} className={activeItem === "userdashboard" ? "text-white" : "text-indigo-400"} />
                       <span className="ml-3">Employee Panel</span>
                     </button>
                   )}
@@ -541,51 +522,22 @@ export default function Sidebar() {
               )}
 
               {/* PERFORMANCE SUBMENU */}
-              {item.name === "Performance Management" &&
-                openPerformance &&
-                !isCollapsed && (
+              {item.name === "Performance Management" && openPerformance && !isCollapsed && (
                   <div className="ml-7 mt-2 space-y-2 border-l border-white/20 pl-4">
                     {performanceButtonPermissions.evaluation && (
-                      <button
-                        onClick={() =>
-                          handleItemClick(item, "weeklyevaluation")
-                        }
-                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                          activeItem === "weeklyevaluation"
-                            ? "bg-indigo-600 text-white"
-                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                        }`}
-                      >
+                      <button onClick={() => handleItemClick(item, "weeklyevaluation")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "weeklyevaluation" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
                         <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
                         <span className="ml-2">Performance Evaluation</span>
                       </button>
                     )}
                     {performanceButtonPermissions.goal && (
-                      <button
-                        onClick={() =>
-                          handleItemClick(item, "EvaluationPrograms")
-                        }
-                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                          activeItem === "EvaluationPrograms"
-                            ? "bg-indigo-600 text-white"
-                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                        }`}
-                      >
+                      <button onClick={() => handleItemClick(item, "EvaluationPrograms")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "EvaluationPrograms" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
                         <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
                         <span className="ml-2">Goal Setting</span>
                       </button>
                     )}
                     {performanceButtonPermissions.report && (
-                      <button
-                        onClick={() =>
-                          handleItemClick(item, "performancereports")
-                        }
-                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                          activeItem === "performancereports"
-                            ? "bg-indigo-600 text-white"
-                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                        }`}
-                      >
+                      <button onClick={() => handleItemClick(item, "performancereports")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "performancereports" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
                         <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
                         <span className="ml-2">Report</span>
                       </button>
@@ -597,27 +549,13 @@ export default function Sidebar() {
               {item.name === "Payroll Setup" && openPayroll && !isCollapsed && (
                 <div className="ml-7 mt-2 space-y-2 border-l border-white/20 pl-4">
                   {payrollButtonPermissions.setSalary && (
-                    <button
-                      onClick={() => handleItemClick(item, "setsalary")}
-                      className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                        activeItem === "setsalary"
-                          ? "bg-indigo-600 text-white"
-                          : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                      }`}
-                    >
+                    <button onClick={() => handleItemClick(item, "setsalary")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "setsalary" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
                       <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
                       <span className="ml-2">Set Salary</span>
                     </button>
                   )}
                   {payrollButtonPermissions.viewSalary && (
-                    <button
-                      onClick={() => handleItemClick(item, "Payslip")}
-                      className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                        activeItem === "Payslip"
-                          ? "bg-indigo-600 text-white"
-                          : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                      }`}
-                    >
+                    <button onClick={() => handleItemClick(item, "Payslip")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "Payslip" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
                       <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
                       <span className="ml-2">Payslips</span>
                     </button>
@@ -626,22 +564,33 @@ export default function Sidebar() {
               )}
 
               {/* ATTENDANCE SUBMENU */}
-              {item.name === "Attendance Management" &&
-                openAttendance &&
-                !isCollapsed && (
+              {item.name === "Attendance Management" && openAttendance && !isCollapsed && (
                   <div className="ml-7 mt-2 space-y-2 border-l border-white/20 pl-4">
                     {attendancePermissions.timeSheet && (
-                      <button
-                        onClick={() => handleItemClick(item, "timesheet")}
-                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                          activeItem === "timesheet"
-                            ? "bg-indigo-600 text-white"
-                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                        }`}
-                      >
+                      <button onClick={() => handleItemClick(item, "timesheet")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "timesheet" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
                         <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
                         <span className="ml-2">Time Sheet</span>
                       </button>
+                    )}
+                  </div>
+                )}
+
+              {/* ✅ LEAVE MANAGEMENT SUBMENU */}
+              {item.name === "Leave Management" && openLeave && !isCollapsed && (
+                  <div className="ml-7 mt-2 space-y-2 border-l border-white/20 pl-4">
+                    {leavePermissions.leaves && (
+                      <>
+                        <button onClick={() => handleItemClick(item, "Leaves")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "Leaves" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
+                          <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                          <span className="ml-2">Leaves</span>
+                        </button>
+
+                        {/* ✅ Sub-menu for Leave Policy */}
+                        <button onClick={() => handleItemClick(item, "LeavePolicy")} className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${activeItem === "LeavePolicy" ? "bg-indigo-600 text-white" : "text-gray-300 hover:text-white hover:bg-indigo-600/30"}`}>
+                          <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                          <span className="ml-2">Leave Policy</span>
+                        </button>
+                      </>
                     )}
                   </div>
                 )}

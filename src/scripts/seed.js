@@ -23,10 +23,6 @@ async function seed() {
   // Create roles
   const roles = await Role.insertMany([
     { name: "Super Admin", description: "Super Admin" },
-    // { name: "Management", description: "Management" },
-    // { name: "HR", description: "HR" },
-    // { name: "Staff", description: "Team" },
-    // { name: "Temp Staff", description: "Temp Team" },
   ]);
 
   const roleMap = {};
@@ -99,7 +95,9 @@ async function seed() {
     { name: "Performance Management", description: "Generate and view detailed reports." },
     { name: "Payroll Setup", description: "Generate and view detailed Payroll." },
     { name: "Attendance Management", description: "Create and view detailed Attendance." },
+    { name: "Leave Management", description: "Manage detailed of the Leave." },
     { name: "Assets Management", description: "Manage and track company assets." },
+    
   ]);
 
   // ✅ Create default access for Super Admin (full access to all forms)
