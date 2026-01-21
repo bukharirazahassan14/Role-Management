@@ -352,19 +352,19 @@ export default function PayrollList() {
         {[
           {
             icon: <Calendar size={28} />,
-            label: "Total Invoices",
+            label: "Total Payslips",
             value: invoices.length,
           },
           {
             icon: <DollarSign size={28} />,
-            label: "Total Paid",
+            label: "Paid Amount",
             value: formatAmount(
               invoices.reduce((acc, i) => acc + (i.netAmount || 0), 0)
             ),
           },
           {
             icon: <BarChart3 size={28} />,
-            label: "Average Payroll",
+            label: "Average Salary",
             value: formatAmount(
               invoices.reduce((acc, i) => acc + (i.netAmount || 0), 0) /
                 (invoices.length || 1)

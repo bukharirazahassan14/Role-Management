@@ -73,9 +73,9 @@ const SummaryStats = ({ payrolls }) => {
         </div>
       ))}
 
-      <div className="relative group overflow-hidden bg-white rounded-2xl p-5 border-2 border-indigo-100 shadow-lg shadow-indigo-100/50 transition-all duration-300 hover:scale-[1.02] hover:border-indigo-300">
-        <div className="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50/50 blur-2xl rounded-full" />
-        <div className="relative z-10 flex flex-col h-full justify-between">
+      {/* FIXED: Removed relative z-10 to prevent overlap with header during scroll */}
+      <div className="group overflow-hidden bg-white rounded-2xl p-5 border-2 border-indigo-100 shadow-lg shadow-indigo-100/50 transition-all duration-300 hover:scale-[1.02] hover:border-indigo-300">
+        <div className="relative flex flex-col h-full justify-between">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 rounded-lg bg-indigo-600 shadow-lg shadow-indigo-200">
               <Wallet className="w-5 h-5 text-white" />
@@ -288,7 +288,6 @@ export default function PayrollUsersUI() {
 
   return (
     <div className="p-8 bg-gray-50 min-h-screen font-sans pointer-default-container">
-      {/* CSS Block to control cursor globally except for inputs */}
       <style jsx global>{`
         .pointer-default-container, 
         .pointer-default-container button, 
@@ -343,6 +342,7 @@ export default function PayrollUsersUI() {
                 </div>
 
                 <div className="px-6 mb-4 z-10">
+                  {/* Card logic maintained */}
                   <div className="bg-gradient-to-b from-gray-950/90 to-indigo-800/90 backdrop-blur-sm border border-white/50 text-white/90 p-4 rounded-xl shadow-xl flex flex-col items-start transition-all duration-300">
                     <div className="flex items-center gap-2 mb-1">
                       <Wallet className="w-4 h-4 text-white/80" />
