@@ -666,7 +666,7 @@ export default function Sidebar() {
                       }`}
                     >
                       <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
-                      <span className="ml-2">Set Salary</span>
+                      <span className="ml-2">Salary Setup</span>
                     </button>
                   )}
                   {payrollButtonPermissions.viewSalary && (

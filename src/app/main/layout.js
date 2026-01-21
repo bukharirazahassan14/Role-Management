@@ -50,6 +50,8 @@ export default function MainLayout({ children }) {
     ? "Time Sheet"
     : pathname.includes("/UserProfile")
     ? "Profile"
+    : pathname.includes("/LeavePolicy")
+    ? "Leave Policy"
     
     : "";
 
