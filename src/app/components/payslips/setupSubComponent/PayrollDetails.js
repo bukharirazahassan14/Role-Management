@@ -185,7 +185,7 @@ export const YearMonthSelector = ({ year, setYear, month, setMonth }) => {
           </label>
 
           {/* MODERN MONTH BUTTONS */}
-          <div className="grid grid-cols-6 gap-2">
+          <div className="grid grid-cols-6 gap-2 cursor-pointer">
             {monthList.map((m, idx) => (
               <button
                 key={m}
@@ -298,8 +298,8 @@ export const PayrollDetails = ({
       {/* ===== TOAST RENDER ===== */}
       {toast.visible && <Toast message={toast.message} visible={toast.visible} />}
 
-      <div className="sticky top-0 z-10 p-6 bg-white border-b shadow-sm">
-        <h1 className="text-3xl font-extrabold text-gray-900">
+      <div className="sticky top-0 z-10 p-6 bg-white border-b shadow-sm cursor-default select-none">
+        <h1 className="text-3xl font-extrabold text-gray-900 cursor-default">
           💰 Payroll Setup
         </h1>
       </div>
@@ -338,10 +338,10 @@ export const PayrollDetails = ({
                   <User className="h-8 w-8" />
                 </div>
                 <div>
-                  <h3 className="text-3xl font-bold">
+                  <h3 className="text-3xl font-bold cursor-pointer">
                     {selectedEmployee.name}
                   </h3>
-                  <p className="text-md opacity-80">{selectedEmployee.title}</p>
+                  <p className="text-md opacity-80 cursor-pointer">{selectedEmployee.title}</p>
                 </div>
               </div>
             </div>
@@ -359,27 +359,27 @@ export const PayrollDetails = ({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="p-6 rounded-xl bg-green-50 border-l-4 border-green-500 shadow-md hover:shadow-lg transition-shadow">
                   <p className="text-sm text-green-700 mb-2 flex items-center">
-                    <CheckCircle className="w-4 h-4 mr-2" /> Total Allowances
+                    <CheckCircle className="w-4 h-4 mr-2 cursor-default select-none" /> Total Allowances
                   </p>
-                  <p className="text-2xl font-bold text-gray-800">
+                  <p className="text-2xl font-bold text-gray-800 cursor-default select-none">
                     Rs. {formatPKR(payrollSummary.totalAllowance)}
                   </p>
                 </div>
 
                 <div className="p-6 rounded-xl bg-red-50 border-l-4 border-red-500 shadow-md hover:shadow-lg transition-shadow">
                   <p className="text-sm text-red-700 mb-2 flex items-center">
-                    <MinusCircle className="w-4 h-4 mr-2" /> Total Deductions
+                    <MinusCircle className="w-4 h-4 mr-2 cursor-default select-none" /> Total Deductions
                   </p>
-                  <p className="text-2xl font-bold text-gray-800">
+                  <p className="text-2xl font-bold text-gray-800 cursor-default select-none">
                     Rs. {formatPKR(payrollSummary.totalDeduction)}
                   </p>
                 </div>
 
                 <div className="p-6 rounded-xl bg-indigo-50 border-l-4 border-indigo-600 shadow-md hover:shadow-lg transition-shadow">
                   <p className="text-sm text-indigo-700 mb-2 flex items-center">
-                    <Gauge className="w-4 h-4 mr-2" /> Net Monthly Pay
+                    <Gauge className="w-4 h-4 mr-2 cursor-default select-none" /> Net Monthly Pay
                   </p>
-                  <p className="text-2xl font-extrabold text-indigo-800">
+                  <p className="text-2xl font-extrabold text-indigo-800 cursor-default select-none">
                     Rs. {formatPKR(payrollSummary.netPay)}
                   </p>
                 </div>
@@ -389,7 +389,7 @@ export const PayrollDetails = ({
             {/* BASIC SALARY */}
             <div className="bg-white p-6 rounded-xl shadow-lg border border-gray-200 hover:shadow-xl transition-shadow">
               <h4 className="text-lg font-semibold text-gray-800 mb-4 border-b pb-3 flex items-center">
-                <DollarSign className="w-5 h-5 mr-2 text-indigo-500" /> Basic
+                <DollarSign className="w-5 h-5 mr-2 text-indigo-500 cursor-default select-none" /> Basic
                 Salary
               </h4>
               <input

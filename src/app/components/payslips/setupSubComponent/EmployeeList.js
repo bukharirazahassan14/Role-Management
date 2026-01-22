@@ -64,16 +64,16 @@ export const EmployeeList = ({
     <div className="w-full md:w-[400px] flex flex-col p-6 bg-gray-50 rounded-2xl shadow-inner border border-gray-100">
       {/* Header */}
       <div className="mb-6 p-2">
-        <h2 className="text-3xl font-extrabold text-gray-900 mb-2">
+        <h2 className="text-3xl font-extrabold text-gray-900 mb-2 cursor-default select-none">
           👥 Employees
         </h2>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-gray-500 cursor-default select-none">
           Select a profile to configure payroll settings.
         </p>
       </div>
 
       {/* Employee List */}
-      <div className="flex-1 overflow-y-auto space-y-3 p-2">
+      <div className="flex-1 overflow-y-auto space-y-3 p-2 cursor-pointer ">
         {isLoadingList && (
           <div className="flex justify-center py-8">
             <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />

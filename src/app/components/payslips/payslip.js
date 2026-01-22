@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Download,
   Search,
@@ -9,6 +9,9 @@ import {
   BarChart3,
   ChevronDown,
   ChevronUp,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   PDFDownloadLink,
@@ -18,6 +21,12 @@ import {
   Text,
   StyleSheet,
 } from "@react-pdf/renderer";
+
+// Define months outside the component to avoid useEffect dependency issues
+const months = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 // -------------------- PDF Styles --------------------
 const createStyles = () =>
@@ -115,6 +124,7 @@ const createStyles = () =>
 // -------------------- PDF DOC --------------------
 const PayslipPDF = ({ payslip, formatAmount }) => {
   const styles = createStyles();
+  if (!payslip) return null;
 
   const renderPDFListItem = (item, isDeduction, key) => (
     <View style={styles.listItem} key={key}>
@@ -162,7 +172,6 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
               <Text style={styles.title}>{payslip.dept}</Text>
             </View>
             <View style={{ flexDirection: "column", marginTop: 4 }}>
-              {/* Paid Period */}
               <View style={{ flexDirection: "row" }}>
                 <Text style={[styles.periodLabel, { width: 65 }]}>
                   Paid Period:
@@ -170,7 +179,6 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
                 <Text style={styles.period}>{payslip.period}</Text>
               </View>
 
-              {/* Joining Date */}
               <View style={{ flexDirection: "row", marginTop: 2 }}>
                 <Text style={[styles.periodLabel, { width: 65 }]}>
                   Joining Date:
@@ -247,8 +255,7 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
             </View>
           </View>
 
-          {/* SIGNATURES SECTION */}
-          <View
+          <div
             style={{
               flexDirection: "row",
               justifyContent: "space-between",
@@ -267,7 +274,7 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
                 Employee Signature
               </Text>
             </View>
-          </View>
+          </div>
         </View>
       </Page>
     </Document>
@@ -283,25 +290,21 @@ export default function PayrollList() {
   const [expandedRows, setExpandedRows] = useState({});
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [userRole, setUserRole] = useState("");
+  const [isClient, setIsClient] = useState(false); 
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 7;
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const toggleRow = (idx) =>
     setExpandedRows({ ...expandedRows, [idx]: !expandedRows[idx] });
 
   const yearOptions = Array.from({ length: 10 }, (_, i) => currentYear - i);
-  const months = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
 
   const formatAmount = (amount) => {
     const safeAmount = isFinite(amount) ? amount : 0;
@@ -311,43 +314,68 @@ export default function PayrollList() {
     });
   };
 
-  useEffect(() => {
-    const months = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-    
-    async function fetchInvoices() {
-      setLoading(true);
-      try {
-        const monthIndex = months.indexOf(activeMonth) + 1;
-        const res = await fetch(
-          `/api/payroll/generate/invoiceshistory?year=${year}&month=${monthIndex}`
-        );
-        const data = await res.json();
-        setInvoices(data || []);
-      } catch (err) {
-        console.error("❌ Fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
+  const fetchInvoices = useCallback(async () => {
+    setLoading(true);
+    try {
+      const monthIndex = months.indexOf(activeMonth) + 1;
+      const loginID = localStorage.getItem("loginID");
+      const role = localStorage.getItem("userRole");
+      setUserRole(role);
+
+      const res = await fetch(
+        `/api/payroll/generate/invoiceshistory?year=${year}&month=${monthIndex}&loginID=${loginID}&userRole=${role}`
+      );
+      const data = await res.json();
+      setInvoices(data || []);
+      setCurrentPage(1); // Reset to first page on new fetch
+    } catch (err) {
+      console.error("❌ Fetch error:", err);
+    } finally {
+      setLoading(false);
     }
-    fetchInvoices();
   }, [year, activeMonth]);
+
+  useEffect(() => {
+    fetchInvoices();
+  }, [fetchInvoices]);
+
+  // Pagination Logic
+  const filteredInvoices = useMemo(() => {
+    return invoices
+      .filter((inv) => inv.name.toLowerCase().includes(search.toLowerCase()))
+      .filter((inv) => inv.period.startsWith(activeMonth));
+  }, [invoices, search, activeMonth]);
+
+  const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
+  const displayedInvoices = filteredInvoices.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  const handleDelete = async (invoiceId) => {
+    if (!window.confirm("Are you sure you want to delete this payslip record?")) return;
+
+    try {
+      const role = localStorage.getItem("userRole");
+      const res = await fetch(`/api/payroll/generate/invoiceshistory?id=${invoiceId}&userRole=${role}`, {
+        method: "DELETE",
+      });
+
+      if (res.ok) {
+        alert("Record deleted successfully");
+        fetchInvoices();
+      } else {
+        const err = await res.json();
+        alert(`Error: ${err.error}`);
+      }
+    } catch (err) {
+      console.error("❌ Delete error:", err);
+    }
+  };
 
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-6 md:space-y-8 text-gray-900 bg-[#f9fafb] transition-colors duration-300">
-      {/* Stats Section */}
+     {/* Stats Section */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
         {[
           {
@@ -357,24 +385,18 @@ export default function PayrollList() {
           },
           {
             icon: <DollarSign size={28} />,
-            label: "Paid Amount",
+            label: "Salary Credited",
             value: formatAmount(
               invoices.reduce((acc, i) => acc + (i.netAmount || 0), 0)
             ),
           },
-          {
-            icon: <BarChart3 size={28} />,
-            label: "Average Salary",
-            value: formatAmount(
-              invoices.reduce((acc, i) => acc + (i.netAmount || 0), 0) /
-                (invoices.length || 1)
-            ),
-          },
+          
         ].map((card, idx) => (
           <div
             key={idx}
             className="rounded-xl bg-white p-4 sm:p-6 md:p-6 border border-gray-100 shadow-sm flex items-center gap-3 md:gap-4 
-              transition transform duration-200 ease-in-out hover:scale-105 hover:shadow-lg hover:-translate-y-1"
+              transition transform duration-200 ease-in-out hover:scale-105 hover:shadow-lg hover:-translate-y-1 
+              cursor-default select-none" 
           >
             <div className="p-2 sm:p-3 md:p-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-center transition-transform duration-300 hover:-translate-y-1 hover:rotate-3">
               {card.icon}
@@ -383,7 +405,7 @@ export default function PayrollList() {
               <p className="text-xs sm:text-sm md:text-sm text-gray-500">
                 {card.label}
               </p>
-              <p className="text-xl sm:text-2xl md:text-3xl font-semibold mt-1 tracking-tight">
+              <p className="text-xl sm:text-2xl md:text-3xl font-semibold mt-1 tracking-tight text-gray-800">
                 {card.value}
               </p>
             </div>
@@ -396,7 +418,7 @@ export default function PayrollList() {
         <select
           value={year}
           onChange={(e) => setYear(parseInt(e.target.value))}
-          className="px-3 sm:px-4 py-1 sm:py-2 rounded-lg border border-gray-300 bg-white text-gray-900 shadow-sm text-sm sm:text-base"
+          className="px-3 sm:px-4 py-1 sm:py-2 rounded-lg border border-gray-300 bg-white text-gray-900 shadow-sm text-sm sm:text-base cursor-pointer"
         >
           {yearOptions.map((y) => (
             <option key={y} value={y}>
@@ -409,8 +431,11 @@ export default function PayrollList() {
           {months.map((m, i) => (
             <button
               key={i}
-              onClick={() => setActiveMonth(m)}
-              className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out ${
+              onClick={() => {
+                setActiveMonth(m);
+                setCurrentPage(1); // Reset page on month change
+              }}
+              className={`cursor-pointer px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out ${
                 activeMonth === m
                   ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg scale-105 animate-pulse"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:scale-105 hover:shadow-md"
@@ -429,19 +454,21 @@ export default function PayrollList() {
           <input
             placeholder="Search..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 shadow-sm placeholder-gray-500 w-full sm:w-auto text-sm sm:text-base"
+            onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(1); // Reset page on search
+            }}
+            className="pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 shadow-sm placeholder-gray-500 w-full sm:w-auto text-sm sm:text-base cursor-text"
           />
         </div>
       </div>
 
       {/* Table Section */}
-      <div className="bg-white p-4 sm:p-6 rounded-xl border border-gray-100 shadow-sm">
-        {/* Desktop Table */}
+      <div className="bg-white p-4 sm:p-6 rounded-xl border border-gray-100 shadow-sm ">
         <div className="hidden md:block">
           <table className="w-full table-fixed">
             <thead>
-              <tr className="text-xs sm:text-sm md:text-sm text-gray-400 border-b border-gray-200">
+              <tr className="text-xs sm:text-sm md:text-sm text-gray-400 border-b border-gray-200 cursor-default select-none">
                 <th className="text-left py-2 sm:py-3 w-1/5">Employee</th>
                 <th className="text-left py-2 sm:py-3 w-1/6">Period</th>
                 <th className="text-left py-2 sm:py-3 w-1/6">Basic Salary</th>
@@ -450,24 +477,19 @@ export default function PayrollList() {
                 <th className="text-left py-2 sm:py-3 w-1/6">Deductions</th>
                 <th className="text-left py-2 sm:py-3 w-1/6">Net Pay</th>
                 <th className="text-left py-2 sm:py-3 w-1/6">Status</th>
-                <th className="w-10"></th>
+                <th className="w-16"></th>
               </tr>
             </thead>
             <tbody>
-              {invoices
-                .filter((inv) =>
-                  inv.name.toLowerCase().includes(search.toLowerCase())
-                )
-                .filter((inv) => inv.period.startsWith(activeMonth))
-                .map((inv, idx) => (
+              {displayedInvoices.map((inv) => (
                   <tr
-                    key={idx}
-                    className="border-b last:border-0 border-gray-100 transition-all duration-300 transform hover:scale-[1.01] hover:shadow-md hover:rounded-xl hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 text-sm sm:text-base"
+                    key={inv.id}
+                    className="border-b last:border-0 border-gray-100 transition-all duration-300 transform hover:scale-[1.01] hover:shadow-md hover:rounded-xl hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 text-sm sm:text-base cursor-default select-none"
                   >
                     <td className="py-2 sm:py-4 flex items-center gap-2 sm:gap-3 whitespace-normal">
                       <div className="w-8 sm:w-10 h-8 sm:h-10 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full flex items-center justify-center font-semibold transition transform duration-300 ease-in-out hover:scale-110 hover:shadow-lg hover:from-indigo-500 hover:to-purple-700">
                         {inv.name.split(" ")[0][0]}
-                        {inv.name.split(" ")[1][0]}
+                        {inv.name.split(" ")[1]?.[0] || ""}
                       </div>
                       <div className="break-words">
                         <p className="font-medium text-gray-900 text-xs sm:text-sm md:text-sm">
@@ -497,21 +519,34 @@ export default function PayrollList() {
                       </span>
                     </td>
                     <td className="text-right">
-                      <PDFDownloadLink
-                        document={
-                          <PayslipPDF
-                            payslip={inv}
-                            formatAmount={formatAmount}
-                          />
-                        }
-                        fileName={`${inv.name}-Payslip.pdf`}
-                      >
-                        {({ loading }) => (
-                          <button className="text-indigo-600 hover:text-indigo-800 transition transform duration-200 hover:scale-110 hover:-translate-y-1">
-                            <Download size={20} />
+                      <div className="flex items-center justify-end gap-4"> 
+                        {isClient && (
+                          <PDFDownloadLink
+                            document={
+                              <PayslipPDF
+                                payslip={inv}
+                                formatAmount={formatAmount}
+                              />
+                            }
+                            fileName={`${inv.name}-Payslip.pdf`}
+                          >
+                            {({ loading }) => (
+                              <button className="text-indigo-600 hover:text-indigo-800 transition transform duration-200 hover:scale-110 hover:-translate-y-1 cursor-pointer">
+                                <Download size={18} />
+                              </button>
+                            )}
+                          </PDFDownloadLink>
+                        )}
+
+                        {userRole === "Super Admin" && (
+                          <button
+                            onClick={() => handleDelete(inv.id)}
+                            className="text-red-500 hover:text-red-700 transition transform duration-200 hover:scale-110 cursor-pointer"
+                          >
+                            <Trash2 size={18} />
                           </button>
                         )}
-                      </PDFDownloadLink>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -519,16 +554,11 @@ export default function PayrollList() {
           </table>
         </div>
 
-        {/* Mobile Table */}
+        {/* Mobile View with Pagination Applied */}
         <div className="md:hidden flex flex-col gap-4">
-          {invoices
-            .filter((inv) =>
-              inv.name.toLowerCase().includes(search.toLowerCase())
-            )
-            .filter((inv) => inv.period.startsWith(activeMonth))
-            .map((inv, idx) => (
+          {displayedInvoices.map((inv, idx) => (
               <div
-                key={idx}
+                key={inv.id}
                 className="bg-white border border-gray-100 rounded-xl shadow-sm p-3 flex flex-col gap-2 transition hover:shadow-md"
               >
                 <div
@@ -536,9 +566,9 @@ export default function PayrollList() {
                   onClick={() => toggleRow(idx)}
                 >
                   <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full flex items-center justify-center font-semibold transition transform duration-300 hover:scale-110 hover:shadow-lg hover:from-indigo-500 hover:to-purple-700">
+                    <div className="w-10 h-10 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full flex items-center justify-center font-semibold">
                       {inv.name.split(" ")[0][0]}
-                      {inv.name.split(" ")[1][0]}
+                      {inv.name.split(" ")[1]?.[0] || ""}
                     </div>
                     <div className="break-words">
                       <p className="font-medium text-gray-900">{inv.name}</p>
@@ -554,52 +584,31 @@ export default function PayrollList() {
                 </div>
                 {expandedRows[idx] && (
                   <div className="mt-2 space-y-1 text-sm text-gray-700">
-                    <p>
-                      <span className="font-medium">Period:</span> {inv.period}
-                    </p>
-                    <p>
-                      <span className="font-medium">Basic Salary:</span>{" "}
-                      {formatAmount(inv.basicSalary)}
-                    </p>
-                    <p>
-                      <span className="font-medium">Allowances:</span>{" "}
-                      {formatAmount(inv.totalAllowances)}
-                    </p>
-                    <p>
-                      <span className="font-medium">Gross:</span>{" "}
-                      {formatAmount(inv.grossSalary)}
-                    </p>
-                    <p>
-                      <span className="font-medium text-red-500">
-                        Deductions:
-                      </span>{" "}
-                      {formatAmount(inv.totalDeductions)}
-                    </p>
-                    <p>
-                      <span className="font-medium">Net Pay:</span>{" "}
-                      {formatAmount(inv.netAmount)}
-                    </p>
-                    <p>
-                      <span className="font-medium bg-green-100 text-green-700 px-2 py-1 rounded-full">
-                        {inv.status}
-                      </span>
-                    </p>
-                    <div className="text-right mt-1">
-                      <PDFDownloadLink
-                        document={
-                          <PayslipPDF
-                            payslip={inv}
-                            formatAmount={formatAmount}
-                          />
-                        }
-                        fileName={`${inv.name}-Payslip.pdf`}
-                      >
-                        {({ loading }) => (
-                          <button className="text-indigo-600 hover:text-indigo-800 transition transform duration-200 hover:scale-110">
-                            <Download size={20} />
-                          </button>
-                        )}
-                      </PDFDownloadLink>
+                    <p><span className="font-medium">Period:</span> {inv.period}</p>
+                    <p><span className="font-medium">Basic Salary:</span> {formatAmount(inv.basicSalary)}</p>
+                    <p><span className="font-medium">Allowances:</span> {formatAmount(inv.totalAllowances)}</p>
+                    <p><span className="font-medium">Gross:</span> {formatAmount(inv.grossSalary)}</p>
+                    <p><span className="font-medium text-red-500">Deductions:</span> {formatAmount(inv.totalDeductions)}</p>
+                    <p><span className="font-medium">Net Pay:</span> {formatAmount(inv.netAmount)}</p>
+                    <p><span className="font-medium bg-green-100 text-green-700 px-2 py-1 rounded-full">{inv.status}</span></p>
+                    <div className="flex justify-end gap-6 mt-1"> 
+                      {isClient && (
+                        <PDFDownloadLink
+                          document={<PayslipPDF payslip={inv} formatAmount={formatAmount} />}
+                          fileName={`${inv.name}-Payslip.pdf`}
+                        >
+                          {() => (
+                            <button className="text-indigo-600">
+                              <Download size={20} />
+                            </button>
+                          )}
+                        </PDFDownloadLink>
+                      )}
+                      {userRole === "Super Admin" && (
+                        <button onClick={() => handleDelete(inv.id)} className="text-red-500">
+                          <Trash2 size={20} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -607,9 +616,52 @@ export default function PayrollList() {
             ))}
         </div>
 
-        <p className="text-xs sm:text-sm text-gray-500 mt-4">
-          Showing {invoices.length} invoices
-        </p>
+        {/* PAGINATION CONTROLS */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 pt-4 border-t border-gray-100">
+          <p className="text-xs sm:text-sm text-gray-500">
+            Showing <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> to{" "}
+            <span className="font-medium">
+              {Math.min(currentPage * itemsPerPage, filteredInvoices.length)}
+            </span>{" "}
+            of <span className="font-medium">{filteredInvoices.length}</span> invoices
+          </p>
+
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((prev) => prev - 1)}
+                className="p-2 rounded-lg border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
+                      currentPage === page
+                        ? "bg-indigo-600 text-white"
+                        : "hover:bg-gray-100 text-gray-600"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((prev) => prev + 1)}
+                className="p-2 rounded-lg border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

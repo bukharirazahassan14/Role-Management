@@ -175,7 +175,7 @@ export default function Generate() {
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
-          className="p-2 border border-gray-200 rounded-md text-gray-800 font-medium bg-white w-full sm:w-36 md:w-48 lg:w-56 hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+          className="p-2 border border-gray-200 rounded-md text-gray-800 font-medium bg-white w-full sm:w-36 md:w-48 lg:w-56 hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-400 cursor-pointer"
         >
           {yearOptions.map((y) => (
             <option key={y} value={y}>{y}</option>
@@ -187,7 +187,7 @@ export default function Generate() {
             <button
               key={m}
               onClick={() => setMonth(m)}
-              className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out ${
+              className={`cursor-pointer px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out ${
                 month === m
                   ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg scale-105 animate-pulse"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:scale-105 hover:shadow-md"
@@ -199,10 +199,10 @@ export default function Generate() {
         </div>
 
         <div className="flex items-center gap-4">
-          <button onClick={handleSelectAll} className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+          <button onClick={handleSelectAll} className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer">
             Select All
           </button>
-          <button onClick={handleDeselectAll} className="text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">
+          <button onClick={handleDeselectAll} className="text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors cursor-pointer">
             Deselect All
           </button>
           <button
@@ -210,7 +210,7 @@ export default function Generate() {
             disabled={selectedIds.length === 0 || loading}
             className={`px-4 py-2 text-white font-semibold rounded-md transition-colors flex items-center justify-center gap-2 
               ${loading ? "bg-indigo-400 cursor-not-allowed" : "bg-indigo-600 hover:bg-indigo-700"} 
-              disabled:bg-indigo-300 shadow`}
+              disabled:bg-indigo-300 shadow cursor-pointer`}
           >
             {loading ? (
               <><Loader2 className="animate-spin h-5 w-5" /> Processing...</>

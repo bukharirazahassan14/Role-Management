@@ -3,14 +3,16 @@
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
 
+// --- GET Method (Existing with slight ID fix) ---
 export async function GET(req) {
   try {
     await connectToDB();
 
-    // Get year + month from query parameters
     const { searchParams } = new URL(req.url);
     const year = parseInt(searchParams.get("year"));
     const month = parseInt(searchParams.get("month"));
+    const loginID = searchParams.get("loginID");
+    const userRole = searchParams.get("userRole");
 
     if (!year || !month) {
       return new Response(
@@ -19,16 +21,22 @@ export async function GET(req) {
       );
     }
 
-    // Aggregate payslipInvoices for the given month/year
+    let matchFilter = { year, month };
+
+    if (userRole !== "Super Admin") {
+      if (!loginID) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized: loginID missing" }),
+          { status: 401 }
+        );
+      }
+      matchFilter.userId = new mongoose.Types.ObjectId(loginID);
+    }
+
     const results = await mongoose.connection
       .collection("payslipInvoices")
       .aggregate([
-        {
-          $match: {
-            year: year,
-            month: month,
-          },
-        },
+        { $match: matchFilter },
         {
           $lookup: {
             from: "users",
@@ -38,11 +46,9 @@ export async function GET(req) {
           },
         },
         { $unwind: "$user" },
-
-        // Project output like PayrollList
         {
           $project: {
-            _id: 0,
+            id: "$_id", // Added mapping for easier deletion access
             name: { $concat: ["$user.firstName", " ", "$user.lastName"] },
             dept: "$user.jd",
             joiningDate: "$user.joiningDate",
@@ -58,14 +64,7 @@ export async function GET(req) {
                 { $toString: "$year" }
               ]
             },
-            gross: "$grossSalary",
-            deductions: "$totalDeductions",
-            net: "$netAmount",
-            status: {
-              $cond: [{ $gt: ["$netAmount", 0] }, "Paid", "Unpaid"]
-            },
-
-            // include all other fields if needed
+            status: { $cond: [{ $gt: ["$netAmount", 0] }, "Paid", "Unpaid"] },
             userId: 1,
             month: 1,
             year: 1,
@@ -77,22 +76,51 @@ export async function GET(req) {
             totalDeductions: 1,
             grossSalary: 1,
             netAmount: 1,
-            createdAt: 1,
-            updatedAt: 1
           }
         }
       ])
       .toArray();
 
-    return new Response(JSON.stringify(results), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response(JSON.stringify(results), { status: 200 });
   } catch (err) {
-    console.error("❌ API Error:", err);
+    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+  }
+}
 
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-    });
+// --- DELETE Method (New) ---
+export async function DELETE(req) {
+  try {
+    await connectToDB();
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    const userRole = searchParams.get("userRole");
+
+    // Strictly restrict deletion to Super Admin
+    if (userRole !== "Super Admin") {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized: Only Super Admin can delete records" }),
+        { status: 403 }
+      );
+    }
+
+    if (!id) {
+      return new Response(
+        JSON.stringify({ error: "Invoice ID is required" }),
+        { status: 400 }
+      );
+    }
+
+    const result = await mongoose.connection
+      .collection("payslipInvoices")
+      .deleteOne({ _id: new mongoose.Types.ObjectId(id) });
+
+    if (result.deletedCount === 0) {
+      return new Response(JSON.stringify({ error: "Record not found" }), { status: 404 });
+    }
+
+    return new Response(JSON.stringify({ message: "Record deleted successfully" }), { status: 200 });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 }
