@@ -48,7 +48,7 @@ export async function GET(req) {
         { $unwind: "$user" },
         {
           $project: {
-            id: "$_id", // Added mapping for easier deletion access
+            id: "$_id",
             name: { $concat: ["$user.firstName", " ", "$user.lastName"] },
             dept: "$user.jd",
             joiningDate: "$user.joiningDate",
@@ -64,7 +64,7 @@ export async function GET(req) {
                 { $toString: "$year" }
               ]
             },
-            status: { $cond: [{ $gt: ["$netAmount", 0] }, "Paid", "Unpaid"] },
+            status: 1, // Directly use the status field from your document (e.g., "Generated")
             userId: 1,
             month: 1,
             year: 1,
@@ -120,6 +120,33 @@ export async function DELETE(req) {
     }
 
     return new Response(JSON.stringify({ message: "Record deleted successfully" }), { status: 200 });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+  }
+}
+
+export async function PATCH(req) {
+  try {
+    await connectToDB();
+    const { id, status, userRole } = await req.json();
+
+    if (!id || !status) {
+      return new Response(JSON.stringify({ error: "Missing data" }), { status: 400 });
+    }
+
+    // Security check: Ensure roles can only set allowed statuses
+    if (userRole !== "Super Admin" && status !== "Received") {
+      return new Response(JSON.stringify({ error: "Unauthorized status change" }), { status: 403 });
+    }
+
+    const result = await mongoose.connection
+      .collection("payslipInvoices")
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(id) },
+        { $set: { status: status, updatedAt: new Date() } }
+      );
+
+    return new Response(JSON.stringify({ message: "Status updated" }), { status: 200 });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }

@@ -135,6 +135,7 @@ export async function POST(req) {
       totalDeductions,
       grossSalary,
       netAmount,
+      status:'Generated',
       createdAt: new Date(),
       updatedAt: new Date(),
     });

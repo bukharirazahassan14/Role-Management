@@ -193,7 +193,7 @@ const PayslipPDF = ({ payslips, formatCurrency, calculateTotals }) => {
                   {/* Paid Period */}
                   <View style={{ flexDirection: "row" }}>
                     <Text style={[styles.periodLabel, { width: 65 }]}>
-                      Paid Period:
+                      Salary Cycle:
                     </Text>
                     <Text style={styles.period}>{payslip.period}</Text>
                   </View>
@@ -376,7 +376,7 @@ export default function PayslipPreview({
               <div className="text-right">
                 <p className="text-sm font-medium text-gray-700">{p.period}</p>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-200 text-gray-700">
-                  Paid
+                  Generated
                 </span>
               </div>
             </div>

@@ -12,6 +12,7 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Lock,
 } from "lucide-react";
 import {
   PDFDownloadLink,
@@ -174,7 +175,7 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
             <View style={{ flexDirection: "column", marginTop: 4 }}>
               <View style={{ flexDirection: "row" }}>
                 <Text style={[styles.periodLabel, { width: 65 }]}>
-                  Paid Period:
+                  Salary Cycle:
                 </Text>
                 <Text style={styles.period}>{payslip.period}</Text>
               </View>
@@ -284,8 +285,12 @@ const PayslipPDF = ({ payslip, formatAmount }) => {
 // -------------------- PayrollList Component --------------------
 export default function PayrollList() {
   const currentYear = new Date().getFullYear();
+  // Get current month index (0-11)
+  const currentMonthIdx = new Date().getMonth();
+
   const [year, setYear] = useState(currentYear);
-  const [activeMonth, setActiveMonth] = useState("Dec");
+  // Set current month from the months array by default
+  const [activeMonth, setActiveMonth] = useState(months[currentMonthIdx]);
   const [search, setSearch] = useState("");
   const [expandedRows, setExpandedRows] = useState({});
   const [invoices, setInvoices] = useState([]);
@@ -373,6 +378,26 @@ export default function PayrollList() {
     }
   };
 
+  const handleStatusUpdate = async (invoiceId, newStatus) => {
+    try {
+      const role = localStorage.getItem("userRole");
+      const res = await fetch(`/api/payroll/generate/invoiceshistory`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: invoiceId, status: newStatus, userRole: role }),
+      });
+
+      if (res.ok) {
+        fetchInvoices();
+      } else {
+        const err = await res.json();
+        alert(err.error);
+      }
+    } catch (err) {
+      console.error("❌ Status update error:", err);
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-6 md:space-y-8 text-gray-900 bg-[#f9fafb] transition-colors duration-300">
      {/* Stats Section */}
@@ -385,7 +410,7 @@ export default function PayrollList() {
           },
           {
             icon: <DollarSign size={28} />,
-            label: "Salary Credited",
+            label: "Total Paid",
             value: formatAmount(
               invoices.reduce((acc, i) => acc + (i.netAmount || 0), 0)
             ),
@@ -514,28 +539,57 @@ export default function PayrollList() {
                       {formatAmount(inv.netAmount)}
                     </td>
                     <td>
-                      <span className="px-2 sm:px-3 py-1 rounded-full text-[10px] sm:text-xs bg-green-100 text-green-700 font-medium">
-                        {inv.status}
-                      </span>
+                      {/* --- UPDATED STATUS LOGIC --- */}
+                      <select
+                        value={inv.status}
+                        disabled={userRole !== "Super Admin" && inv.status !== "Paid"}
+                        onChange={(e) => handleStatusUpdate(inv.id, e.target.value)}
+                        className={`px-2 py-1 rounded-full text-[10px] sm:text-xs font-medium border-none focus:ring-0 ${
+                          inv.status === "Paid" ? "bg-green-100 text-green-700" : 
+                          inv.status === "Received" ? "bg-blue-100 text-blue-700" : 
+                          "bg-amber-100 text-amber-700"
+                        } ${userRole !== "Super Admin" && inv.status !== "Paid" ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
+                      >
+                        <option value={inv.status} disabled>{inv.status}</option>
+
+                        {userRole === "Super Admin" ? (
+                          <>
+                            <option value="Generated">Generated</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Received">Received</option>
+                          </>
+                        ) : (
+                          inv.status === "Paid" && <option value="Received">Received</option>
+                        )}
+                      </select>
                     </td>
                     <td className="text-right">
                       <div className="flex items-center justify-end gap-4"> 
                         {isClient && (
-                          <PDFDownloadLink
-                            document={
-                              <PayslipPDF
-                                payslip={inv}
-                                formatAmount={formatAmount}
-                              />
-                            }
-                            fileName={`${inv.name}-Payslip.pdf`}
-                          >
-                            {({ loading }) => (
-                              <button className="text-indigo-600 hover:text-indigo-800 transition transform duration-200 hover:scale-110 hover:-translate-y-1 cursor-pointer">
-                                <Download size={18} />
-                              </button>
-                            )}
-                          </PDFDownloadLink>
+                          (userRole === "Super Admin" || inv.status === "Paid" || inv.status === "Received") ? (
+                            <PDFDownloadLink
+                              document={
+                                <PayslipPDF
+                                  payslip={inv}
+                                  formatAmount={formatAmount}
+                                />
+                              }
+                              fileName={`${inv.name}-Payslip.pdf`}
+                            >
+                              {({ loading }) => (
+                                <button className="text-indigo-600 hover:text-indigo-800 transition transform duration-200 hover:scale-110 hover:-translate-y-1 cursor-pointer">
+                                  <Download size={18} />
+                                </button>
+                              )}
+                            </PDFDownloadLink>
+                          ) : (
+                            <div className="text-gray-300 cursor-not-allowed group relative">
+                              <Lock size={18} />
+                              <span className="absolute bottom-full right-0 mb-2 hidden group-hover:block bg-gray-800 text-white text-[10px] py-1 px-2 rounded whitespace-nowrap">
+                                Locked until Paid
+                              </span>
+                            </div>
+                          )
                         )}
 
                         {userRole === "Super Admin" && (
@@ -590,9 +644,32 @@ export default function PayrollList() {
                     <p><span className="font-medium">Gross:</span> {formatAmount(inv.grossSalary)}</p>
                     <p><span className="font-medium text-red-500">Deductions:</span> {formatAmount(inv.totalDeductions)}</p>
                     <p><span className="font-medium">Net Pay:</span> {formatAmount(inv.netAmount)}</p>
-                    <p><span className="font-medium bg-green-100 text-green-700 px-2 py-1 rounded-full">{inv.status}</span></p>
+                    <p>
+                       <select
+                        value={inv.status}
+                        disabled={userRole !== "Super Admin" && inv.status !== "Paid"}
+                        onChange={(e) => handleStatusUpdate(inv.id, e.target.value)}
+                        className={`px-2 py-1 rounded-full text-[10px] font-medium border-none ${
+                          inv.status === "Paid" ? "bg-green-100 text-green-700" : 
+                          inv.status === "Received" ? "bg-blue-100 text-blue-700" : 
+                          "bg-amber-100 text-amber-700"
+                        } ${userRole !== "Super Admin" && inv.status !== "Paid" ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
+                      >
+                        <option value={inv.status} disabled>{inv.status}</option>
+                        {userRole === "Super Admin" ? (
+                          <>
+                            <option value="Generated">Generated</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Received">Received</option>
+                          </>
+                        ) : (
+                          inv.status === "Paid" && <option value="Received">Received</option>
+                        )}
+                      </select>
+                    </p>
                     <div className="flex justify-end gap-6 mt-1"> 
                       {isClient && (
+                         (userRole === "Super Admin" || inv.status === "Paid" || inv.status === "Received") ? (
                         <PDFDownloadLink
                           document={<PayslipPDF payslip={inv} formatAmount={formatAmount} />}
                           fileName={`${inv.name}-Payslip.pdf`}
@@ -603,6 +680,9 @@ export default function PayrollList() {
                             </button>
                           )}
                         </PDFDownloadLink>
+                         ) : (
+                          <Lock size={20} className="text-gray-300" />
+                         )
                       )}
                       {userRole === "Super Admin" && (
                         <button onClick={() => handleDelete(inv.id)} className="text-red-500">
@@ -623,7 +703,7 @@ export default function PayrollList() {
             <span className="font-medium">
               {Math.min(currentPage * itemsPerPage, filteredInvoices.length)}
             </span>{" "}
-            of <span className="font-medium">{filteredInvoices.length}</span> invoices
+            of <span className="font-medium">{filteredInvoices.length}</span> Payslips
           </p>
 
           {totalPages > 1 && (

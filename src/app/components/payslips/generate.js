@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Loader2, ChevronDown, ChevronUp, FileText, Search, X, CheckCircle2 } from "lucide-react";
 
 import EmployeeListItem from "../payslips/generateSubcomponent/EmployeeList";
@@ -13,8 +13,11 @@ const months = [
 
 export default function Generate() {
   const currentYear = new Date().getFullYear();
+  const currentMonthIndex = new Date().getMonth(); // 0-11
+  
   const [selectedIds, setSelectedIds] = useState([]);
-  const [month, setMonth] = useState("Dec");
+  // Set default month to current month string (e.g., "Jan")
+  const [month, setMonth] = useState(months[currentMonthIndex]);
   const [year, setYear] = useState(currentYear);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -122,7 +125,7 @@ export default function Generate() {
     setGenerated(true);
     setLoading(false);
     setExpandedPayslipIds([0]);
-    setSearchQuery(""); // Clear search after generation
+    setSearchQuery(""); 
   };
 
   // --------------------- UTILITIES ---------------------
@@ -174,7 +177,14 @@ export default function Generate() {
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 p-4 rounded-xl border border-gray-100 bg-white shadow-sm space-y-4 md:space-y-0">
         <select
           value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
+          onChange={(e) => {
+            const selectedYear = Number(e.target.value);
+            setYear(selectedYear);
+            // If selecting current year and current month is ahead of allowed, reset month
+            if (selectedYear === currentYear && months.indexOf(month) > currentMonthIndex) {
+              setMonth(months[currentMonthIndex]);
+            }
+          }}
           className="p-2 border border-gray-200 rounded-md text-gray-800 font-medium bg-white w-full sm:w-36 md:w-48 lg:w-56 hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-400 cursor-pointer"
         >
           {yearOptions.map((y) => (
@@ -183,19 +193,26 @@ export default function Generate() {
         </select>
 
         <div className="flex flex-wrap gap-2">
-          {months.map((m) => (
-            <button
-              key={m}
-              onClick={() => setMonth(m)}
-              className={`cursor-pointer px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out ${
-                month === m
-                  ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg scale-105 animate-pulse"
-                  : "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:scale-105 hover:shadow-md"
-              }`}
-            >
-              {m}
-            </button>
-          ))}
+          {months.map((m, idx) => {
+            // Logic to disable future months in current year
+            const isFutureMonth = year === currentYear && idx > currentMonthIndex;
+            
+            return (
+              <button
+                key={m}
+                disabled={isFutureMonth}
+                onClick={() => !isFutureMonth && setMonth(m)}
+                className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition transform duration-200 ease-in-out 
+                  ${isFutureMonth ? "bg-gray-50 text-gray-300 cursor-not-allowed opacity-60" : "cursor-pointer"} 
+                  ${month === m && !isFutureMonth
+                    ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg scale-105 animate-pulse"
+                    : !isFutureMonth ? "bg-gray-100 text-gray-700 hover:bg-gray-200 hover:scale-105 hover:shadow-md" : ""
+                  }`}
+              >
+                {m}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-4">
@@ -244,7 +261,6 @@ export default function Generate() {
           )}
         </div>
 
-        {/* QUICK SELECTION LIST (Only shows when searching) */}
         {searchQuery && filteredEmployees.length > 0 && (
           <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 animate-in fade-in slide-in-from-top-2 duration-300">
             <p className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest mb-2 px-1">Quick Select Matching Employees</p>
@@ -270,8 +286,6 @@ export default function Generate() {
 
       {/* MAIN GRID */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* LEFT SIDE: Employee List */}
         <div className="lg:col-span-6 space-y-2 max-h-[60vh] overflow-y-auto custom-scrollbar pr-2">
           <div className="flex items-center justify-between mb-2 px-1">
             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Employee List</h3>
@@ -335,7 +349,6 @@ export default function Generate() {
           )}
         </div>
 
-        {/* RIGHT SIDE: Individual Payslip Cards */}
         <div className="lg:col-span-6 space-y-2 max-h-[60vh] overflow-y-auto custom-scrollbar pr-2">
           <div className="flex items-center justify-between mb-2 px-1">
             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Payslip Preview</h3>
@@ -388,7 +401,6 @@ export default function Generate() {
             </div>
           )}
         </div>
-
       </div>
     </div>
   );
