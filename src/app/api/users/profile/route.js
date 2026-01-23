@@ -16,7 +16,7 @@ export async function GET(req) {
       });
     }
 
-    // ✅ Aggregate user profile with role info
+    // ✅ Aggregate user profile with role info + salary from payrollsetup
     const results = await mongoose.connection
       .collection("users")
       .aggregate([
@@ -27,15 +27,32 @@ export async function GET(req) {
         },
         {
           $lookup: {
-            from: "roles", // roles collection
-            localField: "role", // field in users collection
-            foreignField: "_id", // match with _id in roles
-            as: "roleDetails", // output field
+            from: "roles",
+            localField: "role",
+            foreignField: "_id",
+            as: "roleDetails",
           },
         },
         {
-          $unwind: "$roleDetails", // flatten array
+          $unwind: "$roleDetails",
         },
+
+        // 🔹 Salary lookup (added)
+        {
+          $lookup: {
+            from: "payrollsetup",
+            localField: "_id",
+            foreignField: "userId",
+            as: "payroll",
+          },
+        },
+        {
+          $unwind: {
+            path: "$payroll",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+
         {
           $project: {
             _id: 1,
@@ -63,7 +80,10 @@ export async function GET(req) {
               name: "$roleDetails.name",
               description: "$roleDetails.description",
             },
-            salary: 1,
+
+            // ✅ Salary from payrollsetup.netAmount
+            salary: "$payroll.netAmount",
+
             shiftIn: 1,
             shiftOut: 1,
             lateMark: 1,

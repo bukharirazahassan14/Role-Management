@@ -635,7 +635,7 @@ export default function Users() {
   };
 
   return (
-    <div className="p-8 w-full">
+    <div className="p-8 w-full cursor-default select-none">
       {/* ✅ Toast Message */}
       {message && (
         <div className="fixed top-5 right-5 z-50">
@@ -666,9 +666,9 @@ export default function Users() {
               setDrawerOpen(false);
               setSelectedUser(null);
             }}
-            className="hover:bg-white/20 p-2 rounded-full transition-all duration-300"
+            className="hover:bg-white/20 p-2 rounded-full transition-all duration-300 cursor-pointer"
           >
-            <X className="w-6 h-6" />
+            <X className="w-6 h-6 cursor-pointer" />
           </button>
         </div>
 
@@ -819,7 +819,7 @@ export default function Users() {
                 onChange={(e) =>
                   setUserFormData((prev) => ({ ...prev, role: e.target.value }))
                 }
-                className="form-input-modern bg-white text-gray-900"
+                className="cursor-pointer form-input-modern bg-white text-gray-900"
                 required
                 disabled={
                   !["Super Admin", "Admin", "HR", "Management"].includes(
@@ -854,7 +854,7 @@ export default function Users() {
                         .split("T")[0]
                     : ""
                 }
-                className="form-input-modern bg-white text-gray-900"
+                className="cursor-pointer form-input-modern bg-white text-gray-900"
               />
             </div>
 
@@ -885,7 +885,7 @@ export default function Users() {
                 onChange={(e) =>
                   setUserFormData((prev) => ({ ...prev, jd: e.target.value }))
                 }
-                className="form-input-modern bg-white text-gray-900"
+                className="cursor-pointer form-input-modern bg-white text-gray-900"
                 style={{
                   maxHeight: "180px",
                   overflowY: "auto",
@@ -1025,7 +1025,7 @@ export default function Users() {
                     type="time"
                     required
                     defaultValue={selectedUser?.shiftIn || "10:00"}
-                    className="form-input-modern bg-white text-gray-900"
+                    className="cursor-pointer form-input-modern bg-white text-gray-900"
                   />
                 </div>
 
@@ -1038,7 +1038,7 @@ export default function Users() {
                     type="time"
                     required
                     defaultValue={selectedUser?.shiftOut || "19:00"}
-                    className="form-input-modern bg-white text-gray-900"
+                    className="cursor-pointer form-input-modern bg-white text-gray-900"
                   />
                 </div>
 
@@ -1090,7 +1090,7 @@ export default function Users() {
                       isActive: e.target.checked,
                     })
                   }
-                  className="sr-only peer"
+                  className="cursor-pointer sr-only peer"
                 />
                 <div className="w-11 h-6 rounded-full bg-gray-300 peer-checked:bg-indigo-600 transition-all duration-300 peer-focus:ring-2 peer-focus:ring-indigo-400"></div>
                 <span className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-all peer-checked:translate-x-5"></span>
@@ -1100,7 +1100,7 @@ export default function Users() {
             {/* 💾 Submit */}
             <button
               type="submit"
-              className="w-full bg-gradient-to-r from-indigo-900 via-indigo-800 to-indigo-700 hover:from-indigo-700 hover:to-indigo-900 text-white py-3.5 rounded-2xl font-semibold shadow-lg transition-transform hover:scale-[1.02]"
+              className="cursor-pointer w-full bg-gradient-to-r from-indigo-900 via-indigo-800 to-indigo-700 hover:from-indigo-700 hover:to-indigo-900 text-white py-3.5 rounded-2xl font-semibold shadow-lg transition-transform hover:scale-[1.02]"
             >
               💾 {selectedUser ? "Update User" : "Save User"}
             </button>
@@ -1135,7 +1135,7 @@ export default function Users() {
               <div className="flex gap-2 ml-4">
                 <button
                   onClick={() => setViewMode("list")}
-                  className={`p-2 rounded-lg border transition ${
+                  className={`cursor-pointer p-2 rounded-lg border transition ${
                     viewMode === "list"
                       ? "bg-indigo-600 text-white"
                       : "bg-gray-200 text-gray-700"
@@ -1147,7 +1147,7 @@ export default function Users() {
 
                 <button
                   onClick={() => setViewMode("card")}
-                  className={`p-2 rounded-lg border transition ${
+                  className={`cursor-pointer p-2 rounded-lg border transition ${
                     viewMode === "card"
                       ? "bg-indigo-600 text-white"
                       : "bg-gray-200 text-gray-700"
@@ -1199,7 +1199,7 @@ export default function Users() {
                           {canView && (
                             <button
                               onClick={() => handleViewUser(user)}
-                              className="text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
                               title="View User"
                             >
                               <Glasses className="w-6 h-6" />
@@ -1210,7 +1210,7 @@ export default function Users() {
                           {canEdit && (
                             <button
                               onClick={() => handleEditUser(user)}
-                              className="text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
                               title="Edit User"
                             >
                               <Edit className="w-6 h-6" />
@@ -1221,7 +1221,7 @@ export default function Users() {
                           {canDelete && (
                             <button
                               onClick={() => handleDeleteUser(user)}
-                              className="text-red-500 hover:text-red-700 hover:scale-110 transition-all"
+                              className="cursor-pointer text-red-500 hover:text-red-700 hover:scale-110 transition-all"
                               title="Delete User"
                             >
                               <Trash2 className="w-6 h-6" />
@@ -1306,7 +1306,7 @@ export default function Users() {
                                 onClick={() =>
                                   handleToggleActive(user.id, !user.isActive)
                                 }
-                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-all duration-300 ${
+                                className={`cursor-pointer relative inline-flex h-6 w-11 items-center rounded-full transition-all duration-300 ${
                                   user.isActive
                                     ? "bg-indigo-500"
                                     : "bg-gray-300"
@@ -1343,7 +1343,7 @@ export default function Users() {
                       <td className="px-6 py-5 text-center rounded-r-2xl">
                         <button
                           onClick={() => handleOpenFrame(user)}
-                          className="relative text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                          className="cursor-pointer relative text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
                           title={`View ${fileCounts[user.id] ?? 0} files`}
                         >
                           <FileText className="w-6 h-6" />
@@ -1363,7 +1363,7 @@ export default function Users() {
             <button
               onClick={handleAddUser}
               title="Add New User"
-              className="fixed bottom-8 right-8 bg-gradient-to-r from-indigo-600 to-indigo-800 text-white rounded-full w-16 h-16 shadow-2xl flex items-center justify-center hover:scale-110 hover:shadow-indigo-500/40 transition-all duration-300 animate-pulse"
+              className="cursor-pointer fixed bottom-8 right-8 bg-gradient-to-r from-indigo-600 to-indigo-800 text-white rounded-full w-16 h-16 shadow-2xl flex items-center justify-center hover:scale-110 hover:shadow-indigo-500/40 transition-all duration-300 animate-pulse"
             >
               <Plus className="w-8 h-8" />
             </button>
@@ -1444,7 +1444,7 @@ export default function Users() {
                 {canView && (
                   <button
                     onClick={() => handleViewUser(user)}
-                    className="p-2 rounded-full bg-indigo-50 text-indigo-500 hover:bg-indigo-600 hover:text-white transition-all shadow-md"
+                    className="cursor-pointer p-2 rounded-full bg-indigo-50 text-indigo-500 hover:bg-indigo-600 hover:text-white transition-all shadow-md"
                     title="View Details"
                   >
                     <Glasses className="w-5 h-5" />
@@ -1453,7 +1453,7 @@ export default function Users() {
                 {canEdit && (
                   <button
                     onClick={() => handleEditUser(user)}
-                    className="p-2 rounded-full bg-yellow-50 text-yellow-500 hover:bg-yellow-500 hover:text-white transition-all shadow-md"
+                    className="cursor-pointer p-2 rounded-full bg-yellow-50 text-yellow-500 hover:bg-yellow-500 hover:text-white transition-all shadow-md"
                     title="Edit User"
                   >
                     <Edit className="w-5 h-5" />
@@ -1462,7 +1462,7 @@ export default function Users() {
                 {canDelete && (
                   <button
                     onClick={() => handleDeleteUser(user)}
-                    className="p-2 rounded-full bg-red-50 text-red-500 hover:bg-red-600 hover:text-white transition-all shadow-md"
+                    className="cursor-pointer p-2 rounded-full bg-red-50 text-red-500 hover:bg-red-600 hover:text-white transition-all shadow-md"
                     title="Delete User"
                   >
                     <Trash2 className="w-5 h-5" />
@@ -1515,7 +1515,7 @@ export default function Users() {
               <button
                 key={idx}
                 onClick={() => handlePageChange(idx + 1)}
-                className={`px-3 py-1 border rounded-md text-sm transition ${
+                className={`cursor-pointer px-3 py-1 border rounded-md text-sm transition ${
                   currentPage === idx + 1
                     ? "bg-indigo-500 text-white border-indigo-500"
                     : "bg-white text-gray-700 hover:bg-gray-100"
@@ -1529,7 +1529,7 @@ export default function Users() {
             <button
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="px-3 py-1 border rounded-md text-sm bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              className="cursor-pointer px-3 py-1 border rounded-md text-sm bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
             >
               Next
             </button>
@@ -1548,7 +1548,7 @@ export default function Users() {
               </h2>
               <button
                 onClick={() => setFileFrameUser(null)}
-                className="text-gray-400 hover:text-red-500"
+                className="cursor-pointer text-gray-400 hover:text-red-500"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1585,7 +1585,7 @@ export default function Users() {
                         ) && (
                           <button
                             onClick={() => handleDeleteFile(file)}
-                            className="text-red-500 hover:text-red-700"
+                            className="cursor-pointer text-red-500 hover:text-red-700"
                             title="Delete File"
                           >
                             <Trash2 className="w-5 h-5" />
@@ -1672,7 +1672,7 @@ export default function Users() {
                     <button
                       onClick={handleUpload}
                       disabled={!canUpload}
-                      className={`
+                      className={`cursor-pointer 
             w-full sm:w-auto px-3 py-2 rounded-lg flex items-center justify-center space-x-1 transition
             ${
               canUpload

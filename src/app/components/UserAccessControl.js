@@ -1117,10 +1117,10 @@ export default function UserAccessControl() {
           selectedAccess = "Partial Access";
           // Partial access object
           userAccessValue = {
-            view: enabled,
-            edit: enabled,
-            add: enabled,
-            delete: enabled,
+            view: false,
+            edit: false,
+            add: false,
+            delete: false,
 
             // Only one of these will be true, based on 'type'
             adminDashboard: type === "admin",
@@ -1133,10 +1133,10 @@ export default function UserAccessControl() {
           selectedAccess = "Partial Access";
           // Partial access object
           userAccessValue = {
-            view: enabled,
-            edit: enabled,
-            add: enabled,
-            delete: enabled,
+            view: false,
+            edit: false,
+            add: false,
+            delete: false,
 
             // Only one of these will be true, based on 'type'
             adminDashboard: type === "admin",

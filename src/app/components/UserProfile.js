@@ -65,7 +65,7 @@ ChartJS.register(
   Title,
   CategoryScale, // For Bar chart X axis
   LinearScale, // For Bar chart Y axis
-  BarElement // For rendering bars
+  BarElement, // For rendering bars
 );
 const COLORS = [
   "#FF6384",
@@ -91,7 +91,7 @@ function parseJwt(token) {
       atob(base64)
         .split("")
         .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join("")
+        .join(""),
     );
     return JSON.parse(jsonPayload);
   } catch {
@@ -114,7 +114,7 @@ const MonthlyRatingPieChart = ({ monthlyRatings = [], selectedYear }) => {
         },
       ],
     }),
-    [monthlyRatings]
+    [monthlyRatings],
   );
 
   // ✅ Tooltip
@@ -183,7 +183,7 @@ const MonthlyRatingPieChart = ({ monthlyRatings = [], selectedYear }) => {
         ctx.restore();
       },
     }),
-    [monthlyRatings]
+    [monthlyRatings],
   );
 
   // ✅ Center year text
@@ -204,7 +204,7 @@ const MonthlyRatingPieChart = ({ monthlyRatings = [], selectedYear }) => {
         ctx.restore();
       },
     }),
-    [selectedYear]
+    [selectedYear],
   );
 
   // ✅ Add key to force re-render on data or year change
@@ -292,7 +292,7 @@ const YearAvgRatingCard = memo(
     ];
 
     return (
-      <div className="p-6 bg-white rounded-xl shadow-lg border border-gray-100 h-full flex flex-col justify-between">
+      <div className="cursor-default select-none p-6 bg-white rounded-xl shadow-lg border border-gray-100 h-full flex flex-col justify-between">
         {/* HEADER SECTION: Title and Month Toggles */}
         <div className="mb-6">
           {/* Title */}
@@ -344,7 +344,7 @@ const YearAvgRatingCard = memo(
         </div>
       </div>
     );
-  }
+  },
 );
 YearAvgRatingCard.displayName = "YearAvgRatingCard";
 
@@ -367,49 +367,52 @@ export default function UserProfile({ searchParams }) {
   });
 
   // ✅ Fetch and set permissions from userAccess
-  useEffect(() => {
-    const savedRole = localStorage.getItem("userRole");
-    setRole(savedRole || "");
-    const accessData = JSON.parse(localStorage.getItem("userAccess") || "{}");
-    const formAccess = accessData.formAccess || [];
+ useEffect(() => {
+  const savedRole = localStorage.getItem("userRole");
+  setRole(savedRole || "");
+  const accessData = JSON.parse(localStorage.getItem("userAccess") || "{}");
+  const formAccess = accessData.formAccess || [];
 
-    const activeFormId = localStorage.getItem("activeForm");
+  const activeFormId = localStorage.getItem("activeForm");
 
-    // ✅ Extract userId from accessData
-    if (accessData.userId) {
-      //
+  // ✅ Extract userId from accessData
+  if (accessData.userId) {
+    // Logic for userId if needed
+  } else {
+    console.warn("⚠️ No userId found in userAccess data.");
+  }
+
+  if (!activeFormId || formAccess.length === 0) {
+    console.warn("⚠️ No form access data found for this user.");
+    return;
+  }
+
+  const currentForm = formAccess.find(
+    (f) => String(f.formId) === String(activeFormId)
+  );
+
+  if (currentForm) {
+    if (currentForm.fullAccess) {
+      setPermissions({
+        applyIncrement: true,
+        edit: true, // ✅ Full access grants edit permission
+      });
+    } else if (currentForm.partialAccess?.enabled) {
+      const perms = currentForm.partialAccess.permissions || {};
+      setPermissions({
+        applyIncrement: perms.applyIncrement || false,
+        edit: perms.edit || false, // ✅ Set edit permission based on partialAccess
+      });
     } else {
-      console.warn("⚠️ No userId found in userAccess data.");
+      setPermissions({
+        applyIncrement: false,
+        edit: false,
+      });
     }
-
-    if (!activeFormId || formAccess.length === 0) {
-      console.warn("⚠️ No form access data found for this user.");
-      return;
-    }
-
-    const currentForm = formAccess.find(
-      (f) => String(f.formId) === String(activeFormId)
-    );
-
-    if (currentForm) {
-      if (currentForm.fullAccess) {
-        setPermissions({
-          applyIncrement: true,
-        });
-      } else if (currentForm.partialAccess?.enabled) {
-        const perms = currentForm.partialAccess.permissions || {};
-        setPermissions({
-          applyIncrement: perms.applyIncrement || false,
-        });
-      } else {
-        setPermissions({
-          applyIncrement: false,
-        });
-      }
-    } else {
-      console.warn("⚠️ No matching form access found.");
-    }
-  }, []);
+  } else {
+    console.warn("⚠️ No matching form access found.");
+  }
+}, []);
 
   const isSuperAdmin = role === "Super Admin";
   // Example usage
@@ -473,7 +476,7 @@ export default function UserProfile({ searchParams }) {
     if (!userID) return;
     try {
       const res = await fetch(
-        `/api/weeklyevaluation/monthlyRatingAvg?userId=${userID}&year=${year}`
+        `/api/weeklyevaluation/monthlyRatingAvg?userId=${userID}&year=${year}`,
       );
       if (!res.ok) {
         setMonthlyRatings([]);
@@ -596,7 +599,7 @@ export default function UserProfile({ searchParams }) {
     const eligible = incrementState > 0;
 
     return (
-      <div className="p-6 bg-white rounded-xl shadow-lg border border-gray-100 h-full flex flex-col justify-between">
+      <div className="cursor-default select-none cursor-default select-none p-6 bg-white rounded-xl shadow-lg border border-gray-100 h-full flex flex-col justify-between">
         {/* Header */}
         <div className="flex items-center justify-center mb-6 text-center pb-3 border-b border-gray-100">
           <TrendingUp
@@ -703,7 +706,7 @@ export default function UserProfile({ searchParams }) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 lg:p-6 font-sans">
+    <div className="cursor-default select-none min-h-screen bg-gray-50 p-4 lg:p-6 font-sans">
       {/* ✅ Toast Message */}
       {message && (
         <div className="fixed top-5 right-5 z-50">
@@ -718,7 +721,7 @@ export default function UserProfile({ searchParams }) {
       )}
 
       {/* Top Section */}
-      <div className="bg-white rounded-2xl shadow-xl p-6 mb-8 flex flex-col lg:flex-row items-center lg:items-start justify-between gap-6">
+      <div className="cursor-default select-none bg-white rounded-2xl shadow-xl p-6 mb-8 flex flex-col lg:flex-row items-center lg:items-start justify-between gap-6">
         <div className="flex items-center space-x-6">
           {/* ✅ User Image (with graceful fallback) */}
           <div className="relative">
@@ -746,7 +749,7 @@ export default function UserProfile({ searchParams }) {
         </div>
 
         <span
-          className={`px-4 py-1.5 rounded-full text-sm font-semibold tracking-wider shadow-md ${
+          className={`cursor-default select-none px-4 py-1.5 rounded-full text-sm font-semibold tracking-wider shadow-md ${
             user.isActive
               ? "bg-green-50 text-green-700 border border-green-200"
               : "bg-red-50 text-red-700 border border-red-200"
@@ -769,24 +772,32 @@ export default function UserProfile({ searchParams }) {
           </p>
         </div>
 
-        {/* Password Card */}
-        <div className="bg-white rounded-xl shadow-md p-5 border border-gray-100">
-          <div className="flex items-center mb-3 pb-2 border-b border-gray-100">
-            <Lock className="w-5 h-5 mr-2 text-indigo-500" />
-            <h2 className="text-lg font-bold text-gray-800">Password</h2>
-          </div>
-          <input
-            type="password"
-            value={user.password || ""}
-            onChange={(e) => handleFieldChange("password", e.target.value)}
-            onBlur={(e) =>
-              handleFieldBlur("password", e.target.value, user.password)
-            }
-            placeholder="••••••••"
-            readOnly
-            className="w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all"
-          />
-        </div>
+       {/* Password Card */}
+<div className="bg-white rounded-xl shadow-md p-5 border border-gray-100">
+  <div className="flex items-center mb-3 pb-2 border-b border-gray-100">
+    <Lock className="w-5 h-5 mr-2 text-indigo-500" />
+    <h2 className="text-lg font-bold text-gray-800">Password</h2>
+  </div>
+  <input
+    type="password"
+    value={user.password || ""}
+    onChange={(e) => handleFieldChange("password", e.target.value)}
+    onBlur={(e) =>
+      handleFieldBlur("password", e.target.value, user.password)
+    }
+    placeholder="••••••••"
+    // ✅ Logic: If permissions.edit is true, readOnly is false
+    readOnly={!permissions.edit}
+    className={`w-full p-3 rounded-xl border transition-all focus:outline-none ${
+      permissions.edit
+        ? "border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400"
+        : "border-gray-100 bg-gray-50 text-gray-500 cursor-not-allowed"
+    }`}
+  />
+  {!permissions.edit && (
+    <p className="text-xs text-gray-400 mt-2">You do not have permission to change the password.</p>
+  )}
+</div>
 
         {/* Salary Card */}
         <div className="bg-white rounded-xl shadow-md p-5 border border-gray-100">
@@ -805,7 +816,7 @@ export default function UserProfile({ searchParams }) {
             min="0"
             step="0.01" // ✅ allows decimal values like 1000.50
             readOnly
-            className="w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all"
+            className="cursor-default select-none w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all"
           />
         </div>
 
@@ -828,12 +839,12 @@ export default function UserProfile({ searchParams }) {
                 handleFieldBlur(
                   "emergencyContact",
                   e.target.value,
-                  user.emergencyContact
+                  user.emergencyContact,
                 )
               }
               placeholder="Contact No."
               readOnly
-              className="w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-red-400 transition-all"
+              className="cursor-default select-none w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-red-400 transition-all"
             />
             <input
               type="text"
@@ -845,19 +856,19 @@ export default function UserProfile({ searchParams }) {
                 handleFieldBlur(
                   "emergencyRelation",
                   e.target.value,
-                  user.emergencyRelation
+                  user.emergencyRelation,
                 )
               }
               placeholder="Relationship"
               readOnly
-              className="w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-red-400 transition-all"
+              className="cursor-default select-none w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-red-400 transition-all"
             />
           </div>
         </div>
       </div>
 
       {/* Primary Info & Files */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div className="cursor-default select-none grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {/* LEFT SIDE: Primary Information */}
         <div className="bg-white rounded-2xl shadow-lg p-6 border border-gray-100">
           <div className="flex items-center mb-6">
@@ -880,7 +891,7 @@ export default function UserProfile({ searchParams }) {
                   value={user.primaryEmail || ""}
                   readOnly
                   placeholder="Primary Email"
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -902,12 +913,12 @@ export default function UserProfile({ searchParams }) {
                     handleFieldBlur(
                       "secondaryEmail",
                       e.target.value,
-                      user.secondaryEmail
+                      user.secondaryEmail,
                     )
                   }
                   placeholder="Secondary Email"
                   readOnly
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -928,7 +939,7 @@ export default function UserProfile({ searchParams }) {
                   }
                   placeholder="Phone Number"
                   readOnly
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -949,7 +960,7 @@ export default function UserProfile({ searchParams }) {
                   }
                   placeholder="CNIC / ID"
                   readOnly
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -966,7 +977,7 @@ export default function UserProfile({ searchParams }) {
                   value={user.exp || ""}
                   placeholder="Experience"
                   readOnly
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -988,12 +999,12 @@ export default function UserProfile({ searchParams }) {
                     handleFieldBlur(
                       "fatherName",
                       e.target.value,
-                      user.fatherName
+                      user.fatherName,
                     )
                   }
                   placeholder="Father's Name"
                   readOnly
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -1013,7 +1024,7 @@ export default function UserProfile({ searchParams }) {
                       : ""
                   }
                   readOnly
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -1028,7 +1039,7 @@ export default function UserProfile({ searchParams }) {
                   value={calculateTenure(user.joiningDate)}
                   placeholder="Tenure"
                   readOnly
-                  className="w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
+                  className="cursor-default select-none w-full p-3 bg-transparent text-gray-900 placeholder-gray-400 rounded-xl focus:outline-none"
                 />
               </div>
             </div>
@@ -1055,7 +1066,7 @@ export default function UserProfile({ searchParams }) {
                   value={user.accHolderName || ""}
                   readOnly
                   placeholder="Account Holder Name"
-                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                  className="cursor-default select-none w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
                 />
               </div>
 
@@ -1069,7 +1080,7 @@ export default function UserProfile({ searchParams }) {
                   value={user.accNumber || ""}
                   readOnly
                   placeholder="Account Number"
-                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                  className="cursor-default select-none w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
                 />
               </div>
 
@@ -1083,7 +1094,7 @@ export default function UserProfile({ searchParams }) {
                   value={user.bankName || ""}
                   readOnly
                   placeholder="Enter Bank Name"
-                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                  className="cursor-default select-none w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
                 />
               </div>
 
@@ -1095,7 +1106,7 @@ export default function UserProfile({ searchParams }) {
                   value={user.iban || ""}
                   readOnly
                   placeholder="IBAN Number"
-                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                  className="cursor-default select-none w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
                 />
               </div>
             </div>
@@ -1146,64 +1157,88 @@ export default function UserProfile({ searchParams }) {
         </div>
       </div>
 
-     {/* ✅ SHIFTS SECTION - ACCESSED VIA LOCALSTORAGE "userRole" */}
+      {/* ✅ SHIFTS SECTION - ACCESSED VIA LOCALSTORAGE "userRole" */}
       <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-100 border-l-8 border-l-indigo-500">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
           <div className="flex items-center">
-            <div className="p-3 bg-indigo-50 rounded-xl mr-4"><Timer className="w-6 h-6 text-indigo-600" /></div>
+            <div className="p-3 bg-indigo-50 rounded-xl mr-4">
+              <Timer className="w-6 h-6 text-indigo-600" />
+            </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-800">🏆 Working Hours</h2>
-              <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Standard Schedule</p>
+              <h2 className="text-xl font-bold text-gray-800">
+                🏆 Working Hours
+              </h2>
+              <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">
+                Standard Schedule
+              </p>
             </div>
           </div>
 
           <div className="flex-grow grid grid-cols-1 md:grid-cols-3 gap-6 w-full lg:w-auto">
             {/* Clock In */}
             <div className="relative">
-              <label className="block text-xs font-bold text-indigo-500 mb-1 ml-1 uppercase">Clock In Time</label>
-              <div className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? 'bg-gray-100 border-gray-200' : 'bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-indigo-400'}`}>
+              <label className="block text-xs font-bold text-indigo-500 mb-1 ml-1 uppercase">
+                Clock In Time
+              </label>
+              <div
+                className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? "bg-gray-100 border-gray-200" : "bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-indigo-400"}`}
+              >
                 <Clock className="w-4 h-4 ml-2 text-gray-400" />
-                <input 
-                  type="time" 
-                  value={user.shiftIn || "10:00"} 
+                <input
+                  type="time"
+                  value={user.shiftIn || "10:00"}
                   readOnly={!isSuperAdmin}
                   onChange={(e) => handleFieldChange("shiftIn", e.target.value)}
                   onBlur={(e) => handleFieldBlur("shiftIn", e.target.value)}
-                  className={`w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
+                  className={`cursor-default select-none w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? "cursor-not-allowed" : "cursor-pointer"}`}
                 />
               </div>
             </div>
 
             {/* Clock Out */}
             <div className="relative">
-              <label className="block text-xs font-bold text-indigo-500 mb-1 ml-1 uppercase">Clock Out Time</label>
-              <div className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? 'bg-gray-100 border-gray-200' : 'bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-indigo-400'}`}>
+              <label className="block text-xs font-bold text-indigo-500 mb-1 ml-1 uppercase">
+                Clock Out Time
+              </label>
+              <div
+                className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? "bg-gray-100 border-gray-200" : "bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-indigo-400"}`}
+              >
                 <Clock className="w-4 h-4 ml-2 text-gray-400" />
-                <input 
-                  type="time" 
+                <input
+                  type="time"
                   value={user.shiftOut || "19:00"}
                   readOnly={!isSuperAdmin}
-                  onChange={(e) => handleFieldChange("shiftOut", e.target.value)}
+                  onChange={(e) =>
+                    handleFieldChange("shiftOut", e.target.value)
+                  }
                   onBlur={(e) => handleFieldBlur("shiftOut", e.target.value)}
-                  className={`w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
+                  className={`cursor-default select-none w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? "cursor-not-allowed" : "cursor-pointer"}`}
                 />
               </div>
             </div>
 
             {/* Late Mark */}
             <div className="relative">
-              <label className="block text-xs font-bold text-red-500 mb-1 ml-1 uppercase">Late Mark After</label>
-              <div className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? 'bg-gray-100 border-gray-200' : 'bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-red-400'}`}>
+              <label className="block text-xs font-bold text-red-500 mb-1 ml-1 uppercase">
+                Late Mark After
+              </label>
+              <div
+                className={`flex items-center rounded-xl border p-1 transition-all ${!isSuperAdmin ? "bg-gray-100 border-gray-200" : "bg-gray-50 border-gray-200 focus-within:ring-2 focus-within:ring-red-400"}`}
+              >
                 <Timer className="w-4 h-4 ml-2 text-gray-400" />
-                <input 
-                  type="number" 
+                <input
+                  type="number"
                   value={user.lateMark || 30}
                   readOnly={!isSuperAdmin}
-                  onChange={(e) => handleFieldChange("lateMark", e.target.value)}
+                  onChange={(e) =>
+                    handleFieldChange("lateMark", e.target.value)
+                  }
                   onBlur={(e) => handleFieldBlur("lateMark", e.target.value)}
-                  className={`w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
+                  className={`cursor-default select-none w-full p-2 bg-transparent text-gray-700 font-semibold focus:outline-none ${!isSuperAdmin ? "cursor-not-allowed" : "cursor-pointer"}`}
                 />
-                <span className="pr-3 text-xs font-bold text-gray-400">MINS</span>
+                <span className="pr-3 text-xs font-bold text-gray-400">
+                  MINS
+                </span>
               </div>
             </div>
           </div>
@@ -1211,7 +1246,7 @@ export default function UserProfile({ searchParams }) {
       </div>
 
       {/* Ratings Section - Enhanced Design */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="cursor-default select-none grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Monthly AVG Rating Chart */}
         <div className="bg-white rounded-xl shadow-lg p-6 relative flex flex-col border border-gray-100">
           <div className="flex items-center justify-between gap-4 mb-4 z-10 relative pb-3 border-b border-gray-100">
@@ -1225,7 +1260,7 @@ export default function UserProfile({ searchParams }) {
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm bg-gray-50 cursor-pointer hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 z-50"
+              className="cursor-pointer border border-gray-200 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm bg-gray-50 cursor-pointer hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 z-50"
             >
               {/* This is now a valid array, so .map() works */}
               {availableYears.map((y) => (
