@@ -183,7 +183,7 @@ const AttendanceCard = () => {
   const isOvertime = progress > 100;
 
   return (
-    <div className="bg-white p-6 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col justify-between transition-all duration-300">
+    <div className="cursor-default select-none bg-white p-6 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col justify-between transition-all duration-300">
       
       <div className="flex justify-between items-start">
         <div className="space-y-1">
@@ -191,7 +191,7 @@ const AttendanceCard = () => {
             isShiftFullCompleted ? 'bg-gray-100 text-gray-500' : 
             isCheckedIn ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-600'
           }`}>
-            {isLoading ? "Processing..." : isShiftFullCompleted ? "Shift Closed" : (isCheckedIn ? (isOvertime ? "Overtime Active" : "On Clock") : "Standby Mode")}
+            {isLoading ? "Processing..." : isShiftFullCompleted ? "Work Completed" : (isCheckedIn ? (isOvertime ? "Overtime Active" : "On Clock") : "Standby Mode")}
           </span>
           <p className="text-[11px] font-bold text-slate-500 tracking-wide uppercase pl-0.5">
             {serverTime.toLocaleDateString('en-PK', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()}
@@ -226,13 +226,13 @@ const AttendanceCard = () => {
         <div className="mt-5 flex justify-center gap-8">
           {punchInTime && (
             <div className="flex flex-col items-center">
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Shift Start</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Check In</span>
               <span className="text-[11px] font-extrabold text-teal-600">{formatPKTime(punchInTime)}</span>
             </div>
           )}
           {punchOutTime && !isCheckedIn && (
             <div className="flex flex-col items-center border-l-2 border-slate-100 pl-8">
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Shift End</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Check Out</span>
               <span className="text-[11px] font-extrabold text-rose-500">{formatPKTime(punchOutTime)}</span>
             </div>
           )}
@@ -257,7 +257,7 @@ const AttendanceCard = () => {
         <button
           disabled={isLoading || isShiftFullCompleted}
           onClick={handleToggleCheck}
-          className={`w-full py-3.5 rounded-2xl font-black text-[12px] uppercase tracking-[0.15em] flex items-center justify-center gap-2 transition-all duration-300 shadow-xl ${
+          className={`cursor-pointer w-full py-3.5 rounded-2xl font-black text-[12px] uppercase tracking-[0.15em] flex items-center justify-center gap-2 transition-all duration-300 shadow-xl ${
             isLoading || isShiftFullCompleted ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none" :
             isCheckedIn 
               ? "bg-rose-500 text-white shadow-rose-200" 
@@ -265,8 +265,8 @@ const AttendanceCard = () => {
           } hover:brightness-110 active:scale-[0.97]`}
         >
           {isLoading ? "Syncing..." : 
-           isShiftFullCompleted ? "Shift Finished" : 
-           isCheckedIn ? <><Square className="h-3.5 w-3.5 fill-current" /> Finish Shift</> : <><Play className="h-3.5 w-3.5 fill-current" /> Start Shift</>}
+           isShiftFullCompleted ? "Work Completed" : 
+           isCheckedIn ? <><Square className="h-3.5 w-3.5 fill-current" /> Check Out</> : <><Play className="h-3.5 w-3.5 fill-current" /> Check IN</>}
         </button>
       </div>
     </div>
@@ -283,7 +283,7 @@ const CircularProgressBar = ({ percentage, color }) => {
   const offset = circumference - (safePercentage / 100) * circumference;
 
   return (
-    <div className="relative w-20 h-20">
+    <div className="cursor-default select-none relative w-20 h-20">
       <svg className="w-full h-full transform -rotate-90">
         {/* Background circle */}
         <circle
@@ -327,7 +327,7 @@ const StatCard = ({
   progressPercentage,
   progressColor,
 }) => (
-  <div className="bg-white p-5 rounded-2xl shadow-md border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4 transition-all duration-300 hover:shadow-lg hover:scale-[1.02]">
+  <div className="cursor-default select-none bg-white p-5 rounded-2xl shadow-md border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4 transition-all duration-300 hover:shadow-lg hover:scale-[1.02]">
     <div className="flex items-center gap-4">
       <div className={`p-3 rounded-xl ${iconBg} shadow-md`}>
         <Icon className="h-5 w-5 text-white" />
@@ -374,7 +374,7 @@ const ProfileCard = ({ user }) => {
   };
 
   return (
-    <div className="bg-white p-4 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.02] hover:shadow-3xl">
+    <div className="cursor-default select-none bg-white p-4 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.02] hover:shadow-3xl">
       {/* 1. Header: Avatar and Animated Arrow */}
       <div className="flex items-center justify-between w-full mb-6">
         {/* Avatar */}
@@ -520,7 +520,7 @@ const ScoreSummaryCard = ({ currentScore, maxScore, performance }) => {
   const STROKE = 10;
 
   return (
-    <div className="bg-white p-10 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.03] hover:shadow-3xl">
+    <div className="cursor-default select-none bg-white p-10 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.03] hover:shadow-3xl">
       {/* Header */}
       <div className="flex items-start justify-between w-full mb-4">
         <div className="flex items-center space-x-2">
@@ -586,7 +586,7 @@ const MonthPerformanceChart = ({ monthlyAverages }) => {
   };
 
   return (
-    <div className="bg-white p-8 rounded-3xl shadow-2xl border border-gray-100 transition-all duration-300 hover:shadow-3xl hover:scale-[1.01] backdrop-blur-sm relative overflow-hidden">
+    <div className="cursor-default select-none bg-white p-8 rounded-3xl shadow-2xl border border-gray-100 transition-all duration-300 hover:shadow-3xl hover:scale-[1.01] backdrop-blur-sm relative overflow-hidden">
       <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center justify-between">
         <span>Last 6 Months Average Performance</span>
         <span className="text-xs text-gray-400 font-medium tracking-wide">
@@ -662,7 +662,7 @@ const KpiBreakdownCard = ({ data, staffData }) => {
   }
 
   return (
-    <div className="bg-white p-5 rounded-3xl h-96 shadow-2xl border border-gray-100 transition-all duration-300 hover:shadow-3xl">
+    <div className="cursor-default select-none bg-white p-5 rounded-3xl h-96 shadow-2xl border border-gray-100 transition-all duration-300 hover:shadow-3xl">
       <h2 className="text-xl font-extrabold text-gray-900 mb-4 pb-2 border-b border-gray-100">
         {/* Week {staffData?.currentWeekNumber ?? "N/A"} KPI Insights */}
         Key performance indicators (KPIs)

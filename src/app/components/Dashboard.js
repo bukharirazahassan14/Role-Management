@@ -184,7 +184,7 @@ const WeeklySummaryCard = memo(({ weekNumber, month, year }) => {
 
       try {
         const response = await fetch(
-          `/api/dashboard/weeklysummary?${queryParams}`
+          `/api/dashboard/weeklysummary?${queryParams}`,
         );
 
         if (!response.ok) {
@@ -217,7 +217,7 @@ const WeeklySummaryCard = memo(({ weekNumber, month, year }) => {
           styleClass: styleClass,
         };
       }),
-    [results] // Dependency array: only re-calculate if fetched results change
+    [results], // Dependency array: only re-calculate if fetched results change
   );
 
   // --- Render Logic ---
@@ -256,7 +256,7 @@ const WeeklySummaryCard = memo(({ weekNumber, month, year }) => {
       <div className="space-y-3">
         {formattedUsers.map(
           (
-            user // 👈 Use formattedUsers array
+            user, // 👈 Use formattedUsers array
           ) => (
             <div
               key={user.userId}
@@ -287,7 +287,7 @@ const WeeklySummaryCard = memo(({ weekNumber, month, year }) => {
                 </span>
               </div>
             </div>
-          )
+          ),
         )}
       </div>
     );
@@ -344,29 +344,29 @@ export default function Dashboard() {
     "Dec",
   ];
 
- const SerYears = useMemo(() => {
+  const SerYears = useMemo(() => {
     const currentYear = new Date().getFullYear(); // 2025
-    
+
     // Define the range: 10 years back, plus the current year (11 total options)
     const yearsBack = 10;
-    
-    const startYear = currentYear - yearsBack;    // 2025 - 10 = 2015
-    const endYear = currentYear;                  // 2025
-    
+
+    const startYear = currentYear - yearsBack; // 2025 - 10 = 2015
+    const endYear = currentYear; // 2025
+
     const years = [];
 
     // Generate the array in ascending order (2015, 2016, ... 2025)
     for (let y = startYear; y <= endYear; y++) {
       years.push(y);
     }
-    
+
     // Reverse the array to show the newest year first (2025, 2024, ... 2015)
-    return years.reverse(); 
-}, []); // Runs only on mount.
+    return years.reverse();
+  }, []); // Runs only on mount.
 
   // States
   const [SerSelectedYear, setSerSelectedYear] = useState(
-    new Date().getFullYear()
+    new Date().getFullYear(),
   );
 
   const currentMonth = new Date().getMonth() + 1;
@@ -455,8 +455,8 @@ export default function Dashboard() {
           atob(base64)
             .split("")
             .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-            .join("")
-        )
+            .join(""),
+        ),
       );
     } catch {
       return null;
@@ -490,7 +490,7 @@ export default function Dashboard() {
           if (data.length > 0) {
             const msgs = data.map(
               (n) =>
-                `User ${n.userId.firstName} ${n.userId.lastName} (${n.userId.primaryEmail}) requested a password reset`
+                `User ${n.userId.firstName} ${n.userId.lastName} (${n.userId.primaryEmail}) requested a password reset`,
             );
             setNotifications([...new Set(msgs)]);
           } else {
@@ -539,14 +539,14 @@ export default function Dashboard() {
         const monthsParam = validMonths.join(",");
 
         const res = await fetch(
-          `/api/weeklyevaluation/performance/monthly/TeamPerformanceMetrics?year=${SerSelectedYear}&months=${monthsParam}`
+          `/api/weeklyevaluation/performance/monthly/TeamPerformanceMetrics?year=${SerSelectedYear}&months=${monthsParam}`,
         );
 
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
         const data = await res.json();
         const sortedData = [...data].sort(
-          (a, b) => b.avgWeightedRating - a.avgWeightedRating
+          (a, b) => b.avgWeightedRating - a.avgWeightedRating,
         );
         setMonthlyPerformance(sortedData);
       } catch (err) {
@@ -581,7 +581,7 @@ export default function Dashboard() {
         }
         return { ...r, icon, hexCode: color };
       }),
-    [roleStats]
+    [roleStats],
   );
 
   // ✅ Define SerNotifyChange
@@ -654,7 +654,7 @@ export default function Dashboard() {
       {/* ---------- Row 1: Key Metrics (3 columns) ---------- */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {/* Card 1: Team Members List (4/12 width) */}
-        <div className="bg-white rounded-3xl shadow-2xl p-6 border border-gray-100 lg:col-span-1">
+        <div className="bg-white rounded-3xl shadow-2xl p-6 border border-gray-100 lg:col-span-1 cursor-default select-none">
           <h3 className="text-xl font-extrabold text-gray-900 mb-4 pb-2 border-b border-gray-100 flex items-center space-x-2">
             <List className="h-5 w-5 text-indigo-600" />
             <span>My Team ({teamMembers.length})</span>
@@ -681,7 +681,7 @@ export default function Dashboard() {
         </div>
 
         {/* Card 2: Roles Distribution (4/12 width) */}
-        <div className="relative pt-5 p-6 rounded-3xl bg-white shadow-2xl border border-gray-100 lg:col-span-1">
+        <div className="relative pt-5 p-6 rounded-3xl bg-white shadow-2xl border border-gray-100 lg:col-span-1 cursor-default select-none">
           {/* Total Count Badge */}
           <div className="absolute top-0 right-6 transform -translate-y-1/2 w-12 h-12 rounded-full flex items-center justify-center bg-indigo-600 shadow-xl shadow-indigo-400/50 border-4 border-white">
             <span className="text-lg font-extrabold text-white">
@@ -718,7 +718,7 @@ export default function Dashboard() {
         </div>
 
         {/* Card 5: Notification Card (1/3 width) */}
-        <div className="bg-white rounded-3xl shadow-2xl p-6 border border-gray-100 md:col-span-1">
+        <div className="bg-white rounded-3xl shadow-2xl p-6 border border-gray-100 md:col-span-1 cursor-default select-none">
           <h3 className="text-xl font-extrabold text-gray-900 mb-4 pb-2 border-b border-gray-100 flex items-center space-x-2">
             <Bell className="h-5 w-5 text-red-600" />
             <span>Urgent Notifications</span>
@@ -733,7 +733,7 @@ export default function Dashboard() {
               notifications.slice(0, 5).map(
                 (
                   msg,
-                  index // Show up to 5 notifications
+                  index, // Show up to 5 notifications
                 ) => (
                   <div
                     key={index}
@@ -742,7 +742,7 @@ export default function Dashboard() {
                     <Shield className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
                     <p className="text-sm font-medium text-gray-700">{msg}</p>
                   </div>
-                )
+                ),
               )
             ) : (
               <div className="p-4 bg-green-50 border-l-4 border-green-500 text-sm text-green-700 rounded-lg">
@@ -761,24 +761,23 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ---------- Row 2: Performance Metrics (2/3 width) and Notifications (1/3 width) ---------- */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
-        {" "}
+      {/* ---------- Row 2: Performance Metrics (2/3 width) and Weekly Summary (1/3 width) ---------- */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 relative cursor-default select-none">
         {/* Card 4: Performance Card (2/3 width) */}
-        <div className="relative bg-white/90 backdrop-blur-md rounded-3xl shadow-2xl p-4 border border-gray-100 md:col-span-2">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4 pb-3 border-b border-gray-100">
+        <div className="relative bg-white/90 backdrop-blur-md rounded-3xl shadow-2xl p-4 border border-gray-100 lg:col-span-2 min-h-[400px]">
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-4 pb-3 border-b border-gray-100">
             {/* Title */}
             <div className="flex items-center space-x-4">
               <TrendingUp className="h-5 w-5 text-indigo-600" />
               <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">
-               Team Performance Metrics
+                Team Performance Metrics
               </h2>
             </div>
 
-            {/* Controls (The entire filter group) - UNCHANGED */}
-            <div className="flex flex-col sm:flex-row gap-4 sm:flex-nowrap">
+            {/* Controls Container - Fixed Month Wrapping */}
+            <div className="flex flex-wrap items-center gap-3">
               {/* 1. Year Selector */}
-              <div className="relative w-full sm:w-auto flex-shrink-0">
+              <div className="relative flex-shrink-0">
                 <select
                   value={SerSelectedYear}
                   onChange={(e) => {
@@ -786,7 +785,7 @@ export default function Dashboard() {
                     setSerSelectedYear(newYear);
                     SerNotifyChange(newYear, selectedMonth);
                   }}
-                  className="w-full appearance-none px-4 py-1.5 pr-10 rounded-xl border-2 border-gray-200 bg-white text-sm font-semibold text-gray-800 shadow-md transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-indigo-200 hover:border-indigo-400"
+                  className="cursor-pointer appearance-none px-4 py-1.5 pr-10 rounded-xl border-2 border-gray-200 bg-white text-sm font-semibold text-gray-800 shadow-md transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-indigo-200 hover:border-indigo-400"
                 >
                   {SerYears.map((year) => (
                     <option key={year} value={year}>
@@ -810,8 +809,8 @@ export default function Dashboard() {
                 </span>
               </div>
 
-              {/* 2. Month Buttons (Multi-select) */}
-              <div className="flex gap-1 flex-nowrap">
+              {/* 2. Month Buttons - Kept same size, wrap inside card */}
+              <div className="flex flex-wrap gap-1">
                 {months.map((month, idx) => {
                   const monthNumber = idx + 1;
                   const isSelected = selectedMonth.includes(monthNumber);
@@ -821,28 +820,15 @@ export default function Dashboard() {
                       key={month}
                       onClick={() => {
                         setSelectedMonth((prev) => {
-                          let next;
-
-                          if (prev.includes(monthNumber)) {
-                            // Remove month if it's already selected
-                            next = prev.filter((m) => m !== monthNumber);
-                          } else {
-                            // Add new month
-                            next = [...prev, monthNumber];
-                          }
-
-                          // ✅ Prevent empty selection — revert to default month
-                          if (next.length === 0) {
-                            next = [currentMonth];
-                          }
-
-                          // 🔔 Notify parent/state
+                          let next = prev.includes(monthNumber)
+                            ? prev.filter((m) => m !== monthNumber)
+                            : [...prev, monthNumber];
+                          if (next.length === 0) next = [currentMonth];
                           SerNotifyChange(SerSelectedYear, next);
-
                           return next;
                         });
                       }}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-300 flex-shrink-0 ${
+                      className={`cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-300 flex-shrink-0 ${
                         isSelected
                           ? "bg-indigo-600 text-white shadow-md border border-indigo-700"
                           : "bg-gray-100 text-gray-700 border border-gray-200 hover:bg-white hover:shadow-sm"
@@ -856,8 +842,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Performance List - Master Design for Performance Bars */}
-          {/* 3. REDUCED LIST MAX-HEIGHT from max-h-[350px] to max-h-[250px] */}
+          {/* Performance List */}
           <div className="space-y-4 max-h-[250px] overflow-y-auto pr-3 custom-scrollbar">
             {performanceData.length === 0 ? (
               <p className="text-center text-gray-500 text-sm py-4 font-medium">
@@ -867,7 +852,6 @@ export default function Dashboard() {
               performanceData.map((user, idx) => {
                 const { performance, colorClass, barGradientClass } =
                   getPerformanceStyles(user.avg);
-
                 const badgeColors = {
                   Poor: "bg-red-50 text-red-600 border border-red-200",
                   Normal:
@@ -879,52 +863,47 @@ export default function Dashboard() {
                 return (
                   <div
                     key={idx}
-                    className="flex flex-col md:flex-row md:items-center md:justify-between bg-white hover:bg-gray-50 transition duration-300 rounded-xl p-3 border border-gray-200 shadow-sm"
+                    className="flex flex-col md:flex-row md:items-center md:justify-between bg-white hover:bg-gray-50 transition duration-300 rounded-xl p-3 border border-gray-200 shadow-sm gap-3"
                   >
-                    {/* User Info - UNCHANGED */}
-                    <div className="flex items-center space-x-3 w-full md:w-1/3">
+                    <div className="flex items-center space-x-3 w-full md:w-1/3 min-w-[140px]">
                       <div
-                        className={`h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-lg ${barGradientClass}`}
+                        className={`h-9 w-9 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold text-white shadow-lg ${barGradientClass}`}
                       >
                         {user.name?.charAt(0) || "-"}
                       </div>
-                      <div>
-                        <p className="text-gray-900 font-semibold text-sm leading-tight">
+                      <div className="truncate">
+                        <p className="text-gray-900 font-semibold text-sm leading-tight truncate">
                           {user.name}
                         </p>
-                        <p className="text-[11px] text-gray-500">
+                        <p className="text-[11px] text-gray-500 truncate">
                           {user.roleDescription}
                         </p>
                       </div>
                     </div>
-
-                    {/* Performance Bar - UNCHANGED */}
-                    <div className="w-full md:w-2/3 mt-2 md:mt-0 flex items-center space-x-3">
-                      <div className="flex-1 bg-gray-200 rounded-full h-2 overflow-hidden shadow-inner">
+                    <div className="w-full md:w-2/3 flex flex-wrap sm:flex-nowrap items-center gap-3">
+                      <div className="flex-1 min-w-[100px] bg-gray-200 rounded-full h-2 overflow-hidden shadow-inner">
                         <div
                           className={`h-2 rounded-full transition-all duration-500 ${barGradientClass}`}
                           style={{ width: `${(user.avg / 5) * 100}%` }}
                         />
                       </div>
-                      <span
-                        className={`text-xs font-semibold w-8 text-right ${colorClass}`}
-                      >
-                        {user.avg.toFixed(2)}
-                      </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-sm ${
-                          badgeColors[performance] || badgeColors.Poor
-                        } flex-shrink-0 min-w-[70px] justify-center text-center`}
-                      >
-                        {performance || "Poor"}
-                      </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-sm ${
-                          badgeColors[performance] || badgeColors.Poor
-                        } flex-shrink-0 min-w-[70px] justify-center text-center`}
-                      >
-                        {user.act || "-"}
-                      </span>
+                      <div className="flex items-center gap-2 ml-auto">
+                        <span
+                          className={`text-xs font-semibold w-8 text-right ${colorClass}`}
+                        >
+                          {user.avg.toFixed(2)}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-sm ${badgeColors[performance] || badgeColors.Poor} flex-shrink-0 min-w-[70px] justify-center text-center`}
+                        >
+                          {performance || "Poor"}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-sm ${badgeColors[performance] || badgeColors.Poor} flex-shrink-0 min-w-[70px] justify-center text-center`}
+                        >
+                          {user.act || "-"}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 );
@@ -932,11 +911,9 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* New: Monthly Average Circle - positioned absolutely relative to this card - UNCHANGED */}
+          {/* Monthly Average Circle - Floating correctly now */}
           <div
-            className={`absolute bottom-0 right-8 transform translate-y-[80%] 
-                w-28 h-28 rounded-full flex flex-col items-center justify-center 
-                bg-gradient-to-br ${monthlyBgColor} shadow-xl ${monthlyRingColor} ring-4 ring-white z-10`}
+            className={`absolute bottom-0 right-8 transform translate-y-1/2 w-28 h-28 rounded-full flex flex-col items-center justify-center bg-gradient-to-br ${monthlyBgColor} shadow-xl ${monthlyRingColor} ring-4 ring-white z-20`}
           >
             <p className="text-white text-xs font-medium -mt-2">Team Avg.</p>
             <p className="text-white text-3xl font-extrabold">
@@ -947,91 +924,55 @@ export default function Dashboard() {
             </p>
           </div>
         </div>
-        {/* Card 3: Weekly Summary (4/12 width) */}
+
+        {/* Card 3: Weekly Summary (1/3 width) */}
         <div className="bg-white rounded-3xl shadow-2xl p-6 border border-gray-100 lg:col-span-1">
-          {/* Combined Title and Navigation Header */}
-
-<div className="flex flex-col items-center mb-4 pb-2 border-b border-gray-100 w-full">
-    
-    {/* FIRST ROW: Title (Centered) */}
-    <div className="w-full flex justify-left mb-3">
-        <h3 className="text-xl font-extrabold text-gray-900 flex items-center space-x-2">
-            <TrendingUp className="h-5 w-5 text-indigo-600" />
-            <span>Weekly Performance Scoreboard</span>
-        </h3>
-    </div>
-
-    {/* SECOND ROW: Unified Week Navigation and Month Display (Centered) */}
-    <div className="w-full flex justify-center">
-        
-        {/* Unified Pill Container for Nav and Month */}
-        <div className="flex items-center space-x-3 bg-gray-50 p-1.5 rounded-xl shadow-inner border border-gray-100">
-            
-            {/* Modern Month Display */}
-            <div className="flex items-center space-x-1 pl-1 pr-2">
-                <span className="text-sm font-extrabold text-blue-700">
-                    {currentMonthName} 
-                </span>
+          <div className="flex flex-col items-center mb-4 pb-2 border-b border-gray-100 w-full">
+            <div className="w-full flex justify-left mb-3">
+              <h3 className="text-xl font-extrabold text-gray-900 flex items-center space-x-2">
+                <TrendingUp className="h-5 w-5 text-indigo-600" />
+                <span>Weekly Performance Scoreboard</span>
+              </h3>
             </div>
-
-            {/* Separator */}
-            <div className="w-px h-6 bg-gray-300 mx-1"></div>
-
-            {/* Week Navigation Arrows and Week Display */}
-            <div className="flex space-x-1.5 flex-shrink-0 items-center">
-                {/* Left Arrow: Decrement Week */}
-                <button
+            <div className="w-full flex justify-center">
+              <div className="flex items-center space-x-3 bg-gray-50 p-1.5 rounded-xl shadow-inner border border-gray-100">
+                <span className="text-sm font-extrabold text-blue-700 pl-1 pr-2">
+                  {currentMonthName}
+                </span>
+                <div className="w-px h-6 bg-gray-300 mx-1"></div>
+                <div className="flex space-x-1.5 flex-shrink-0 items-center">
+                  <button
                     onClick={() => handleWeekChange(selectedWeek - 1)}
                     disabled={selectedWeek === 1}
-                    className={`p-1 rounded-lg text-sm font-bold transition-all duration-200 
-              ${
-                selectedWeek === 1
-                  ? "text-gray-400 cursor-not-allowed bg-gray-50"
-                  : "text-indigo-600 hover:bg-indigo-100" // Subtle hover on interaction
-              }`}
-                >
+                    className={`p-1 rounded-lg text-sm font-bold transition-all duration-200 cursor-pointer ${selectedWeek === 1 ? "text-gray-400 cursor-not-allowed bg-gray-50" : "text-indigo-600 hover:bg-indigo-100"}`}
+                  >
                     &lt;
-                </button>
-
-                {/* Current Week Display (Slightly less aggressive style) */}
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white shadow-md flex-shrink-0">
+                  </button>
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white shadow-md flex-shrink-0">
                     Week {selectedWeek}
-                </span>
-
-                {/* Right Arrow: Increment Week */}
-                <button
+                  </span>
+                  <button
                     onClick={() => handleWeekChange(selectedWeek + 1)}
                     disabled={selectedWeek === 4}
-                    className={`p-1 rounded-lg text-sm font-bold transition-all duration-200 
-              ${
-                selectedWeek === 4
-                  ? "text-gray-400 cursor-not-allowed bg-gray-50"
-                  : "text-indigo-600 hover:bg-indigo-100"
-              }`}
-                >
+                    className={`p-1 rounded-lg text-sm font-bold transition-all duration-200 cursor-pointer ${selectedWeek === 4 ? "text-gray-400 cursor-not-allowed bg-gray-50" : "text-indigo-600 hover:bg-indigo-100"}`}
+                  >
                     &gt;
-                </button>
-            </div>  
-            
-
-
-
-        </div>
-    </div>
-</div>
-
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div className="w-full h-70 flex items-center justify-center mb-3">
-            {/* 🎯 CHANGE HERE: Use new Date() to get the current system date/month/year */}
             <WeeklySummaryCard
-              year={currentYear} // 👈 Use stable memoized value
-              month={currentMonthArray} // 👈 Use stable memoized array
+              year={currentYear}
+              month={currentMonthArray}
               weekNumber={selectedWeek}
             />
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative cursor-default select-none">
         {" "}
         {/* Card 3: Evaluation Programs Weightage (4/12 width) */}
         <div className="bg-white rounded-3xl shadow-2xl p-6 border border-gray-100 lg:col-span-1">

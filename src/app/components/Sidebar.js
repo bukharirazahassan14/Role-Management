@@ -492,13 +492,7 @@ export default function Sidebar() {
               {/* DASHBOARD SUBMENU */}
               {item.name === "Dashboard" && openDashboard && !isCollapsed && (
                 <div className="ml-7 mt-3 space-y-2 border-l-2 border-white/20 pl-4">
-                  <button
-                    onClick={() => setOpenDashboard(!openDashboard)}
-                    className="w-full text-left text-[11px] font-black text-white/90 uppercase tracking-[2.5px] mb-3 px-2 flex items-center gap-2 hover:text-indigo-300 transition-colors group/hrm"
-                  >
-                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full group-hover/hrm:scale-125 transition-transform"></div>
-                    HRM SYSTEM
-                  </button>
+                  {/* ADMIN CATEGORY */}
                   {dashboardPermissions.admin && (
                     <button
                       onClick={() => handleItemClick(item, "dashboard")}
@@ -516,67 +510,33 @@ export default function Sidebar() {
                             : "text-indigo-400"
                         }
                       />
-                      <span className="ml-3">Admin Panel</span>
+                      <span className="ml-3">Admin</span>
                     </button>
                   )}
+
+                  {/* HR CATEGORY */}
                   {dashboardPermissions.hr && (
-                    <div className="space-y-1">
-                      <button
-                        onClick={() => {
-                          setOpenHRSubmenu(!openHRSubmenu);
-                          handleItemClick(item, "hrdashboard");
-                        }}
-                        className={`w-full flex items-center justify-between text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
+                    <button
+                      onClick={() => handleItemClick(item, "hrdashboard")}
+                      className={`w-full flex items-center text-left text-[13px] font-semibold px-4 py-2.5 rounded-xl transition-all ${
+                        activeItem === "hrdashboard"
+                          ? "bg-indigo-600 text-white shadow-md"
+                          : "text-gray-300 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <Users
+                        size={18}
+                        className={
                           activeItem === "hrdashboard"
-                            ? "bg-indigo-600 text-white shadow-md"
-                            : "text-gray-300 hover:text-white hover:bg-white/10"
-                        }`}
-                      >
-                        <div className="flex items-center">
-                          <Users
-                            size={18}
-                            className={
-                              activeItem === "hrdashboard"
-                                ? "text-white"
-                                : "text-indigo-400"
-                            }
-                          />
-                          <span className="ml-3">HR Panel</span>
-                        </div>
-                        {openHRSubmenu ? (
-                          <ChevronUp size={14} />
-                        ) : (
-                          <ChevronDown size={14} />
-                        )}
-                      </button>
-                      {openHRSubmenu && (
-                        <div className="ml-6 space-y-1 border-l border-white/10 pl-4 py-1">
-                          <button
-                            onClick={() => handleItemClick(item, "hrdashboard")}
-                            className={`w-full flex items-center text-[12px] py-1.5 rounded-lg transition-all ${
-                              pathname.startsWith("/main/hrdashboard")
-                                ? "bg-indigo-600 text-white font-semibold shadow-md"
-                                : "text-gray-400 hover:text-white hover:bg-white/10"
-                            }`}
-                          >
-                            <Clock size={14} className="mr-2" /> Attendance
-                          </button>
-                          <button
-                            onClick={() => handleItemClick(item, "hrdashboard")}
-                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
-                          >
-                            <CalendarDays size={14} className="mr-2" /> Leave
-                          </button>
-                          <button
-                            onClick={() => handleItemClick(item, "hrdashboard")}
-                            className="w-full flex items-center text-[12px] py-1.5 text-gray-400 hover:text-white transition-colors"
-                          >
-                            <Wallet size={14} className="mr-2" /> Payroll
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                            ? "text-white"
+                            : "text-indigo-400"
+                        }
+                      />
+                      <span className="ml-3">HR</span>
+                    </button>
                   )}
+
+                  {/* EMPLOYEE CATEGORY */}
                   {dashboardPermissions.employee && (
                     <button
                       onClick={() => handleItemClick(item, "userdashboard")}
@@ -594,7 +554,7 @@ export default function Sidebar() {
                             : "text-indigo-400"
                         }
                       />
-                      <span className="ml-3">Employee Panel</span>
+                      <span className="ml-3">Employee</span>
                     </button>
                   )}
                 </div>
