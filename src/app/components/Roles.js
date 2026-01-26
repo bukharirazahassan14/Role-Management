@@ -29,7 +29,7 @@ function parseJwt(token) {
       atob(base64)
         .split("")
         .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join("")
+        .join(""),
     );
     return JSON.parse(jsonPayload);
   } catch {
@@ -45,7 +45,6 @@ export default function Roles() {
   const [editingRole, setEditingRole] = useState(null);
   const [viewingRole, setViewingRole] = useState(null);
   const [loading, setLoading] = useState(false);
-
   const [toast, setToast] = useState({ message: "", type: "" });
 
   useEffect(() => {
@@ -83,25 +82,27 @@ export default function Roles() {
   const colorClasses = {
     indigo: {
       bg: "bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500",
-      text: "text-gray-900 group-hover:text-indigo-600",
+      text: "text-gray-900",
       border: "hover:border-indigo-300",
-      footerBg: "bg-indigo-50 border-indigo-200 text-indigo-700",
+      footerBg:
+        "bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100",
       footerIcon: "text-indigo-600",
       glow: "bg-gradient-to-r from-indigo-500 to-pink-500",
     },
     emerald: {
       bg: "bg-gradient-to-r from-emerald-500 to-lime-500",
-      text: "text-emerald-700 group-hover:text-emerald-800",
+      text: "text-emerald-700",
       border: "hover:border-emerald-400",
-      footerBg: "bg-emerald-50 border-emerald-200 text-emerald-700",
+      footerBg:
+        "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100",
       footerIcon: "text-emerald-600",
       glow: "bg-gradient-to-r from-emerald-400 to-lime-400",
     },
     blue: {
       bg: "bg-gradient-to-r from-blue-500 to-cyan-400",
-      text: "text-gray-900 group-hover:text-blue-600",
+      text: "text-gray-900",
       border: "hover:border-blue-300",
-      footerBg: "bg-blue-50 border-blue-200 text-blue-700",
+      footerBg: "bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100",
       footerIcon: "text-blue-600",
       glow: "bg-gradient-to-r from-blue-500 to-cyan-400",
     },
@@ -135,7 +136,7 @@ export default function Roles() {
     const duplicate = roles.find(
       (r) =>
         r.name.toLowerCase() === newRole.name.trim().toLowerCase() &&
-        (!editingRole || r._id !== editingRole._id)
+        (!editingRole || r._id !== editingRole._id),
     );
     if (duplicate) {
       showToast("Role name must be unique", "error");
@@ -162,7 +163,7 @@ export default function Roles() {
 
       showToast(
         `Role ${isUpdate ? "updated" : "created"} successfully`,
-        "success"
+        "success",
       );
       await fetchRoles();
       handleCloseCard();
@@ -223,8 +224,8 @@ export default function Roles() {
   const cardTitle = viewingRole
     ? "View Role Details"
     : editingRole
-    ? "Edit Role"
-    : "Create Role";
+      ? "Edit Role"
+      : "Create Role";
 
   return (
     <div className="p-8 relative">
@@ -232,8 +233,8 @@ export default function Roles() {
         <div
           className={`fixed top-6 right-6 z-[9999] px-5 py-3 rounded-xl shadow-lg text-white text-sm font-medium transition-all duration-500 ease-out transform ${
             toast.type === "success"
-              ? "bg-gradient-to-r from-emerald-500 to-lime-500 translate-y-0 opacity-100"
-              : "bg-gradient-to-r from-rose-500 to-pink-600 translate-y-0 opacity-100"
+              ? "bg-gradient-to-r from-emerald-500 to-lime-500"
+              : "bg-gradient-to-r from-rose-500 to-pink-600"
           } animate-slide-down`}
         >
           {toast.message}
@@ -247,7 +248,8 @@ export default function Roles() {
           const Icon = iconMap[role.name] || User;
           const FooterIcon = footerIconMap[role.name] || CheckCircle2;
 
-          const handleClick = () => {
+          const handleAccessClick = (e) => {
+            e.stopPropagation();
             const query = new URLSearchParams({
               roleID: role._id,
               roleName: role.name,
@@ -261,61 +263,45 @@ export default function Roles() {
           return (
             <div
               key={role._id}
-              onClick={handleClick}
-              className={`group relative flex flex-col items-center justify-between rounded-2xl p-8 cursor-pointer bg-white/70 backdrop-blur-lg border border-white/20 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 ${style.border}`}
+              className={`group relative flex flex-col items-center justify-between rounded-2xl p-8 cursor-default select-none bg-white/70 backdrop-blur-lg border border-white/20 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 ${style.border}`}
             >
-              {/* ✅ Disable icons if Super Admin */}
+              {/* Action Buttons */}
               <div className="absolute top-3 right-3 flex gap-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                 <Eye
                   title="View"
-                  className={`w-5 h-5 ${
-                    isSuperAdmin
-                      ? "text-gray-400 cursor-not-allowed"
-                      : "text-blue-500 hover:text-blue-700 cursor-pointer"
-                  }`}
-                  onClick={
-                    isSuperAdmin
-                      ? (e) => e.stopPropagation()
-                      : (e) => {
-                          e.stopPropagation();
-                          handleView(role);
-                        }
-                  }
+                  className={`w-5 h-5 cursor-pointer text-blue-500 hover:text-blue-700 transition-colors`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleView(role);
+                  }}
                 />
                 <Pencil
                   title="Edit"
                   className={`w-5 h-5 ${
                     isSuperAdmin
-                      ? "text-gray-400 cursor-not-allowed"
-                      : "text-yellow-500 hover:text-yellow-700 cursor-pointer"
+                      ? "text-gray-300 cursor-not-allowed"
+                      : "text-yellow-500 hover:text-yellow-700 cursor-pointer transition-colors"
                   }`}
-                  onClick={
-                    isSuperAdmin
-                      ? (e) => e.stopPropagation()
-                      : (e) => {
-                          e.stopPropagation();
-                          handleEdit(role);
-                        }
-                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!isSuperAdmin) handleEdit(role);
+                  }}
                 />
                 <Trash2
                   title="Delete"
                   className={`w-5 h-5 ${
                     isSuperAdmin
-                      ? "text-gray-400 cursor-not-allowed"
-                      : "text-red-500 hover:text-red-700 cursor-pointer"
+                      ? "text-gray-300 cursor-not-allowed"
+                      : "text-red-500 hover:text-red-700 cursor-pointer transition-colors"
                   }`}
-                  onClick={
-                    isSuperAdmin
-                      ? (e) => e.stopPropagation()
-                      : (e) => {
-                          e.stopPropagation();
-                          handleDelete(role._id);
-                        }
-                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!isSuperAdmin) handleDelete(role._id);
+                  }}
                 />
               </div>
 
+              {/* Icon Circle */}
               <div
                 className={`absolute -top-6 flex items-center justify-center h-16 w-16 rounded-full shadow-md ${style.bg} group-hover:scale-110 transition-transform duration-300`}
               >
@@ -330,12 +316,14 @@ export default function Roles() {
                 </h3>
               </div>
 
-              <div
-                className={`mt-6 flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border shadow-sm ${style.footerBg}`}
+              {/* Access Control Button - Navigates only here */}
+              <button
+                onClick={handleAccessClick}
+                className={`mt-6 flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border shadow-sm transition-colors cursor-pointer ${style.footerBg}`}
               >
                 <FooterIcon className={`w-5 h-5 ${style.footerIcon}`} />
                 Access Control
-              </div>
+              </button>
 
               <div
                 className={`absolute inset-x-0 bottom-0 h-1 rounded-b-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 ${style.glow}`}
@@ -345,10 +333,11 @@ export default function Roles() {
         })}
       </div>
 
+      {/* Floating Add Button */}
       <div className="group fixed bottom-8 right-8 z-50">
         <button
           onClick={handleAddNewClick}
-          className="h-16 w-16 rounded-full flex items-center justify-center bg-gradient-to-r from-indigo-500 to-pink-500 text-white shadow-lg shadow-indigo-300 hover:shadow-xl hover:scale-110 transition-all duration-300 ease-out relative after:absolute after:inset-0 after:rounded-full after:animate-ping after:bg-indigo-400/20"
+          className="h-16 w-16 rounded-full flex items-center justify-center bg-gradient-to-r from-indigo-500 to-pink-500 text-white shadow-lg shadow-indigo-300 hover:shadow-xl hover:scale-110 transition-all duration-300 ease-out relative cursor-pointer after:absolute after:inset-0 after:rounded-full after:animate-ping after:bg-indigo-400/20"
         >
           <Plus className="w-7 h-7" />
         </button>
@@ -363,7 +352,7 @@ export default function Roles() {
             <h3 className="text-lg font-semibold text-gray-800">{cardTitle}</h3>
             <button
               onClick={handleCloseCard}
-              className="text-gray-500 hover:text-gray-700 transition"
+              className="text-gray-500 hover:text-gray-700 transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -374,6 +363,7 @@ export default function Roles() {
               <label className="block text-sm font-medium text-gray-600 mb-1">
                 Name
               </label>
+
               <input
                 type="text"
                 value={newRole.name}
@@ -381,16 +371,10 @@ export default function Roles() {
                   setNewRole({ ...newRole, name: e.target.value })
                 }
                 placeholder="Enter role name"
-                className={`w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm text-gray-700 placeholder-gray-400
-      focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400
-      disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed`}
-                disabled={isReadOnly || !!editingRole}
+                disabled={isReadOnly}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm text-gray-700 placeholder-gray-400
+      focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400"
               />
-              {!!editingRole && !isReadOnly && (
-                <p className="text-xs text-red-500 mt-1">
-                  Role name cannot be changed.
-                </p>
-              )}
             </div>
 
             <div>
@@ -404,10 +388,8 @@ export default function Roles() {
                   setNewRole({ ...newRole, description: e.target.value })
                 }
                 placeholder="Enter visible name"
-                className={`w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm text-gray-700 placeholder-gray-400
-      focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-pink-400
-      disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed`}
                 disabled={isReadOnly}
+                className={`w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-pink-400 disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed`}
               />
             </div>
 
@@ -415,7 +397,7 @@ export default function Roles() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 mt-2 rounded-lg text-white font-medium bg-gradient-to-r from-indigo-500 to-pink-500 hover:from-indigo-600 hover:to-pink-600 shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2"
+                className="w-full py-2.5 mt-2 rounded-lg text-white font-medium bg-gradient-to-r from-indigo-500 to-pink-500 hover:from-indigo-600 hover:to-pink-600 shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <span className="animate-pulse">Saving...</span>
@@ -430,7 +412,7 @@ export default function Roles() {
               <button
                 type="button"
                 onClick={handleCloseCard}
-                className="w-full py-2.5 mt-2 rounded-lg text-white font-medium bg-gray-500 hover:bg-gray-600 shadow-md transition-all duration-300 flex items-center justify-center gap-2"
+                className="w-full py-2.5 mt-2 rounded-lg text-white font-medium bg-gray-500 hover:bg-gray-600 shadow-md transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer"
               >
                 Close
               </button>
