@@ -719,7 +719,7 @@ export default function EmployeeWeeklyEvaluation() {
   };
 
 return (
-    <div className="p-8 w-full">
+    <div className="p-8 w-full cursor-default select-none">
       {/* ✅ Toast */}
       {message && (
         <div className="fixed top-5 right-5 z-50">
@@ -761,7 +761,7 @@ return (
           </h2>
           <button
             onClick={handleCloseDrawer} // ✅ call reset + close function
-            className="hover:bg-white/20 p-2 rounded-full transition"
+            className="cursor-pointer hover:bg-white/20 p-2 rounded-full transition"
              >
             <X className="w-6 h-6" />
           </button>
@@ -808,7 +808,7 @@ return (
                       onClick={() => handleWeekSelect(week)}
                       // ⛔ disable only when adding and week already taken
                       disabled={!editingEvaluation && isTaken}
-                      className={`relative w-full px-3 py-2 rounded-lg text-sm font-medium shadow transition
+                      className={`cursor-pointer relative w-full px-3 py-2 rounded-lg text-sm font-medium shadow transition
     ${
       !editingEvaluation && isTaken
         ? "bg-gray-200 text-gray-400 cursor-not-allowed"
@@ -820,7 +820,7 @@ return (
                       Week {week}
                       {/* ✅ show checkmark only in Add mode */}
                       {!editingEvaluation && isTaken && (
-                        <span className="absolute top-1 right-1 text-green-600 text-xs font-bold">
+                        <span className="cursor-pointer absolute top-1 right-1 text-green-600 text-xs font-bold">
                           ✅
                         </span>
                       )}
@@ -866,7 +866,7 @@ return (
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 required
                 disabled
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm text-sm bg-white text-gray-900 disabled:bg-white disabled:text-gray-900 cursor-not-allowed"
+                className="cursor-pointer w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm text-sm bg-white text-gray-900 disabled:bg-white disabled:text-gray-900 cursor-not-allowed"
               >
                 <option value="" disabled hidden></option>
                 {users.map((u) => (
@@ -930,7 +930,7 @@ return (
                                   );
                                 }}
                                 required
-                                className="w-20 px-2 py-1 text-sm border border-gray-300 rounded-md text-center focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-gray-900"
+                                className="cursor-pointer w-20 px-2 py-1 text-sm border border-gray-300 rounded-md text-center focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-gray-900"
                               >
                                 <option value="">Select</option>
                                 {[1, 2, 3, 4, 5].map((num) => (
@@ -1018,7 +1018,7 @@ return (
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-gradient-to-r from-indigo-900 to-indigo-800 hover:from-indigo-700 hover:to-indigo-900 text-white py-3 rounded-xl font-semibold shadow-lg transition"
+                className="cursor-pointer w-full bg-gradient-to-r from-indigo-900 to-indigo-800 hover:from-indigo-700 hover:to-indigo-900 text-white py-3 rounded-xl font-semibold shadow-lg transition"
               >
                 💾 {editingEvaluation ? "Update Record" : "Save Record"}
               </button>
@@ -1049,7 +1049,7 @@ return (
                       SerSelectedWeeks
                     );
                   }}
-                  className="appearance-none px-4 py-2 pr-8 rounded-lg border border-gray-200 bg-white text-gray-900 shadow-sm text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="cursor-pointer appearance-none px-4 py-2 pr-8 rounded-lg border border-gray-200 bg-white text-gray-900 shadow-sm text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   {availableYears.map((year) => (
                     <option key={year} value={year}>
@@ -1076,7 +1076,7 @@ return (
                       SerSelectedWeeks
                     );
                   }}
-                  className="appearance-none px-4 py-2 pr-8 rounded-lg border border-gray-200 bg-white text-gray-900 shadow-sm text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="cursor-pointer appearance-none px-4 py-2 pr-8 rounded-lg border border-gray-200 bg-white text-gray-900 shadow-sm text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   {SerMonths.map((SerM) => (
                     <option key={SerM.SerValue} value={SerM.SerValue}>
@@ -1113,7 +1113,7 @@ return (
                           SerNewWeeks
                         );
                       }}
-                      className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition
+                      className={`cursor-pointer flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition
                     ${
                       SerActive
                         ? "bg-gradient-to-br from-indigo-600 to-purple-600 text-white shadow-md"
@@ -1136,7 +1136,7 @@ return (
             <>
               <button
                 onClick={() => setViewMode("list")}
-                className={`p-2 rounded-lg border transition ${
+                className={`cursor-pointer p-2 rounded-lg border transition ${
                   viewMode === "list"
                     ? "bg-indigo-600 text-white"
                     : "bg-gray-200 text-gray-700"
@@ -1147,7 +1147,7 @@ return (
               </button>
                 <button
                 onClick={() => setViewMode("card")}
-                className={`p-2 rounded-lg border transition ${
+                className={`cursor-pointer p-2 rounded-lg border transition ${
                   viewMode === "card"
                     ? "bg-indigo-600 text-white"
                     : "bg-gray-200 text-gray-700"
@@ -1216,7 +1216,7 @@ return (
                           {canAdd && (
                             <button
                               onClick={() => handleAddUser(ev._id)}
-                              className="text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
                               title="Add New Record"
                             >
                               <FilePlus className="w-6 h-6" />
@@ -1227,7 +1227,7 @@ return (
                           {canEdit && (
                             <button
                               onClick={() => handleEditEvaluation(ev._id)}
-                              className="text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
                               title="Edit Evaluation"
                             >
                               <Edit className="w-6 h-6" />
@@ -1238,7 +1238,7 @@ return (
                           {canView && (
                             <button
                               onClick={() => handleViewEvaluation(ev._id)}
-                              className="text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
                               title="View Evaluation"
                             >
                               <Glasses className="w-6 h-6" />
@@ -1320,7 +1320,7 @@ return (
                         {canDelete && (
                           <button
                             onClick={() => handleDeleteEvaluation(ev._id)}
-                            className="text-red-600 hover:text-red-800 hover:scale-110 transition-all"
+                            className="cursor-pointer text-red-600 hover:text-red-800 hover:scale-110 transition-all"
                             title="Delete Evaluation"
                           >
                             <Trash2 className="w-6 h-6" />
@@ -1465,7 +1465,7 @@ return (
                   {canAdd && (
                     <button
                       onClick={() => handleAddUser(ev._id)}
-                      className="p-1.5 rounded-full bg-green-50 text-green-600 hover:bg-green-100 transition shadow-sm"
+                      className="cursor-pointer p-1.5 rounded-full bg-green-50 text-green-600 hover:bg-green-100 transition shadow-sm"
                       title="Add Record"
                     >
                       <Plus className="w-4 h-4" />
@@ -1474,7 +1474,7 @@ return (
                   {canEdit && (
                     <button
                       onClick={() => handleEditEvaluation(ev._id)}
-                      className="p-1.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition shadow-sm"
+                      className="cursor-pointer p-1.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition shadow-sm"
                       title="Edit"
                     >
                       <Edit className="w-4 h-4" />
@@ -1483,7 +1483,7 @@ return (
                   {canView && (
                     <button
                       onClick={() => handleViewEvaluation(ev._id)}
-                      className="p-1.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition shadow-sm"
+                      className="cursor-pointer p-1.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition shadow-sm"
                       title="View"
                     >
                       <Glasses className="w-4 h-4" />
@@ -1492,7 +1492,7 @@ return (
                   {canDelete && (
                     <button
                       onClick={() => handleDeleteEvaluation(ev._id)}
-                      className="p-1.5 rounded-full bg-red-50 text-red-600 hover:bg-red-100 transition shadow-sm"
+                      className="cursor-pointer p-1.5 rounded-full bg-red-50 text-red-600 hover:bg-red-100 transition shadow-sm"
                       title="Delete"
                     >
                       <Trash2 className="w-4 h-4" />

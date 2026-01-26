@@ -193,7 +193,7 @@ export default function PerformanceReports() {
                            (reportType === 'Weekly' && (selectedMonths.length === 0 || selectedWeeks.length === 0));
 
   return (
-    <div className="flex justify-center py-6 bg-gray-100 min-h-screen w-full">
+    <div className="cursor-default select-none flex justify-center py-6 bg-gray-100 min-h-screen w-full">
       <div className="flex flex-col space-y-6 w-full max-w-10xl px-4 md:px-8">
         {/* SEARCH CRITERIA CARD */}
         <div className="w-full bg-white shadow-lg rounded-3xl p-4 sm:p-6 border border-gray-200">
@@ -208,7 +208,7 @@ export default function PerformanceReports() {
                 <select
                   value={selectedEmployee}
                   onChange={(e) => setSelectedEmployee(e.target.value)}
-                  className="w-full bg-transparent text-gray-700 text-sm focus:outline-none disabled:bg-gray-200 disabled:text-gray-500"
+                  className="cursor-pointer w-full bg-transparent text-gray-700 text-sm focus:outline-none disabled:bg-gray-200 disabled:text-gray-500"
                   disabled={isEmployeesLoading} // Disable while loading
                 >
                   {/* Show loading text or fetched options */}
@@ -233,7 +233,7 @@ export default function PerformanceReports() {
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(e.target.value)}
-                  className="w-full bg-transparent text-gray-700 text-sm focus:outline-none"
+                  className="cursor-pointer w-full bg-transparent text-gray-700 text-sm focus:outline-none"
                 >
                   {Array.from({ length: 10 }, (_, i) => currentYear - i).map((year) => (
                     <option key={year} value={year}>{year}</option>
@@ -248,7 +248,7 @@ export default function PerformanceReports() {
               <div className="flex rounded-xl bg-gray-50 p-1 shadow-inner">
                 <button
                   onClick={() => handleModeChange("Monthly")}
-                  className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
+                  className={`cursor-pointer flex-1 py-2 text-sm font-medium rounded-lg transition ${
                     reportType === "Monthly" ? "bg-indigo-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-100"
                   }`}
                 >
@@ -256,7 +256,7 @@ export default function PerformanceReports() {
                 </button>
                 <button
                   onClick={() => handleModeChange("Weekly")}
-                  className={`flex-1 py-2 text-sm font-medium rounded-lg transition ${
+                  className={`cursor-pointer flex-1 py-2 text-sm font-medium rounded-lg transition ${
                     reportType === "Weekly" ? "bg-indigo-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-100"
                   }`}
                 >
@@ -274,7 +274,7 @@ export default function PerformanceReports() {
                   <select
                     value={selectedMonths[0]}
                     onChange={(e) => setSelectedMonths([e.target.value])}
-                    className="w-full bg-transparent text-gray-700 text-sm focus:outline-none"
+                    className="cursor-pointer w-full bg-transparent text-gray-700 text-sm focus:outline-none"
                   >
                     {months.map((month) => (
                       <option key={month} value={month}>{month}</option>
@@ -294,7 +294,7 @@ export default function PerformanceReports() {
                   <button
                     key={item}
                     onClick={() => reportType === "Weekly" ? toggleWeek(item) : toggleMonth(item)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                    className={`cursor-pointer px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
                       (reportType === "Weekly" && selectedWeeks.includes(item)) ||
                       (reportType === "Monthly" && selectedMonths.includes(item))
                         ? "bg-indigo-600 text-white shadow-lg"
@@ -312,7 +312,7 @@ export default function PerformanceReports() {
               <button
                 onClick={handlePreview}
                 disabled={isPreviewDisabled} // Disable button based on loading status or selection
-                className={`flex items-center px-5 py-2.5 rounded-xl text-sm font-medium shadow-md transition ${
+                className={`cursor-pointer flex items-center px-5 py-2.5 rounded-xl text-sm font-medium shadow-md transition ${
                   isPreviewDisabled
                     ? "bg-gray-400 text-gray-700 cursor-not-allowed"
                     : "bg-green-600 text-white hover:bg-green-700"
@@ -330,7 +330,7 @@ export default function PerformanceReports() {
               <button
                 onClick={handleDownloadExcel}
                 disabled={performanceData.length === 0 || isReportLoading}
-                className={`flex items-center px-5 py-2.5 rounded-xl text-sm font-medium shadow-md transition-all ${
+                className={`cursor-pointer flex items-center px-5 py-2.5 rounded-xl text-sm font-medium shadow-md transition-all ${
                   performanceData.length > 0 && !isReportLoading
                     ? "bg-indigo-600 text-white hover:bg-indigo-700"
                     : "bg-gray-300 text-gray-600 cursor-not-allowed"

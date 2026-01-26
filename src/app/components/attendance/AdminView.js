@@ -520,7 +520,7 @@ const fetchAdminData = useCallback(async () => {
             </div>
             <button
               onClick={() => setIsModalOpen(false)}
-              className="p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-all"
+              className="cursor-pointer p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-all"
             >
               ✕
             </button>
@@ -717,14 +717,14 @@ const fetchAdminData = useCallback(async () => {
           <div className="flex justify-end gap-3 p-6 border-t border-slate-100 bg-slate-50">
             <button
               onClick={() => setIsModalOpen(false)}
-              className="px-6 py-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold uppercase text-xs shadow-sm hover:bg-slate-100 transition-all"
+              className="cursor-pointer px-6 py-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold uppercase text-xs shadow-sm hover:bg-slate-100 transition-all"
             >
               Close
             </button>
 
             <button
               onClick={() => handleSaveSelected()}
-              className="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold uppercase text-xs shadow-lg hover:bg-indigo-700 transition-all"
+              className="cursor-pointer px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold uppercase text-xs shadow-lg hover:bg-indigo-700 transition-all"
             >
               Save
             </button>
@@ -735,7 +735,7 @@ const fetchAdminData = useCallback(async () => {
   }
 
   return (
-    <div className="relative space-y-10 antialiased max-w-[1600px] mx-auto p-4 md:p-8">
+    <div className="cursor-default select-none relative space-y-10 antialiased max-w-[1600px] mx-auto p-4 md:p-8">
       {/* 0. TOAST COMPONENT */}
       {toast.show && (
         <div className="fixed top-10 left-1/2 -translate-x-1/2 z-[100] animate-in fade-in slide-in-from-top-8 duration-300">
@@ -775,7 +775,7 @@ const fetchAdminData = useCallback(async () => {
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500"
+                className="cursor-pointer p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500"
               >
                 ✕
               </button>
@@ -794,7 +794,7 @@ const fetchAdminData = useCallback(async () => {
                   await fetchManualEntryUsers(e.target.value);
                   setSelectedRows([]);
                 }}
-                className="px-4 py-2 rounded-xl border bg-slate-50"
+                className="cursor-pointer px-4 py-2 rounded-xl border bg-slate-50"
               />
             </div>
 
@@ -826,7 +826,7 @@ const fetchAdminData = useCallback(async () => {
                       }))
                     );
                   }}
-                  className="w-4 h-4 accent-indigo-600"
+                  className="cursor-pointer w-4 h-4 accent-indigo-600"
                 />
                 <div>User</div>
                 <div>Date</div>
@@ -881,7 +881,7 @@ const fetchAdminData = useCallback(async () => {
                         type="checkbox"
                         checked={isSelected}
                         onChange={(e) => handleRowCheckbox(e.target.checked)}
-                        className="w-4 h-4 accent-indigo-600"
+                        className="cursor-pointer w-4 h-4 accent-indigo-600"
                       />
 
                       <div>
@@ -897,7 +897,7 @@ const fetchAdminData = useCallback(async () => {
                         type="text"
                         value={u.date}
                         disabled
-                        className="px-3 py-2 rounded-xl border bg-slate-100 text-slate-500 text-sm"
+                        className="cursor-pointer px-3 py-2 rounded-xl border bg-slate-100 text-slate-500 text-sm"
                       />
 
                       {/* CHECK IN INPUT */}
@@ -916,7 +916,7 @@ const fetchAdminData = useCallback(async () => {
                             )
                           );
                         }}
-                        className="px-3 py-2 rounded-xl border bg-slate-50"
+                        className="cursor-pointer px-3 py-2 rounded-xl border bg-slate-50"
                       />
 
                       {/* CHECK OUT INPUT */}
@@ -934,7 +934,7 @@ const fetchAdminData = useCallback(async () => {
                             )
                           );
                         }}
-                        className="px-3 py-2 rounded-xl border bg-slate-50"
+                        className="cursor-pointer px-3 py-2 rounded-xl border bg-slate-50"
                       />
 
                       <select
@@ -951,7 +951,7 @@ const fetchAdminData = useCallback(async () => {
                             )
                           );
                         }}
-                        className="px-3 py-2 rounded-xl border bg-white font-bold uppercase text-xs"
+                        className="cursor-pointer px-3 py-2 rounded-xl border bg-white font-bold uppercase text-xs"
                       >
                         {["present", "absent", "onleave"].map((opt) => (
                           <option key={opt} value={opt}>
@@ -969,13 +969,13 @@ const fetchAdminData = useCallback(async () => {
             <div className="flex justify-end gap-3 p-6 border-t bg-slate-50">
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="px-6 py-3 rounded-xl border bg-white font-bold text-slate-600"
+                className="cursor-pointer px-6 py-3 rounded-xl border bg-white font-bold text-slate-600"
               >
                 Close
               </button>
               <button
                 onClick={handleSaveSelected}
-                className="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all"
+                className="cursor-pointer px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all"
               >
                 Save {selectedRows.length > 0 ? `(${selectedRows.length})` : ""}
               </button>
@@ -1118,13 +1118,13 @@ const fetchAdminData = useCallback(async () => {
                   <div className="flex gap-4">
                     <button
                       onClick={() => handleAction(reg._id, "Approved")}
-                      className="flex items-center gap-2 px-6 py-3 bg-white text-emerald-600 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-emerald-100 hover:bg-emerald-600 hover:text-white active:scale-95 transition-all shadow-sm"
+                      className="cursor-pointer flex items-center gap-2 px-6 py-3 bg-white text-emerald-600 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-emerald-100 hover:bg-emerald-600 hover:text-white active:scale-95 transition-all shadow-sm"
                     >
                       <Check size={16} strokeWidth={3} /> Approve
                     </button>
                     <button
                       onClick={() => handleAction(reg._id, "Rejected")}
-                      className="flex items-center gap-2 px-6 py-3 bg-white text-rose-500 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-rose-100 hover:bg-rose-500 hover:text-white active:scale-95 transition-all shadow-sm"
+                      className="cursor-pointer flex items-center gap-2 px-6 py-3 bg-white text-rose-500 text-[11px] font-bold uppercase tracking-widest rounded-2xl border border-rose-100 hover:bg-rose-500 hover:text-white active:scale-95 transition-all shadow-sm"
                     >
                       <X size={16} strokeWidth={3} /> Reject
                     </button>
@@ -1155,7 +1155,7 @@ const fetchAdminData = useCallback(async () => {
           <div className="flex flex-wrap items-center gap-2 md:gap-3 w-full xl:w-auto justify-start md:justify-end">
             <button
               onClick={downloadCSV}
-              className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 md:px-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-emerald-50 text-emerald-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest border border-emerald-100 transition-all hover:bg-emerald-600 hover:text-white active:scale-95 shadow-sm"
+              className="cursor-pointer flex-1 md:flex-none flex items-center justify-center gap-2 px-4 md:px-8 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-emerald-50 text-emerald-600 text-[10px] md:text-[11px] font-black uppercase tracking-widest border border-emerald-100 transition-all hover:bg-emerald-600 hover:text-white active:scale-95 shadow-sm"
             >
               <Download size={18} strokeWidth={2.5} />{" "}
               <span className="hidden sm:block">Export</span>
@@ -1216,7 +1216,7 @@ const fetchAdminData = useCallback(async () => {
                 setModalDate(today);
                 fetchManualEntryUsers(today);
               }}
-              className="w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:border-indigo-100 active:scale-95 transition-all shadow-sm"
+              className="cursor-pointer w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:border-indigo-100 active:scale-95 transition-all shadow-sm"
               title="Manual Action"
             >
               <UserPlus size={20} />
@@ -1232,7 +1232,7 @@ const fetchAdminData = useCallback(async () => {
                 setStatusFilter("all");
                 fetchAdminData();
               }}
-              className="w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 active:scale-95 transition-all shadow-sm"
+              className="cursor-pointer w-14 md:w-16 h-14 md:h-16 rounded-[20px] md:rounded-[24px] bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-indigo-600 active:scale-95 transition-all shadow-sm"
             >
               <RefreshCw
                 size={20}
@@ -1421,21 +1421,21 @@ const fetchAdminData = useCallback(async () => {
                         {editingId === row.id ? (
                           <button
                             onClick={() => saveRow(row.id)}
-                            className="p-2.5 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition-all shadow-md"
+                            className="cursor-pointer p-2.5 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition-all shadow-md"
                           >
                             <Save size={16} />
                           </button>
                         ) : (
                           <button
                             onClick={() => setEditingId(row.id)}
-                            className="p-2.5 rounded-xl bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-white border border-transparent hover:border-slate-200 transition-all"
+                            className="cursor-pointer p-2.5 rounded-xl bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-white border border-transparent hover:border-slate-200 transition-all"
                           >
                             <Pencil size={16} />
                           </button>
                         )}
                         <button
                           onClick={() => deleteRow(row.id)}
-                          className="p-2.5 rounded-xl bg-rose-50 text-rose-300 hover:text-rose-600 transition-all border border-transparent hover:border-rose-100"
+                          className="cursor-pointer p-2.5 rounded-xl bg-rose-50 text-rose-300 hover:text-rose-600 transition-all border border-transparent hover:border-rose-100"
                         >
                           <Trash2 size={16} />
                         </button>

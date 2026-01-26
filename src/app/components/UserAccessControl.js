@@ -619,7 +619,7 @@ export default function UserAccessControl() {
                   key={key}
                   onClick={() => setDashboardType(user.userId, key)}
                   disabled={!mainEnabled} // Disabled when main toggle is off
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg 
+                  className={`cursor-pointer cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-lg 
                                 text-sm font-semibold transition-all duration-200 shadow-sm
                                 ${
                                   active
@@ -780,7 +780,7 @@ export default function UserAccessControl() {
                 <button
                   key={key}
                   onClick={() => togglePayrollPermission(user.userId, key)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg 
+                  className={`cursor-pointer flex items-center gap-2 px-4 py-2 rounded-lg 
               text-sm font-semibold transition-all duration-200
               ${
                 active
@@ -829,7 +829,7 @@ export default function UserAccessControl() {
                 title={`${label} permission`}
                 // Master Design Toggle Styling:
                 className={`
-              p-2 rounded-lg transition-all duration-150 ease-in-out
+              cursor-pointer p-2 rounded-lg transition-all duration-150 ease-in-out
               ${
                 isActive
                   ? // Active State: Solid background, white icon for high contrast
@@ -873,7 +873,7 @@ export default function UserAccessControl() {
                 title={`${label} permission`}
                 // Master Design Toggle Styling:
                 className={`
-              p-2 rounded-lg transition-all duration-150 ease-in-out
+              cursor-pointer p-2 rounded-lg transition-all duration-150 ease-in-out
               ${
                 isActive
                   ? // Active State: Solid background, white icon for high contrast
@@ -924,7 +924,7 @@ export default function UserAccessControl() {
                       onClick={() => toggleReportPermission(user.userId, key)}
                       title={`Toggle ${label} permission`}
                       className={`
-                    p-2 rounded-full transition-all duration-200 ease-in-out
+                    cursor-pointer p-2 rounded-full transition-all duration-200 ease-in-out
                     ${
                       isActive
                         ? `bg-indigo-600 text-white shadow-md hover:bg-indigo-700`
@@ -1280,7 +1280,7 @@ export default function UserAccessControl() {
       {/* 🌟 Toast Notification */}
       {toast.message && (
         <div
-          className={`fixed top-6 right-6 z-[9999] px-5 py-3 rounded-xl shadow-lg border text-sm font-medium backdrop-blur-md 
+          className={`cursor-default select-none fixed top-6 right-6 z-[9999] px-5 py-3 rounded-xl shadow-lg border text-sm font-medium backdrop-blur-md 
         transition-all duration-700 transform animate-slide-in 
         ${
           toast.type === "success"
@@ -1302,7 +1302,7 @@ export default function UserAccessControl() {
         </div>
       )}
 
-      <div className="w-full min-h-screen flex flex-col items-center bg-gradient-to-br from-indigo-50 to-gray-100 p-4 sm:p-6 md:p-10 font-sans">
+      <div className="cursor-default select-none w-full min-h-screen flex flex-col items-center bg-gradient-to-br from-indigo-50 to-gray-100 p-4 sm:p-6 md:p-10 font-sans">
         <div className="w-full max-w-8xl mt-2">
           {/* Header */}
           <header className="flex justify-center mb-6">
@@ -1319,7 +1319,7 @@ export default function UserAccessControl() {
               <button
                 onClick={fetchUsersByRole}
                 disabled={loadingUsers}
-                className={`ml-3 group relative flex items-center justify-center gap-2 px-4 py-2 
+                className={`cursor-pointer ml-3 group relative flex items-center justify-center gap-2 px-4 py-2 
     rounded-full bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 
     hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 
     transition-all duration-500 shadow-lg hover:shadow-xl overflow-hidden
@@ -1371,7 +1371,7 @@ export default function UserAccessControl() {
                     <button
                       key={item._id}
                       onClick={() => handleTabClick(item.name)}
-                      className={`relative px-5 py-2 text-sm sm:text-base rounded-lg font-semibold transition-all duration-300 flex items-center space-x-2 
+                      className={`cursor-pointer relative px-5 py-2 text-sm sm:text-base rounded-lg font-semibold transition-all duration-300 flex items-center space-x-2 
         ${
           activeTabName === item.name
             ? "bg-gradient-to-r from-indigo-600 to-purple-500 text-white shadow-md transform scale-[1.03]"
@@ -1411,7 +1411,7 @@ export default function UserAccessControl() {
                               [activeTabName]: option.level, // remember this tab’s chosen level
                             }));
                           }}
-                          className={`relative p-3 rounded-xl border-2 text-center transition-all duration-300 shadow-md 
+                          className={`cursor-pointer relative p-3 rounded-xl border-2 text-center transition-all duration-300 shadow-md 
                           ${
                             isActive
                               ? `border-indigo-400 ${option.className} text-white transform scale-[1.03]`
@@ -1440,7 +1440,7 @@ export default function UserAccessControl() {
                 <div className="w-full mt-2 bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg transition">
                   <button
                     onClick={() => setIsUsersCollapsed(!isUsersCollapsed)}
-                    className="w-full flex justify-between items-center px-5 py-3 bg-white hover:bg-gray-50 transition"
+                    className="cursor-pointer w-full flex justify-between items-center px-5 py-3 bg-white hover:bg-gray-50 transition"
                   >
                     <div className="flex items-center gap-2">
                       <div className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-100">
@@ -1519,7 +1519,7 @@ export default function UserAccessControl() {
                                         onClick={() =>
                                           handleUpdateAccess(user.userId)
                                         }
-                                        className="px-4 py-2 text-sm bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg shadow-md 
+                                        className="cursor-pointer px-4 py-2 text-sm bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg shadow-md 
         hover:from-indigo-700 hover:to-purple-700 transition duration-200 transform hover:scale-[1.03] active:scale-[0.97]"
                                       >
                                         Update
@@ -1537,7 +1537,7 @@ export default function UserAccessControl() {
                             <div className="flex justify-center mt-6">
                               <button
                                 onClick={handleUpdateAllAccess}
-                                className="px-6 py-2 text-sm font-medium bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg shadow-md hover:from-indigo-700 hover:to-purple-700 transition duration-200 transform hover:scale-[1.03] active:scale-[0.97]"
+                                className="cursor-pointer px-6 py-2 text-sm font-medium bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg shadow-md hover:from-indigo-700 hover:to-purple-700 transition duration-200 transform hover:scale-[1.03] active:scale-[0.97]"
                               >
                                 Update All Users to &quot;{selectedAccessLevel}
                                 &quot;

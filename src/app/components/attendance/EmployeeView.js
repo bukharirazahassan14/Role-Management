@@ -232,7 +232,7 @@ export default function EmployeeView({
       .toUpperCase() || "??";
 
   return (
-    <div className="space-y-10">
+    <div className="cursor-default select-none space-y-10">
       {/* TOP STATS CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {[
@@ -307,7 +307,7 @@ export default function EmployeeView({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="cursor-default select-none grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-5 space-y-8">
           <div className="bg-white p-6 rounded-[32px] border border-slate-100 shadow-sm flex items-center gap-5">
             <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-lg shadow-indigo-100">
@@ -429,7 +429,7 @@ export default function EmployeeView({
               <button
                 onClick={handleCheckIn}
                 disabled={isCheckedIn || shiftEnded || isLoading}
-                className={`group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${
+                className={`cursor-pointer group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${
                   !isCheckedIn && !shiftEnded
                     ? "bg-emerald-500 text-white shadow-xl shadow-emerald-200 active:scale-95"
                     : "bg-slate-50 text-slate-300 cursor-not-allowed"
@@ -445,7 +445,7 @@ export default function EmployeeView({
               <button
                 onClick={handleCheckOut}
                 disabled={!isCheckedIn || shiftEnded || isLoading}
-                className={`group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${
+                className={`cursor-pointer group py-4 rounded-[22px] font-bold text-[11px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all duration-300 ${
                   isCheckedIn && !shiftEnded
                     ? "bg-indigo-600 text-white shadow-xl shadow-indigo-200 active:scale-95"
                     : "bg-slate-50 text-slate-300 cursor-not-allowed"
@@ -465,7 +465,7 @@ export default function EmployeeView({
                 <div className="flex p-1.5 bg-slate-50 rounded-[22px]">
                   <button
                     onClick={() => setActiveTab("activity")}
-                    className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${
+                    className={`cursor-pointer px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${
                       activeTab === "activity"
                         ? "bg-white text-indigo-600 shadow-sm"
                         : "text-slate-400"
@@ -475,7 +475,7 @@ export default function EmployeeView({
                   </button>
                   <button
                     onClick={() => setActiveTab("regularization")}
-                    className={`px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${
+                    className={`cursor-pointer px-6 py-3 rounded-[18px] text-[10px] font-bold uppercase tracking-widest transition-all ${
                       activeTab === "regularization"
                         ? "bg-white text-amber-600 shadow-sm"
                         : "text-slate-400"

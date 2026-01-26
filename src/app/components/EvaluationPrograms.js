@@ -146,14 +146,14 @@ export default function EvaluationPrograms() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50">
+      <div className="cursor-default select-none flex items-center justify-center h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50">
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-indigo-600 border-t-transparent"></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-100 via-white to-purple-100 p-8">
+    <div className="cursor-default select-none min-h-screen bg-gradient-to-br from-indigo-100 via-white to-purple-100 p-8">
   {/* ✅ Toast */}
   {message && (
     <div className="fixed top-5 right-5 z-50">
@@ -284,7 +284,7 @@ export default function EvaluationPrograms() {
             {/* ✅ Delete Button */}
             <button
               onClick={() => handleDelete(program._id)}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-red-100 hover:bg-red-200 text-red-600 shadow-sm transition-colors"
+              className="cursor-pointer w-9 h-9 flex items-center justify-center rounded-full bg-red-100 hover:bg-red-200 text-red-600 shadow-sm transition-colors"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -357,13 +357,13 @@ export default function EvaluationPrograms() {
           <div className="flex justify-end gap-4">
             <button
               onClick={() => setShowAddCard(false)}
-              className="p-3 rounded-full bg-gray-100 hover:bg-gray-200 transition"
+              className="cursor-pointer p-3 rounded-full bg-gray-100 hover:bg-gray-200 transition"
             >
               <X className="w-5 h-5 text-gray-600" />
             </button>
             <button
               onClick={handleAddProgram}
-              className="p-3 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow hover:from-indigo-700 hover:to-purple-700 transition"
+              className="cursor-pointer p-3 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow hover:from-indigo-700 hover:to-purple-700 transition"
             >
               <Check className="w-5 h-5" />
             </button>
@@ -373,7 +373,7 @@ export default function EvaluationPrograms() {
 
       {/* Floating Add Button */}
       <button
-        className="bg-gradient-to-br from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-full p-5 shadow-xl transition transform hover:rotate-90"
+        className="cursor-pointer bg-gradient-to-br from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-full p-5 shadow-xl transition transform hover:rotate-90"
         onClick={() => setShowAddCard(!showAddCard)}
       >
         <Plus className="w-6 h-6" />

@@ -386,7 +386,7 @@ const fetchMonthlyData = useCallback(
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 p-10">
+    <div className="cursor-default select-none min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 p-10">
       {/* Header */}
       <div className="text-center mb-10">
         <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent flex items-center justify-center gap-4 drop-shadow-sm">
@@ -399,7 +399,7 @@ const fetchMonthlyData = useCallback(
           <span className="flex items-center gap-4 text-base font-medium text-gray-600">
             <button
               onClick={() => setViewMode("Monthly")}
-              className={`transition-colors duration-200 px-3 py-1 rounded-full ${
+              className={`cursor-pointer cursor-pointer transition-colors duration-200 px-3 py-1 rounded-full ${
                 viewMode === "Monthly"
                   ? "text-indigo-600 font-semibold bg-indigo-50"
                   : "hover:text-indigo-400 hover:bg-gray-100"
@@ -410,7 +410,7 @@ const fetchMonthlyData = useCallback(
             <span className="text-gray-400 font-bold">|</span>
             <button
               onClick={() => setViewMode("Weekly")}
-              className={`transition-colors duration-200 px-3 py-1 rounded-full ${
+              className={`cursor-pointer transition-colors duration-200 px-3 py-1 rounded-full ${
                 viewMode === "Weekly"
                   ? "text-indigo-600 font-semibold bg-indigo-50"
                   : "hover:text-indigo-400 hover:bg-gray-100"
@@ -431,7 +431,7 @@ const fetchMonthlyData = useCallback(
               return (
                 <button
                   key={month}
-                  className={`px-4 py-1.5 rounded-full font-medium transition shadow-sm ${
+                  className={`cursor-pointer px-4 py-1.5 rounded-full font-medium transition shadow-sm ${
                     isSelected
                       ? "bg-indigo-600 text-white shadow-md scale-105"
                       : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -454,7 +454,7 @@ const fetchMonthlyData = useCallback(
                   key={week}
                   type="button"
                   onClick={() => handleWeekClick(week)}
-                  className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition-all duration-300 ${
+                  className={`cursor-pointer flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition-all duration-300 ${
                     isSelected
                       ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md scale-110"
                       : "bg-white/70 text-gray-700 hover:bg-indigo-50 hover:scale-105"

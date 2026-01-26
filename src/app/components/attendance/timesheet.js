@@ -268,7 +268,7 @@ export default function ModernTimeSheet() {
   const [mainTime, amPm] = timeString.split(" ");
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] relative overflow-hidden antialiased p-6 lg:p-10 text-slate-600 tracking-tight">
+    <div className="cursor-default select-none min-h-screen bg-[#F1F5F9] relative overflow-hidden antialiased p-6 lg:p-10 text-slate-600 tracking-tight">
       <style jsx global>{`
         @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@700&display=swap");
         body {
@@ -350,7 +350,7 @@ export default function ModernTimeSheet() {
             {canApplyadminPanel && (
               <button
                 onClick={() => setIsAdminMode(!isAdminMode)}
-                className="flex items-center gap-2 bg-white border border-slate-200 px-6 py-3 rounded-xl text-slate-600 font-bold text-[11px] shadow-sm hover:bg-slate-50 transition-all uppercase tracking-wider"
+                className="cursor-pointer flex items-center gap-2 bg-white border border-slate-200 px-6 py-3 rounded-xl text-slate-600 font-bold text-[11px] shadow-sm hover:bg-slate-50 transition-all uppercase tracking-wider"
               >
                 {isAdminMode ? (
                   <ShieldCheck size={14} className="text-indigo-500" />
@@ -364,7 +364,7 @@ export default function ModernTimeSheet() {
               <button
                 
                 onClick={() => setIsPopupOpen(!isPopupOpen)}
-                className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[11px] shadow-lg transition-all uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700`}
+                className={`cursor-pointer flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[11px] shadow-lg transition-all uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700`}
               >
                 <FileText size={14} />
                 <span>
@@ -391,7 +391,7 @@ export default function ModernTimeSheet() {
                   </div>
                   <button
                     onClick={() => setIsPopupOpen(false)}
-                    className="w-8 h-8 flex items-center justify-center rounded-full bg-white/50 text-slate-400 hover:text-rose-500"
+                    className="cursor-pointer w-8 h-8 flex items-center justify-center rounded-full bg-white/50 text-slate-400 hover:text-rose-500"
                   >
                     <X size={18} />
                   </button>
@@ -464,7 +464,7 @@ export default function ModernTimeSheet() {
                   </div>
                   <button
                     onClick={handleSubmitRequest}
-                    className="w-full py-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[20px] font-bold text-[12px] uppercase tracking-[0.2em] shadow-lg shadow-emerald-200"
+                    className="cursor-pointer w-full py-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[20px] font-bold text-[12px] uppercase tracking-[0.2em] shadow-lg shadow-emerald-200"
                   >
                     Submit Application
                   </button>
