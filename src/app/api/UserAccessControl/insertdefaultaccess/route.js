@@ -36,10 +36,10 @@ export async function POST(req) {
         // Dashboard
         return {
           formId: form._id,
-          fullAccess: true,
+          fullAccess: false,
           noAccess: false,
           partialAccess: {
-            enabled: false,
+            enabled: true,
             permissions: { view: false, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false , setSalary: false, payslipHistory: true, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: true, hrDashboard: false },
           },
         };
@@ -48,10 +48,10 @@ export async function POST(req) {
         return {
           formId: form._id,
           fullAccess: false,
-          noAccess: false,
+          noAccess: true,
           partialAccess: {
-            enabled: true,
-            permissions: { view: true, edit: false, add: false, delete: false, applyKpi: false , applyIncrement: false, applyGAP: false, applyRPT: false },
+            enabled: false,
+            permissions: { view: false, edit: false, add: false, delete: false, applyKpi: false , applyIncrement: false, applyGAP: false, applyRPT: false },
           },
         };
       } else if (index === 2) {
@@ -62,7 +62,7 @@ export async function POST(req) {
           noAccess: false,
           partialAccess: {
             enabled: true,
-            permissions: { view: true, edit: true, add: false, delete: false, applyKpi: false , applyIncrement: false, applyGAP: false, applyRPT: false },
+            permissions: { view: true, edit: false, add: false, delete: false, applyKpi: false , applyIncrement: false, applyGAP: false, applyRPT: false },
           },
         };
       } else {
