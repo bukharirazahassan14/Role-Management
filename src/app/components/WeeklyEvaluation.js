@@ -21,7 +21,6 @@ import {
   BarChart3,
 } from "lucide-react";
 
-
 import useIsMobile from "../hooks/useIsMobile";
 
 const generateYearOptions = () => {
@@ -70,13 +69,16 @@ export default function EmployeeWeeklyEvaluation() {
   const [editingEvaluation, setEditingEvaluation] = useState(null);
   const [takenWeeks, setTakenWeeks] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingEvalId, setDeletingEvalId] = useState(null);
+  const [addingUserId, setAddingUserId] = useState(null);
+  const [editingUserId, setEditingUserId] = useState(null);
 
   //Search>>>>>>>>>>>>>>>>>>>>>>>>>
   const [SerSelectedYear, setSerSelectedYear] = useState(
-    new Date().getFullYear()
+    new Date().getFullYear(),
   );
   const [SerSelectedMonth, setSerSelectedMonth] = useState(
-    new Date().getMonth() + 1
+    new Date().getMonth() + 1,
   );
   const [SerSelectedWeeks, setSerSelectedWeeks] = useState([]); // multiple selectable
 
@@ -109,7 +111,7 @@ export default function EmployeeWeeklyEvaluation() {
         score: DEFAULT_SCORE,
         weightage: prog.Weightage,
         weightedRating: parseFloat(
-          ((DEFAULT_SCORE * prog.Weightage) / 100).toFixed(2)
+          ((DEFAULT_SCORE * prog.Weightage) / 100).toFixed(2),
         ),
       }));
       setEvaluationScores(initialScores);
@@ -162,7 +164,7 @@ export default function EmployeeWeeklyEvaluation() {
     }
 
     const currentForm = formAccess.find(
-      (f) => String(f.formId) === String(activeFormId)
+      (f) => String(f.formId) === String(activeFormId),
     );
 
     if (currentForm) {
@@ -213,7 +215,7 @@ export default function EmployeeWeeklyEvaluation() {
         atob(base64)
           .split("")
           .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-          .join("")
+          .join(""),
       );
       return JSON.parse(jsonPayload);
     } catch {
@@ -327,9 +329,9 @@ export default function EmployeeWeeklyEvaluation() {
             score: DEFAULT_SCORE,
             weightage: prog.Weightage,
             weightedRating: parseFloat(
-              ((DEFAULT_SCORE * prog.Weightage) / 100).toFixed(2)
+              ((DEFAULT_SCORE * prog.Weightage) / 100).toFixed(2),
             ),
-          }))
+          })),
         );
       }
     } catch (err) {
@@ -353,7 +355,7 @@ export default function EmployeeWeeklyEvaluation() {
         await SerNotifyChange(
           SerSelectedYear,
           SerSelectedMonth,
-          SerSelectedWeeks
+          SerSelectedWeeks,
         );
       } catch (error) {
         console.error("Error during initial data fetch:", error);
@@ -397,12 +399,15 @@ export default function EmployeeWeeklyEvaluation() {
 
   const handleAddUser = async (userId) => {
     try {
+      setAddingUserId(userId); // 🔹 start loader
+      document.body.style.cursor = "wait"; // 🔹 cursor wait
+
       const currentyear = SerSelectedYear;
       const currentMonth = SerSelectedMonth;
 
       // ✅ Fetch user's evaluation data for this month
       const res = await fetch(
-        `/api/weeklyevaluation/performance/${userId}?month=${currentMonth}&year=${currentyear}`
+        `/api/weeklyevaluation/performance/${userId}?month=${currentMonth}&year=${currentyear}`,
       );
       const data = await res.json();
 
@@ -411,7 +416,7 @@ export default function EmployeeWeeklyEvaluation() {
 
       if (weekCount === 4) {
         setMessage(
-          "🎉 This month's evaluation has been completed. Congratulations!"
+          "🎉 This month's evaluation has been completed. Congratulations!",
         );
         handleCloseDrawer();
         setSuccess(true);
@@ -432,7 +437,7 @@ export default function EmployeeWeeklyEvaluation() {
 
       // ✅ Calculate week start/end
       const year = currentyear;
-      const month = currentMonth - 1; // JS month is 0-based
+      const month = currentMonth - 1;
       const lastDayOfMonth = new Date(year, month + 1, 0);
       const totalDays = lastDayOfMonth.getDate();
       const daysPerWeek = Math.ceil(totalDays / 4);
@@ -451,6 +456,9 @@ export default function EmployeeWeeklyEvaluation() {
       setMessage("⚠️ Failed to fetch evaluations.");
       setSuccess(false);
       setTimeout(() => setMessage(""), 4000);
+    } finally {
+      setAddingUserId(null); // 🔹 stop loader
+      document.body.style.cursor = "default";
     }
   };
 
@@ -465,7 +473,7 @@ export default function EmployeeWeeklyEvaluation() {
       }).toString();
 
       const res = await fetch(
-        `/api/weeklyevaluation/${selectedUserId}?${query}`
+        `/api/weeklyevaluation/${selectedUserId}?${query}`,
       );
 
       if (res.status === 404) {
@@ -486,7 +494,7 @@ export default function EmployeeWeeklyEvaluation() {
           score: s.score,
           weightage: s.weightage,
           weightedRating: s.weightedRating,
-        }))
+        })),
       );
       setSelectedWeek(week);
       setEditingEvaluation(data);
@@ -513,7 +521,7 @@ export default function EmployeeWeeklyEvaluation() {
 
   const totalScore = evaluationScores.reduce(
     (sum, s) => sum + Number(s?.score || 0),
-    0
+    0,
   );
 
   const totalRating = evaluationScores
@@ -523,6 +531,7 @@ export default function EmployeeWeeklyEvaluation() {
   const handleSubmit = async (payload) => {
     try {
       setIsSubmitting(true);
+      document.body.style.cursor = "wait"; // 🔹 cursor loader
 
       if (!payload.userId) {
         setMessage("❌ Please select a user");
@@ -542,7 +551,6 @@ export default function EmployeeWeeklyEvaluation() {
         return;
       }
 
-      // ✅ Switch POST or PUT based on editing state
       const url = editingEvaluation
         ? `/api/weeklyevaluation/${editingEvaluation._id}`
         : `/api/weeklyevaluation`;
@@ -557,7 +565,7 @@ export default function EmployeeWeeklyEvaluation() {
 
       if (!res.ok) {
         throw new Error(
-          `❌ Failed to ${editingEvaluation ? "update" : "create"} evaluation`
+          `❌ Failed to ${editingEvaluation ? "update" : "create"} evaluation`,
         );
       }
 
@@ -566,7 +574,7 @@ export default function EmployeeWeeklyEvaluation() {
       await SerNotifyChange(
         SerSelectedYear,
         SerSelectedMonth,
-        SerSelectedWeeks
+        SerSelectedWeeks,
       );
 
       await handleAddUser(payload.userId);
@@ -574,7 +582,7 @@ export default function EmployeeWeeklyEvaluation() {
       setMessage(
         `✅ Evaluation ${
           editingEvaluation ? "updated" : "submitted"
-        } successfully!`
+        } successfully!`,
       );
       setSuccess(true);
     } catch (err) {
@@ -583,22 +591,24 @@ export default function EmployeeWeeklyEvaluation() {
       setSuccess(false);
     } finally {
       setIsSubmitting(false);
+      document.body.style.cursor = "default"; // 🔹 reset cursor
       setTimeout(() => setMessage(""), 3000);
     }
-
-     };
+  };
 
   // ✅ Function to handle editing an evaluation
   const handleEditEvaluation = async (userId) => {
     try {
+      setEditingUserId(userId); // 🔹 loader starts only for this row
+      document.body.style.cursor = "wait";
+
       await fetchEvaluationPrograms();
 
-      // build query string with userId, year, month
       const query = new URLSearchParams({
         userId,
         year: SerSelectedYear,
         month: SerSelectedMonth,
-        weekNumber: 1, // ✅ always pass week = 1
+        weekNumber: 1,
       }).toString();
 
       const res = await fetch(`/api/weeklyevaluation/${userId}?${query}`);
@@ -611,7 +621,6 @@ export default function EmployeeWeeklyEvaluation() {
 
       const data = await res.json();
 
-      // Pre-fill form fields
       setSelectedUserId(data.userId?._id || "");
       setSelectedWeek(data.weekNumber);
       setWeekStart(data.weekStart.split("T")[0]);
@@ -623,7 +632,7 @@ export default function EmployeeWeeklyEvaluation() {
           score: s.score,
           weightage: s.weightage,
           weightedRating: s.weightedRating,
-        }))
+        })),
       );
 
       setEditingEvaluation(data);
@@ -631,6 +640,9 @@ export default function EmployeeWeeklyEvaluation() {
       setMessage("");
     } catch (error) {
       console.error("Error in handleEditEvaluation:", error);
+    } finally {
+      setEditingUserId(null); // 🔹 stop loader
+      document.body.style.cursor = "default";
     }
   };
 
@@ -652,12 +664,15 @@ export default function EmployeeWeeklyEvaluation() {
   const handleDeleteEvaluation = async (userId) => {
     if (
       !confirm(
-        "Are you sure you want to delete the last evaluation for this user?"
+        "Are you sure you want to delete the last evaluation for this user?",
       )
     )
       return;
 
     try {
+      setDeletingEvalId(userId); // 🔹 start loader
+      document.body.style.cursor = "wait"; // 🔹 cursor
+
       const query = new URLSearchParams({
         userId,
         year: SerSelectedYear,
@@ -672,11 +687,9 @@ export default function EmployeeWeeklyEvaluation() {
         let message = "❌ Failed to delete evaluation. Please try again.";
 
         try {
-          // Try to parse server message (if JSON)
           const errorData = await res.json();
           if (errorData?.message) message = `⚠️ ${errorData.message}`;
         } catch {
-          // fallback if not valid JSON
           const text = await res.text();
           if (text) message = `⚠️ ${text}`;
         }
@@ -689,20 +702,22 @@ export default function EmployeeWeeklyEvaluation() {
 
       const data = await res.json();
 
-      // ✅ Show success message
       setMessage("✅ Last evaluation deleted successfully");
       setSuccess(true);
       setTimeout(() => setMessage(""), 3000);
-      // ✅ Refresh list
+
       await SerNotifyChange(
         SerSelectedYear,
         SerSelectedMonth,
-        SerSelectedWeeks
+        SerSelectedWeeks,
       );
     } catch (error) {
       console.error("Error deleting evaluation:", error);
       setMessage("❌ Failed to delete evaluation. Please try again.");
       setSuccess(false);
+    } finally {
+      setDeletingEvalId(null); // 🔹 stop loader
+      document.body.style.cursor = "default";
     }
   };
 
@@ -718,12 +733,12 @@ export default function EmployeeWeeklyEvaluation() {
     setComments("");
   };
 
-return (
+  return (
     <div className="p-8 w-full cursor-default select-none">
       {/* ✅ Toast */}
       {message && (
         <div className="fixed top-5 right-5 z-50">
-            <div
+          <div
             className={`px-4 py-2 rounded shadow-lg text-white ${
               success ? "bg-green-500" : "bg-red-500"
             }`}
@@ -762,7 +777,7 @@ return (
           <button
             onClick={handleCloseDrawer} // ✅ call reset + close function
             className="cursor-pointer hover:bg-white/20 p-2 rounded-full transition"
-             >
+          >
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -813,8 +828,8 @@ return (
       !editingEvaluation && isTaken
         ? "bg-gray-200 text-gray-400 cursor-not-allowed"
         : isSelected
-        ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
-        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+          ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
+          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
     }`}
                     >
                       Week {week}
@@ -853,181 +868,209 @@ return (
                 />
               </div>
 
+              {/* 👤 User Dropdown */}
+              {/* Row 3: User Selector (Inline under dates) */}
+              <div className="w-full mt-3">
+                <label className="flex items-center text-sm font-semibold text-gray-800 mb-1">
+                  <UserCircle className="w-4 h-4 text-indigo-600 mr-2" />
+                  Select User
+                </label>
+                <select
+                  value={selectedUserId}
+                  onChange={(e) => setSelectedUserId(e.target.value)}
+                  required
+                  disabled
+                  className="cursor-pointer w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm text-sm bg-white text-gray-900 disabled:bg-white disabled:text-gray-900 cursor-not-allowed"
+                >
+                  <option value="" disabled hidden></option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.fullName} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            {/* 👤 User Dropdown */}
-            {/* Row 3: User Selector (Inline under dates) */}
-            <div className="w-full mt-3">
-              <label className="flex items-center text-sm font-semibold text-gray-800 mb-1">
-                <UserCircle className="w-4 h-4 text-indigo-600 mr-2" />
-                Select User
-              </label>
-              <select
-                value={selectedUserId}
-                onChange={(e) => setSelectedUserId(e.target.value)}
-                required
-                disabled
-                className="cursor-pointer w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm text-sm bg-white text-gray-900 disabled:bg-white disabled:text-gray-900 cursor-not-allowed"
-              >
-                <option value="" disabled hidden></option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.fullName} ({u.email})
-                  </option>
-                ))}
-              </select>
+              {/* ✅ Evaluation Programs Table */}
+              <div className="space-y-3">
+                <h3 className="text-md font-semibold text-gray-800 border-b pb-2">
+                  📊 Evaluation Programs
+                </h3>
 
-               </div>
+                {evaluationPrograms.length > 0 ? (
+                  <div className="overflow-x-auto rounded-xl shadow-sm border border-gray-200">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gradient-to-r from-gray-50 to-gray-100 text-gray-700 text-xs uppercase tracking-wide">
+                        <tr>
+                          <th className="px-4 py-2 text-left font-semibold w-[50%]">
+                            KPIs
+                          </th>
+                          <th className="px-4 py-2 text-center font-semibold w-[20%]">
+                            Wt %
+                          </th>
+                          <th className="px-4 py-2 text-center font-semibold w-[15%]">
+                            Score
+                          </th>
+                          <th className="px-4 py-2 text-center font-semibold w-[15%]">
+                            Rating
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {evaluationPrograms.map((prog, index) =>
+                          // Return an array of rows instead of Fragment
+                          [
+                            <tr
+                              key={`${prog._id}-main`}
+                              className="hover:bg-gray-50 transition-colors align-top"
+                            >
+                              <td className="px-4 py-2 font-medium text-gray-800">
+                                {prog.Name}
+                              </td>
+                              <td className="px-4 py-2 text-center text-gray-600">
+                                {prog.Weightage}
+                              </td>
+                              <td className="px-4 py-2 text-center">
+                                <select
+                                  value={evaluationScores[index]?.score || ""}
+                                  onChange={(e) => {
+                                    const val = Number(e.target.value);
+                                    handleScoreChange(
+                                      index,
+                                      val,
+                                      prog.Weightage,
+                                      prog._id,
+                                    );
+                                  }}
+                                  required
+                                  className="cursor-pointer w-20 px-2 py-1 text-sm border border-gray-300 rounded-md text-center focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-gray-900"
+                                >
+                                  <option value="">Select</option>
+                                  {[1, 2, 3, 4, 5].map((num) => (
+                                    <option
+                                      key={num}
+                                      value={num}
+                                      style={{
+                                        backgroundColor:
+                                          num === 1
+                                            ? "#fecaca"
+                                            : num === 2
+                                              ? "#fde68a"
+                                              : num === 3
+                                                ? "#fef3c7"
+                                                : num === 4
+                                                  ? "#bbf7d0"
+                                                  : "#86efac",
+                                        color: "#000",
+                                      }}
+                                    >
+                                      {num}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
 
-            {/* ✅ Evaluation Programs Table */}
-            <div className="space-y-3">
-              <h3 className="text-md font-semibold text-gray-800 border-b pb-2">
-                📊 Evaluation Programs
-              </h3>
+                              <td className="px-4 py-2 text-center font-semibold text-indigo-700">
+                                {evaluationScores[index]?.weightedRating ||
+                                  "--"}
+                              </td>
+                            </tr>,
+                          ],
+                        )}
 
-              {evaluationPrograms.length > 0 ? (
-                <div className="overflow-x-auto rounded-xl shadow-sm border border-gray-200">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gradient-to-r from-gray-50 to-gray-100 text-gray-700 text-xs uppercase tracking-wide">
-                      <tr>
-                        <th className="px-4 py-2 text-left font-semibold w-[50%]">
-                          KPIs
-                        </th>
-                        <th className="px-4 py-2 text-center font-semibold w-[20%]">
-                          Wt %
-                        </th>
-                        <th className="px-4 py-2 text-center font-semibold w-[15%]">
-                          Score
-                        </th>
-                        <th className="px-4 py-2 text-center font-semibold w-[15%]">
-                          Rating
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {evaluationPrograms.map((prog, index) =>
-                        // Return an array of rows instead of Fragment
-                        [
-                          <tr
-                            key={`${prog._id}-main`}
-                            className="hover:bg-gray-50 transition-colors align-top"
+                        {/* ✅ Totals Row */}
+                        <tr className="bg-gradient-to-r from-indigo-50 to-purple-50 font-semibold">
+                          <td
+                            className="px-4 py-2 text-right text-gray-700"
+                            colSpan={2}
                           >
-                            <td className="px-4 py-2 font-medium text-gray-800">
-                              {prog.Name}
-                            </td>
-                            <td className="px-4 py-2 text-center text-gray-600">
-                              {prog.Weightage}
-                            </td>
-                            <td className="px-4 py-2 text-center">
-                              <select
-                                value={evaluationScores[index]?.score || ""}
-                                onChange={(e) => {
-                                  const val = Number(e.target.value);
-                                  handleScoreChange(
-                                    index,
-                                    val,
-                                    prog.Weightage,
-                                    prog._id
-                                  );
-                                }}
-                                required
-                                className="cursor-pointer w-20 px-2 py-1 text-sm border border-gray-300 rounded-md text-center focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-gray-900"
-                              >
-                                <option value="">Select</option>
-                                {[1, 2, 3, 4, 5].map((num) => (
-                                  <option
-                                    key={num}
-                                    value={num}
-                                    style={{
-                                      backgroundColor:
-                                        num === 1
-                                          ? "#fecaca"
-                                          : num === 2
-                                          ? "#fde68a"
-                                          : num === 3
-                                          ? "#fef3c7"
-                                          : num === 4
-                                          ? "#bbf7d0"
-                                          : "#86efac",
-                                      color: "#000",
-                                    }}
-                                  >
-                                    {num}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
+                            ⬇ Total
+                          </td>
+                          <td className="px-4 py-2 text-center text-gray-800">
+                            {evaluationScores.reduce(
+                              (sum, s) => sum + Number(s?.score || 0),
+                              0,
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-center text-indigo-900">
+                            {evaluationScores
+                              .reduce(
+                                (sum, s) => sum + (s.weightedRating || 0),
+                                0,
+                              )
+                              .toFixed(2)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
 
-                            <td className="px-4 py-2 text-center font-semibold text-indigo-700">
-                              {evaluationScores[index]?.weightedRating || "--"}
-                            </td>
-                          </tr>,
-                        ]
-                      )}
-
-                      {/* ✅ Totals Row */}
-                      <tr className="bg-gradient-to-r from-indigo-50 to-purple-50 font-semibold">
-                        <td
-                          className="px-4 py-2 text-right text-gray-700"
-                          colSpan={2}
-                        >
-                          ⬇ Total
-                        </td>
-                        <td className="px-4 py-2 text-center text-gray-800">
-                          {evaluationScores.reduce(
-                            (sum, s) => sum + Number(s?.score || 0),
-                            0
-                          )}
-                        </td>
-                        <td className="px-4 py-2 text-center text-indigo-900">
-                          {evaluationScores
-                            .reduce(
-                              (sum, s) => sum + (s.weightedRating || 0),
-                              0
-                            )
-                            .toFixed(2)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-
-                  {/* ✅ Comments Section */}
-                  <div className="mt-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      💬 If any critical comment
-                    </label>
-                    <textarea
-                      value={comments}
-                      onChange={(e) => setComments(e.target.value)}
-                      rows={3}
-                      placeholder="Write your evaluation comments here..."
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm bg-white text-gray-900"
-                    />
+                    {/* ✅ Comments Section */}
+                    <div className="mt-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        💬 If any critical comment
+                      </label>
+                      <textarea
+                        value={comments}
+                        onChange={(e) => setComments(e.target.value)}
+                        rows={3}
+                        placeholder="Write your evaluation comments here..."
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm bg-white text-gray-900"
+                      />
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <p className="text-gray-500 text-sm italic">
-                  No evaluation programs found.
-                </p>
-              )}
+                ) : (
+                  <p className="text-gray-500 text-sm italic">
+                    No evaluation programs found.
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* Sticky footer */}
-          <div className="p-4 border-t bg-white sticky bottom-0">
-            {
+            {/* Sticky footer */}
+            <div className="p-4 border-t bg-white sticky bottom-0">
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="cursor-pointer w-full bg-gradient-to-r from-indigo-900 to-indigo-800 hover:from-indigo-700 hover:to-indigo-900 text-white py-3 rounded-xl font-semibold shadow-lg transition"
+                className={`w-full bg-gradient-to-r from-indigo-900 to-indigo-800
+      text-white py-3 rounded-xl font-semibold shadow-lg transition
+      ${
+        isSubmitting
+          ? "cursor-not-allowed opacity-70"
+          : "cursor-pointer hover:from-indigo-700 hover:to-indigo-900"
+      }
+    `}
               >
-                💾 {editingEvaluation ? "Update Record" : "Save Record"}
+                {isSubmitting ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <svg
+                      className="animate-spin h-5 w-5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      />
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                      />
+                    </svg>
+                    Processing...
+                  </span>
+                ) : (
+                  <>💾 {editingEvaluation ? "Update Record" : "Save Record"}</>
+                )}
               </button>
-            }
-          </div>
+            </div>
           </div>
         </form>
-
-         </div>
+      </div>
 
       {/* 🔍 Search & Toggle */}
       <div className="flex items-center justify-between p-2">
@@ -1046,7 +1089,7 @@ return (
                     SerNotifyChange(
                       SerYear,
                       SerSelectedMonth,
-                      SerSelectedWeeks
+                      SerSelectedWeeks,
                     );
                   }}
                   className="cursor-pointer appearance-none px-4 py-2 pr-8 rounded-lg border border-gray-200 bg-white text-gray-900 shadow-sm text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -1073,7 +1116,7 @@ return (
                     SerNotifyChange(
                       SerSelectedYear,
                       SerMonth,
-                      SerSelectedWeeks
+                      SerSelectedWeeks,
                     );
                   }}
                   className="cursor-pointer appearance-none px-4 py-2 pr-8 rounded-lg border border-gray-200 bg-white text-gray-900 shadow-sm text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -1101,7 +1144,7 @@ return (
                         let SerNewWeeks;
                         if (SerActive) {
                           SerNewWeeks = SerSelectedWeeks.filter(
-                            (w) => w !== SerW
+                            (w) => w !== SerW,
                           );
                         } else {
                           SerNewWeeks = [...SerSelectedWeeks, SerW];
@@ -1110,7 +1153,7 @@ return (
                         SerNotifyChange(
                           SerSelectedYear,
                           SerSelectedMonth,
-                          SerNewWeeks
+                          SerNewWeeks,
                         );
                       }}
                       className={`cursor-pointer flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition
@@ -1145,22 +1188,22 @@ return (
               >
                 <List className="w-5 h-5" />
               </button>
-                <button
+              <button
                 onClick={() => setViewMode("card")}
                 className={`cursor-pointer p-2 rounded-lg border transition ${
                   viewMode === "card"
                     ? "bg-indigo-600 text-white"
                     : "bg-gray-200 text-gray-700"
-                    }`}
+                }`}
                 title="Card View"
               >
                 <LayoutGrid className="w-5 h-5" />
-                 </button>
+              </button>
             </>
           )}
-             </div>
+        </div>
       </div>
-       {/* ✅ Table view */}
+      {/* ✅ Table view */}
       {viewMode === "list" && !isMobile ? (
         <div className="overflow-x-auto bg-gradient-to-br from-gray-50 to-white p-4 rounded-3xl shadow-xl border border-gray-100">
           <table className="w-full border-separate border-spacing-y-2">
@@ -1176,7 +1219,7 @@ return (
                 <th className="px-4 py-4 text-center w-[10%] rounded-r-xl">
                   Action
                 </th>
-                     </tr>
+              </tr>
             </thead>
 
             <tbody>
@@ -1216,10 +1259,39 @@ return (
                           {canAdd && (
                             <button
                               onClick={() => handleAddUser(ev._id)}
-                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              disabled={addingUserId === ev._id}
+                              className={`text-indigo-600 transition-all
+      ${
+        addingUserId === ev._id
+          ? "cursor-not-allowed opacity-50"
+          : "cursor-pointer hover:text-indigo-900 hover:scale-110"
+      }
+    `}
                               title="Add New Record"
                             >
-                              <FilePlus className="w-6 h-6" />
+                              {addingUserId === ev._id ? (
+                                <svg
+                                  className="animate-spin h-6 w-6"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                >
+                                  <circle
+                                    className="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    strokeWidth="4"
+                                  />
+                                  <path
+                                    className="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                  />
+                                </svg>
+                              ) : (
+                                <FilePlus className="w-6 h-6" />
+                              )}
                             </button>
                           )}
 
@@ -1227,10 +1299,39 @@ return (
                           {canEdit && (
                             <button
                               onClick={() => handleEditEvaluation(ev._id)}
-                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              disabled={editingUserId === ev._id}
+                              className={`text-indigo-600 transition-all
+      ${
+        editingUserId === ev._id
+          ? "cursor-not-allowed opacity-60"
+          : "cursor-pointer hover:text-indigo-900 hover:scale-110"
+      }
+    `}
                               title="Edit Evaluation"
                             >
-                              <Edit className="w-6 h-6" />
+                              {editingUserId === ev._id ? (
+                                <svg
+                                  className="animate-spin w-6 h-6"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                >
+                                  <circle
+                                    className="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    strokeWidth="4"
+                                  />
+                                  <path
+                                    className="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                  />
+                                </svg>
+                              ) : (
+                                <Edit className="w-6 h-6" />
+                              )}
                             </button>
                           )}
 
@@ -1320,10 +1421,39 @@ return (
                         {canDelete && (
                           <button
                             onClick={() => handleDeleteEvaluation(ev._id)}
-                            className="cursor-pointer text-red-600 hover:text-red-800 hover:scale-110 transition-all"
+                            disabled={deletingEvalId === ev._id}
+                            className={`text-red-600 transition-all
+        ${
+          deletingEvalId === ev._id
+            ? "cursor-not-allowed opacity-50"
+            : "cursor-pointer hover:text-red-800 hover:scale-110"
+        }
+      `}
                             title="Delete Evaluation"
                           >
-                            <Trash2 className="w-6 h-6" />
+                            {deletingEvalId === ev._id ? (
+                              <svg
+                                className="animate-spin h-6 w-6"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                              >
+                                <circle
+                                  className="opacity-25"
+                                  cx="12"
+                                  cy="12"
+                                  r="10"
+                                  stroke="currentColor"
+                                  strokeWidth="4"
+                                />
+                                <path
+                                  className="opacity-75"
+                                  fill="currentColor"
+                                  d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                />
+                              </svg>
+                            ) : (
+                              <Trash2 className="w-6 h-6" />
+                            )}
                           </button>
                         )}
                       </td>
@@ -1331,7 +1461,7 @@ return (
                   );
                 })
               )}
-                </tbody>
+            </tbody>
           </table>
         </div>
       ) : (
@@ -1396,7 +1526,7 @@ return (
                           );
                         })}
                       </div>
-                         </div>
+                    </div>
                   </div>
                 </div>
 
@@ -1498,12 +1628,12 @@ return (
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
-                    </div>
+                </div>
               </div>
             );
           })}
-          </div>
+        </div>
       )}
-      </div> // <-- Main return div closure
-    );
+    </div> // <-- Main return div closure
+  );
 }

@@ -37,12 +37,14 @@ export default function AdminTimeSheet() {
   const [manualUsers, setManualUsers] = useState([]);
   const [modalDate, setModalDate] = useState("");
   const [selectedRows, setSelectedRows] = useState([]);
+  const [modalSearch, setModalSearch] = useState("");
+  const [filteredManualUsers, setFilteredManualUsers] = useState([]);
 
   // ✅ New States for Missing Users Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [isFetchingUsers, setIsFetchingUsers] = useState(false);
-  
+
   const [stats, setStats] = useState({
     present: 0,
     absent: 0,
@@ -96,7 +98,7 @@ export default function AdminTimeSheet() {
     setToast({ show: true, message, type });
     setTimeout(
       () => setToast({ show: false, message: "", type: "success" }),
-      3000
+      3000,
     );
   };
 
@@ -122,71 +124,94 @@ export default function AdminTimeSheet() {
     }
   };
 
-const fetchAdminData = useCallback(async () => {
-  if (!fromDate || !toDate) return;
+  const fetchAdminData = useCallback(async () => {
+    if (!fromDate || !toDate) return;
 
-  try {
-    setIsLoading(true);
-    const params = new URLSearchParams();
-    params.append("fromDate", fromDate);
-    params.append("toDate", toDate);
-    if (searchTerm && searchTerm.trim() !== "") params.append("search", searchTerm.trim());
-    if (statusFilter && statusFilter !== "all") params.append("status", statusFilter);
+    try {
+      setIsLoading(true);
+      const params = new URLSearchParams();
+      params.append("fromDate", fromDate);
+      params.append("toDate", toDate);
+      if (searchTerm && searchTerm.trim() !== "")
+        params.append("search", searchTerm.trim());
+      if (statusFilter && statusFilter !== "all")
+        params.append("status", statusFilter);
 
-    const response = await fetch(`/api/attendance/admin-all?${params.toString()}`);
-    const data = await response.json();
+      const response = await fetch(
+        `/api/attendance/admin-all?${params.toString()}`,
+      );
+      const data = await response.json();
 
-    if (response.ok) {
-      // ✅ FIX: Calculate stats from the RAW API data before any frontend filtering
-      const totals = data.history.reduce((acc, item) => {
-        const s = (item.status || "").toLowerCase();
-        
-        if (s === "present") acc.present++;
-        if (s === "absent") acc.absent++;
-        if (s === "onleave") acc.onLeave++;
-        
-        // Summing the 1s and 0s from your JSON
-        acc.late += (Number(item.countLate) || 0);
-        acc.halfDay += (Number(item.countHalfDay) || 0);
-        
-        return acc;
-      }, { present: 0, absent: 0, halfDay: 0, late: 0, onLeave: 0 });
+      if (response.ok) {
+        // ✅ FIX: Calculate stats from the RAW API data before any frontend filtering
+        const totals = data.history.reduce(
+          (acc, item) => {
+            const s = (item.status || "").toLowerCase();
 
-      // Update stats state
-      setStats(totals);
+            if (s === "present") acc.present++;
+            if (s === "absent") acc.absent++;
+            if (s === "onleave") acc.onLeave++;
 
-      // Map the history for the table
-      const formattedHistory = data.history.map((item) => {
-        const fullName = `${item.user?.firstName || ""} ${item.user?.lastName || ""}`.trim();
-        return {
-          id: item._id,
-          userId: item.userId,
-          name: fullName || "Employee",
-          dept: item.user?.jd || "Staff",
-          date: new Date(item.date).toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }),
-          in: item.checkIn ? new Date(item.checkIn).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }) : "-",
-          out: item.checkOut ? new Date(item.checkOut).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }) : "-",
-          hrs: formatSmartTime(item.totalHours),
-          status: item.status || "Present",
-          type: (item.status || "present").toLowerCase().replace(/\s/g, ""),
-          initial: (fullName || "E").split(" ").map(n => n[0]).join("").toUpperCase(),
-        };
-      });
+            // Summing the 1s and 0s from your JSON
+            acc.late += Number(item.countLate) || 0;
+            acc.halfDay += Number(item.countHalfDay) || 0;
 
-      setAttendanceData(formattedHistory);
-      setRegularizationRequests(data.regularization || []);
+            return acc;
+          },
+          { present: 0, absent: 0, halfDay: 0, late: 0, onLeave: 0 },
+        );
+
+        // Update stats state
+        setStats(totals);
+
+        // Map the history for the table
+        const formattedHistory = data.history.map((item) => {
+          const fullName =
+            `${item.user?.firstName || ""} ${item.user?.lastName || ""}`.trim();
+          return {
+            id: item._id,
+            userId: item.userId,
+            name: fullName || "Employee",
+            dept: item.user?.jd || "Staff",
+            date: new Date(item.date).toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            }),
+            in: item.checkIn
+              ? new Date(item.checkIn).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                })
+              : "-",
+            out: item.checkOut
+              ? new Date(item.checkOut).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                })
+              : "-",
+            hrs: formatSmartTime(item.totalHours),
+            status: item.status || "Present",
+            type: (item.status || "present").toLowerCase().replace(/\s/g, ""),
+            initial: (fullName || "E")
+              .split(" ")
+              .map((n) => n[0])
+              .join("")
+              .toUpperCase(),
+          };
+        });
+
+        setAttendanceData(formattedHistory);
+        setRegularizationRequests(data.regularization || []);
+      }
+    } catch (error) {
+      console.error("Fetch Error:", error);
+    } finally {
+      setIsLoading(false);
     }
-  } catch (error) {
-    console.error("Fetch Error:", error);
-  } finally {
-    setIsLoading(false);
-  }
-}, [fromDate, toDate, searchTerm, statusFilter, setStats]);
-
+  }, [fromDate, toDate, searchTerm, statusFilter, setStats]);
 
   // Trigger fetch when component mounts or dates change
   useEffect(() => {
@@ -262,7 +287,7 @@ const fetchAdminData = useCallback(async () => {
           return updatedRow;
         }
         return row;
-      })
+      }),
     );
   };
 
@@ -289,7 +314,6 @@ const fetchAdminData = useCallback(async () => {
 
     const totalMinutes = extractMinutes(row.hrs);
 
-   
     try {
       const response = await fetch("/api/attendance/admin-update", {
         method: "POST",
@@ -348,7 +372,7 @@ const fetchAdminData = useCallback(async () => {
         fetchAdminData();
         showToast(
           `Request ${status} successfully`,
-          status === "Rejected" ? "error" : "success"
+          status === "Rejected" ? "error" : "success",
         );
       } else {
         showToast(result.error || "Update failed", "error");
@@ -374,9 +398,8 @@ const fetchAdminData = useCallback(async () => {
     });
   }, [searchTerm, statusFilter, attendanceData, fromDate, toDate]);
 
-
   const pendingRegs = regularizationRequests.filter(
-    (r) => r.status === "Pending"
+    (r) => r.status === "Pending",
   );
 
   const downloadCSV = () => {
@@ -412,7 +435,7 @@ const fetchAdminData = useCallback(async () => {
     link.setAttribute("href", url);
     link.setAttribute(
       "download",
-      `Attendance_Report_${fromDate}_to_${toDate}.csv`
+      `Attendance_Report_${fromDate}_to_${toDate}.csv`,
     );
     link.style.visibility = "hidden";
     document.body.appendChild(link);
@@ -420,6 +443,15 @@ const fetchAdminData = useCallback(async () => {
     document.body.removeChild(link);
     showToast("CSV Downloaded Successfully");
   };
+
+  useEffect(() => {
+    const filtered = manualUsers.filter((u) =>
+      (u.name || `${u.firstName} ${u.lastName}`)
+        .toLowerCase()
+        .includes(modalSearch.toLowerCase()),
+    );
+    setFilteredManualUsers(filtered);
+  }, [manualUsers, modalSearch]);
 
   const handleSaveSelected = async () => {
     if (selectedRows.length === 0) {
@@ -497,243 +529,6 @@ const fetchAdminData = useCallback(async () => {
     }
   };
 
-  {
-    isModalOpen && (
-      <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-        {/* Backdrop */}
-        <div
-          className="absolute inset-0 bg-black/30 backdrop-blur-sm"
-          onClick={() => setIsModalOpen(false)}
-        />
-
-        {/* Modal */}
-        <div className="relative bg-white w-full max-w-6xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-slate-100">
-            <div>
-              <h3 className="text-2xl font-extrabold text-slate-900">
-                Manual Attendance Entry
-              </h3>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mt-1">
-                Add or edit missing check-in records
-              </p>
-            </div>
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="cursor-pointer p-3 rounded-xl bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-all"
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* Date Selector */}
-          <div className="p-6 border-b border-slate-100 flex items-center gap-4">
-            <label className="text-sm font-bold text-slate-600 uppercase tracking-wide">
-              Select Date:
-            </label>
-            <input
-              type="date"
-              value={modalDate}
-              onChange={async (e) => {
-                setModalDate(e.target.value);
-                await fetchManualEntryUsers(e.target.value);
-                setSelectedRows([]);
-              }}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-            />
-          </div>
-
-          {/* Table */}
-          <div className="p-6 max-h-[65vh] overflow-y-auto">
-            <div className="grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 items-center text-xs font-bold uppercase tracking-wider text-slate-400 sticky top-0 bg-white z-10 border-b border-slate-100 px-4 py-2">
-              <input
-                type="checkbox"
-                className="w-4 h-4 accent-indigo-600 rounded"
-                checked={
-                  manualUsers.length > 0 &&
-                  selectedRows.length === manualUsers.length
-                }
-                onChange={(e) => {
-                  const updatedSelected = e.target.checked
-                    ? manualUsers.map((u) => u._id)
-                    : [];
-                  setSelectedRows(updatedSelected);
-
-                  // Auto-fill check-in, check-out, status
-                  const defaultCheckIn = "10:00 AM";
-                  const defaultCheckOut = "08:30 PM";
-
-                  const updatedUsers = manualUsers.map((u) =>
-                    updatedSelected.includes(u._id)
-                      ? {
-                          ...u,
-                          check_in: defaultCheckIn,
-                          check_out: defaultCheckOut,
-                          status: "PRESENT",
-                        }
-                      : { ...u, check_in: "", check_out: "", status: "" }
-                  );
-                  setManualUsers(updatedUsers);
-                }}
-              />
-              <div>User</div>
-              <div>Date</div>
-              <div>Check In</div>
-              <div>Check Out</div>
-              <div>Status</div>
-            </div>
-
-            {manualUsers.length === 0 ? (
-              <p className="text-center text-sm text-slate-400 py-10">
-                No missing entries for this date.
-              </p>
-            ) : (
-              manualUsers.map((u, index) => {
-                const isSelected = selectedRows.includes(u._id);
-
-                return (
-                  <div
-                    key={u._id}
-                    className={`grid grid-cols-[0.5fr_2fr_1.2fr_1.2fr_1.2fr_1.5fr] gap-4 items-center p-4 rounded-2xl border cursor-pointer ${
-                      isSelected
-                        ? "bg-indigo-50 border-indigo-200 shadow-md"
-                        : index % 2 === 0
-                        ? "bg-white border-slate-200 hover:shadow-md"
-                        : "bg-slate-50 border-slate-200 hover:shadow-md"
-                    }`}
-                    onClick={() => {
-                      const updatedSelected = [...selectedRows];
-                      const updatedUsers = [...manualUsers];
-
-                      if (isSelected) {
-                        const idx = updatedSelected.indexOf(u._id);
-                        if (idx > -1) updatedSelected.splice(idx, 1);
-                        updatedUsers[index].check_in = "";
-                        updatedUsers[index].check_out = "";
-                        updatedUsers[index].status = "";
-                      } else {
-                        updatedSelected.push(u._id);
-                        updatedUsers[index].check_in = "10:00 AM";
-                        updatedUsers[index].check_out = "08:30 PM";
-                        updatedUsers[index].status = "PRESENT";
-                      }
-
-                      setSelectedRows(updatedSelected);
-                      setManualUsers(updatedUsers);
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={(e) => {
-                        e.stopPropagation();
-                        const updatedSelected = [...selectedRows];
-                        const updatedUsers = [...manualUsers];
-
-                        if (e.target.checked) {
-                          updatedSelected.push(u._id);
-                          updatedUsers[index].check_in = "10:00 AM";
-                          updatedUsers[index].check_out = "08:30 PM";
-                          updatedUsers[index].status = "PRESENT";
-                        } else {
-                          const idx = updatedSelected.indexOf(u._id);
-                          if (idx > -1) updatedSelected.splice(idx, 1);
-                          updatedUsers[index].check_in = "";
-                          updatedUsers[index].check_out = "";
-                          updatedUsers[index].status = "";
-                        }
-
-                        setSelectedRows(updatedSelected);
-                        setManualUsers(updatedUsers);
-                      }}
-                      className="w-4 h-4 accent-indigo-600 rounded"
-                    />
-
-                    {/* USER */}
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">
-                        {u.name}
-                      </p>
-                      <p className="text-[10px] text-slate-400 font-semibold uppercase">
-                        {u.jd}
-                      </p>
-                    </div>
-
-                    {/* DATE */}
-                    <input
-                      type="date"
-                      value={u.date}
-                      readOnly
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-sm font-semibold cursor-not-allowed"
-                    />
-
-                    {/* CHECK IN */}
-                    <input
-                      type="time"
-                      value={u.check_in === "-" ? "" : u.check_in}
-                      onChange={(e) => {
-                        const updated = [...manualUsers];
-                        updated[index].check_in = e.target.value;
-                        setManualUsers(updated);
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                    />
-
-                    {/* CHECK OUT */}
-                    <input
-                      type="time"
-                      value={u.check_out === "-" ? "" : u.check_out}
-                      onChange={(e) => {
-                        const updated = [...manualUsers];
-                        updated[index].check_out = e.target.value;
-                        setManualUsers(updated);
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                    />
-
-                    {/* STATUS */}
-                    <select
-                      value={u.status.toLowerCase()}
-                      onChange={(e) => {
-                        const updated = [...manualUsers];
-                        updated[index].status = e.target.value.toUpperCase();
-                        setManualUsers(updated);
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold uppercase tracking-wider transition-all focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                    >
-                      {["present", "absent", "onleave"].map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt.toUpperCase()}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex justify-end gap-3 p-6 border-t border-slate-100 bg-slate-50">
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="cursor-pointer px-6 py-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold uppercase text-xs shadow-sm hover:bg-slate-100 transition-all"
-            >
-              Close
-            </button>
-
-            <button
-              onClick={() => handleSaveSelected()}
-              className="cursor-pointer px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold uppercase text-xs shadow-lg hover:bg-indigo-700 transition-all"
-            >
-              Save
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="cursor-default select-none relative space-y-10 antialiased max-w-[1600px] mx-auto p-4 md:p-8">
       {/* 0. TOAST COMPONENT */}
@@ -758,6 +553,7 @@ const fetchAdminData = useCallback(async () => {
         </div>
       )}
 
+      {/* 1. MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
           {/* Backdrop */}
@@ -781,7 +577,7 @@ const fetchAdminData = useCallback(async () => {
               </button>
             </div>
 
-            {/* Date Selector */}
+            {/* Date Selector + SEARCH BOX */}
             <div className="p-6 border-b border-slate-100 flex items-center gap-4">
               <label className="text-sm font-bold text-slate-600 uppercase">
                 Select Date:
@@ -796,6 +592,15 @@ const fetchAdminData = useCallback(async () => {
                 }}
                 className="cursor-pointer px-4 py-2 rounded-xl border bg-slate-50"
               />
+
+              {/* 🔥 SEARCH BOX */}
+              <input
+                type="text"
+                value={modalSearch}
+                onChange={(e) => setModalSearch(e.target.value)}
+                placeholder="Search employee..."
+                className="ml-auto px-4 py-2 rounded-xl border bg-slate-50 w-60"
+              />
             </div>
 
             {/* Table */}
@@ -805,25 +610,23 @@ const fetchAdminData = useCallback(async () => {
                 <input
                   type="checkbox"
                   checked={
-                    manualUsers.length > 0 &&
-                    selectedRows.length === manualUsers.length
+                    filteredManualUsers.length > 0 &&
+                    selectedRows.length === filteredManualUsers.length
                   }
                   onChange={(e) => {
                     const isAllChecked = e.target.checked;
 
-                    // 1. Update IDs
                     setSelectedRows(
-                      isAllChecked ? manualUsers.map((u) => u._id) : []
+                      isAllChecked ? filteredManualUsers.map((u) => u._id) : [],
                     );
 
-                    // 2. Update all row values immediately
                     setManualUsers((prev) =>
                       prev.map((u) => ({
                         ...u,
                         check_in: isAllChecked ? "10:00" : "-",
                         check_out: isAllChecked ? "19:00" : "-",
                         status: isAllChecked ? "PRESENT" : "ONLEAVE",
-                      }))
+                      })),
                     );
                   }}
                   className="cursor-pointer w-4 h-4 accent-indigo-600"
@@ -836,35 +639,32 @@ const fetchAdminData = useCallback(async () => {
               </div>
 
               {/* Rows */}
-              {manualUsers.length === 0 ? (
+              {filteredManualUsers.length === 0 ? (
                 <p className="text-center text-slate-400 py-10">
                   No missing entries
                 </p>
               ) : (
-                manualUsers.map((u, index) => {
+                filteredManualUsers.map((u, index) => {
                   const isSelected = selectedRows.includes(u._id);
 
-                  // FIXED TOGGLE FUNCTION
                   const handleRowCheckbox = (checked) => {
-                    // Update IDs list
                     setSelectedRows((prev) =>
                       checked
                         ? [...prev, u._id]
-                        : prev.filter((id) => id !== u._id)
+                        : prev.filter((id) => id !== u._id),
                     );
 
-                    // Update this specific row's values
                     setManualUsers((prev) =>
                       prev.map((row, i) =>
-                        i === index
+                        row._id === u._id
                           ? {
                               ...row,
                               check_in: checked ? "10:00" : "-",
                               check_out: checked ? "19:00" : "-",
                               status: checked ? "PRESENT" : "ONLEAVE",
                             }
-                          : row
-                      )
+                          : row,
+                      ),
                     );
                   };
 
@@ -900,26 +700,23 @@ const fetchAdminData = useCallback(async () => {
                         className="cursor-pointer px-3 py-2 rounded-xl border bg-slate-100 text-slate-500 text-sm"
                       />
 
-                      {/* CHECK IN INPUT */}
                       <input
                         type="time"
-                        // Ensures value is NEVER undefined or "-"
                         value={
                           u.check_in === "-" || !u.check_in ? "" : u.check_in
                         }
                         onChange={(e) => {
                           setManualUsers((prev) =>
-                            prev.map((row, i) =>
-                              i === index
+                            prev.map((row) =>
+                              row._id === u._id
                                 ? { ...row, check_in: e.target.value }
-                                : row
-                            )
+                                : row,
+                            ),
                           );
                         }}
                         className="cursor-pointer px-3 py-2 rounded-xl border bg-slate-50"
                       />
 
-                      {/* CHECK OUT INPUT */}
                       <input
                         type="time"
                         value={
@@ -927,11 +724,11 @@ const fetchAdminData = useCallback(async () => {
                         }
                         onChange={(e) => {
                           setManualUsers((prev) =>
-                            prev.map((row, i) =>
-                              i === index
+                            prev.map((row) =>
+                              row._id === u._id
                                 ? { ...row, check_out: e.target.value }
-                                : row
-                            )
+                                : row,
+                            ),
                           );
                         }}
                         className="cursor-pointer px-3 py-2 rounded-xl border bg-slate-50"
@@ -941,14 +738,14 @@ const fetchAdminData = useCallback(async () => {
                         value={u.status.toLowerCase()}
                         onChange={(e) => {
                           setManualUsers((prev) =>
-                            prev.map((row, i) =>
-                              i === index
+                            prev.map((row) =>
+                              row._id === u._id
                                 ? {
                                     ...row,
                                     status: e.target.value.toUpperCase(),
                                   }
-                                : row
-                            )
+                                : row,
+                            ),
                           );
                         }}
                         className="cursor-pointer px-3 py-2 rounded-xl border bg-white font-bold uppercase text-xs"
@@ -975,7 +772,7 @@ const fetchAdminData = useCallback(async () => {
               </button>
               <button
                 onClick={handleSaveSelected}
-                className="cursor-pointer px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all"
+                className="cursor-pointer px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold shadow-lg hover:bg-indigo-700 transition-all"
               >
                 Save {selectedRows.length > 0 ? `(${selectedRows.length})` : ""}
               </button>
@@ -1092,7 +889,7 @@ const fetchAdminData = useCallback(async () => {
                         <span className="text-[11px] font-bold text-slate-500 uppercase">
                           {new Date(reg.regularizationdate).toLocaleDateString(
                             "en-GB",
-                            { day: "2-digit", month: "short" }
+                            { day: "2-digit", month: "short" },
                           )}
                         </span>
                         <span className="w-1 h-1 rounded-full bg-slate-300" />
@@ -1199,7 +996,7 @@ const fetchAdminData = useCallback(async () => {
                     <option key={opt} value={opt}>
                       {opt.toUpperCase()}
                     </option>
-                  )
+                  ),
                 )}
               </select>
               <ChevronDown

@@ -1,23 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { Mail, BellRing } from "lucide-react"; // replaced icon
+import { Mail, BellRing, ArrowLeft } from "lucide-react"; // added ArrowLeft icon
+import { useRouter } from "next/navigation"; // added router for navigation
 
 export default function ForgotPassword() {
+  const router = useRouter(); // Initialize router
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  // ✅ Single state to handle all processing actions
+  const [processing, setProcessing] = useState({ id: null, action: null });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // ✅ Set processing state (using "forgot" as a generic ID)
+    setProcessing({ id: "forgot", action: "submitting" });
 
-    const res = await fetch("/api/forgot-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
+    try {
+      const res = await fetch("/api/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
 
-    const data = await res.json();
-    setMessage(data.message);
+      const data = await res.json();
+      setMessage(data.message);
+    } catch (error) {
+      setMessage("❌ Something went wrong. Please try again.");
+    } finally {
+      // ✅ Reset processing state
+      setProcessing({ id: null, action: null });
+    }
   };
 
   return (
@@ -53,26 +67,51 @@ export default function ForgotPassword() {
         )}
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
             <input
               type="email"
               placeholder="you@example.com"
               className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg shadow-sm 
-                         focus:ring-2 focus:ring-indigo-400 focus:outline-none bg-white"
+                         focus:ring-2 focus:ring-indigo-400 focus:outline-none bg-white text-gray-900"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={processing.action === "submitting"}
             />
           </div>
 
+          {/* Submit Button */}
           <button
             type="submit"
-            className="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold 
-                       hover:bg-indigo-700 transition shadow-md"
+            disabled={processing.action === "submitting"}
+            className={`w-full py-3 rounded-lg font-semibold shadow-md transition-all flex items-center justify-center gap-2
+                       ${processing.action === "submitting" 
+                          ? "bg-indigo-400 cursor-not-allowed text-white" 
+                          : "bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"}`}
           >
-            Notify Admin
+            {processing.action === "submitting" ? (
+              <>
+                <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Processing...
+              </>
+            ) : (
+              "Notify Admin"
+            )}
+          </button>
+
+          {/* ✅ New "Go to Login" Button */}
+          <button
+            type="button"
+            onClick={() => router.push("/login")}
+            className="w-full py-3 rounded-lg font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition flex items-center justify-center gap-2 border border-indigo-100 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Login
           </button>
         </form>
       </div>

@@ -37,7 +37,7 @@ export default function ModernTimeSheet() {
 
   // FORM STATES
   const [regDate, setRegDate] = useState(
-    new Date().toISOString().split("T")[0]
+    new Date().toISOString().split("T")[0],
   );
   const [correctionType, setCorrectionType] = useState("in");
   const [actualIn, setActualIn] = useState("09:00");
@@ -73,7 +73,7 @@ export default function ModernTimeSheet() {
     }
 
     const currentForm = formAccess.find(
-      (f) => String(f.formId) === String(activeFormId)
+      (f) => String(f.formId) === String(activeFormId),
     );
 
     if (currentForm) {
@@ -141,7 +141,7 @@ export default function ModernTimeSheet() {
           const h = Math.floor(totalMins / 60);
           const m = Math.floor(totalMins % 60);
           setWorkingHours(
-            `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`
+            `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`,
           );
 
           setIsCheckedIn(false);
@@ -167,8 +167,8 @@ export default function ModernTimeSheet() {
               reg.correctioncategory === "both"
                 ? "Both"
                 : reg.correctioncategory === "in"
-                ? "Check-In"
-                : "Check-Out",
+                  ? "Check-In"
+                  : "Check-Out",
             status: reg.status || "Pending",
             description: reg.description || "",
           }));
@@ -208,8 +208,8 @@ export default function ModernTimeSheet() {
 
         setWorkingHours(
           `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(
-            s
-          ).padStart(2, "0")}`
+            s,
+          ).padStart(2, "0")}`,
         );
         setDecimalHours(formatSmartTime(diffMins));
         setProgress(Math.min((diffMs / 3600000 / 9) * 100, 100).toFixed(1));
@@ -225,7 +225,6 @@ export default function ModernTimeSheet() {
       return;
     }
 
-   
     const payload = {
       userId: storedId,
       regularizationdate: regDate,
@@ -362,14 +361,11 @@ export default function ModernTimeSheet() {
             )}
             {!isAdminMode && (
               <button
-                
                 onClick={() => setIsPopupOpen(!isPopupOpen)}
                 className={`cursor-pointer flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[11px] shadow-lg transition-all uppercase tracking-wider bg-indigo-600 text-white hover:bg-indigo-700`}
               >
                 <FileText size={14} />
-                <span>
-                Request Regularization
-                </span>
+                <span>Request Regularization</span>
               </button>
             )}
 

@@ -249,7 +249,7 @@ export default function AttendanceDashboard() {
                 <Layers size={20} className="text-white" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-800 text-[16px] uppercase tracking-wider leading-none">Today&apos;s Clock In</h3>
+                <h3 className="font-bold text-slate-800 text-[16px] uppercase tracking-wider leading-none">Today&apos;s Check In</h3>
                 <p className="text-[11px] text-slate-400 font-bold uppercase mt-1 tracking-widest">Live Pulse</p>
               </div>
             </div>

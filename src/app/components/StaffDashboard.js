@@ -63,14 +63,16 @@ const AttendanceCard = () => {
   // NEW STATE: Tracks if the shift is completely finished for today
   const [isShiftFullCompleted, setIsShiftFullCompleted] = useState(false);
 
+  // --- Inside AttendanceCard component ---
+
   // 1. Initial Sync: Server Time & Restore Session from DB
   useEffect(() => {
     const initAttendance = async () => {
       const storedId = localStorage.getItem("loginID");
-      
+
       const data = await getServerTime();
       const offset = data.timestamp - Date.now();
-      
+
       const timer = setInterval(() => {
         setServerTime(new Date(Date.now() + offset));
       }, 1000);
@@ -83,22 +85,41 @@ const AttendanceCard = () => {
             body: JSON.stringify({ userId: storedId, fetchHistory: true }),
           });
           const history = await res.json();
-          
+
           const today = new Date(data.timestamp);
-          today.setHours(0,0,0,0);
-          
-          const activeRecord = history.find(r => 
-            new Date(r.date).getTime() === today.getTime()
+          today.setHours(0, 0, 0, 0);
+
+          const activeRecord = history.find(
+            (r) => new Date(r.date).getTime() === today.getTime(),
           );
 
           if (activeRecord) {
-            setPunchInTime(new Date(activeRecord.checkIn));
+            const lowerStatus = activeRecord.status?.toLowerCase() || "";
+            const isLeaveOrAbsent =
+              lowerStatus === "onleave" || lowerStatus === "absent";
+
+            // If record has check-in, set it
+            if (activeRecord.checkIn) {
+              setPunchInTime(new Date(activeRecord.checkIn));
+            }
+
+            // If record has check-out, set it
             if (activeRecord.checkOut) {
               setPunchOutTime(new Date(activeRecord.checkOut));
-              setIsCheckedIn(false);
-              // UPDATE: If a checkout exists for today, lock the button
+            }
+
+            // Logic to block the button:
+            // Block if: 1. Status is Leave/Absent OR 2. Already checked out
+            if (isLeaveOrAbsent || activeRecord.checkOut) {
               setIsShiftFullCompleted(true);
-            } else {
+              setIsCheckedIn(false);
+
+              // If it was a leave/absent, ensure timer shows 0
+              if (isLeaveOrAbsent && !activeRecord.checkIn) {
+                setWorkTimer({ h: "00", m: "00", s: "00" });
+              }
+            } else if (activeRecord.checkIn && !activeRecord.checkOut) {
+              // Only set checked in if there is a check-in AND no check-out
               setIsCheckedIn(true);
             }
           }
@@ -119,11 +140,11 @@ const AttendanceCard = () => {
       const hours = Math.floor(diffInMs / (1000 * 60 * 60));
       const minutes = Math.floor((diffInMs % (1000 * 60 * 60)) / (1000 * 60));
       const seconds = Math.floor((diffInMs % (1000 * 60)) / 1000);
-      
+
       setWorkTimer({
-        h: String(hours).padStart(2, '0'),
-        m: String(minutes).padStart(2, '0'),
-        s: String(seconds).padStart(2, '0')
+        h: String(hours).padStart(2, "0"),
+        m: String(minutes).padStart(2, "0"),
+        s: String(seconds).padStart(2, "0"),
       });
 
       const nineHoursInMs = 9 * 60 * 60 * 1000;
@@ -139,10 +160,10 @@ const AttendanceCard = () => {
 
     setIsLoading(true);
     const action = isCheckedIn ? "checkout" : "checkin";
-    
+
     try {
       const { timestamp } = await getServerTime();
-      
+
       const response = await fetch("/api/attendance/checkIn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -175,65 +196,122 @@ const AttendanceCard = () => {
 
   const formatPKTime = (date) => {
     if (!date) return "--:-- --";
-    return date.toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase();
+    return date
+      .toLocaleTimeString("en-PK", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      })
+      .toUpperCase();
   };
 
-  if (!serverTime) return <div className="h-80 bg-white rounded-3xl flex items-center justify-center text-slate-500 animate-pulse font-bold uppercase text-xs">Connecting...</div>;
+  if (!serverTime)
+    return (
+      <div className="h-80 bg-white rounded-3xl flex items-center justify-center text-slate-500 animate-pulse font-bold uppercase text-xs">
+        Connecting...
+      </div>
+    );
 
   const isOvertime = progress > 100;
 
   return (
     <div className="cursor-default select-none bg-white p-6 h-80 rounded-3xl shadow-2xl border border-gray-100 flex flex-col justify-between transition-all duration-300">
-      
       <div className="flex justify-between items-start">
         <div className="space-y-1">
-          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md tracking-tight uppercase ${
-            isShiftFullCompleted ? 'bg-gray-100 text-gray-500' : 
-            isCheckedIn ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-600'
-          }`}>
-            {isLoading ? "Processing..." : isShiftFullCompleted ? "Work Completed" : (isCheckedIn ? (isOvertime ? "Overtime Active" : "On Clock") : "Standby Mode")}
+          <span
+            className={`text-[10px] font-black px-2 py-0.5 rounded-md tracking-tight uppercase ${
+              isShiftFullCompleted
+                ? "bg-blue-100 text-blue-700" // Leave/Locked color
+                : isCheckedIn
+                  ? "bg-teal-100 text-teal-700"
+                  : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {isLoading
+              ? "Processing..."
+              : isShiftFullCompleted
+                ? "Record Locked / Completed" // Clarified label
+                : isCheckedIn
+                  ? isOvertime
+                    ? "Overtime Active"
+                    : "On Clock"
+                  : "Standby Mode"}
           </span>
           <p className="text-[11px] font-bold text-slate-500 tracking-wide uppercase pl-0.5">
-            {serverTime.toLocaleDateString('en-PK', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()}
+            {serverTime
+              .toLocaleDateString("en-PK", {
+                weekday: "short",
+                day: "2-digit",
+                month: "short",
+              })
+              .toUpperCase()}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Server PKT</p>
-          <p className="text-sm font-bold text-slate-700 tracking-tight">{formatPKTime(serverTime)}</p>
+          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+            Server PKT
+          </p>
+          <p className="text-sm font-bold text-slate-700 tracking-tight">
+            {formatPKTime(serverTime)}
+          </p>
         </div>
       </div>
 
       <div className="text-center py-2">
-        <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Duration Worked</h3>
-        
+        <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">
+          Duration Worked
+        </h3>
+
         <div className="flex items-center justify-center gap-2">
           <div className="flex flex-col items-center min-w-[60px]">
-            <span className="text-5xl font-bold text-slate-800 tracking-tighter">{workTimer.h}</span>
-            <span className="text-[10px] font-black text-slate-500 uppercase">hrs</span>
+            <span className="text-5xl font-bold text-slate-800 tracking-tighter">
+              {workTimer.h}
+            </span>
+            <span className="text-[10px] font-black text-slate-500 uppercase">
+              hrs
+            </span>
           </div>
           <span className="text-3xl font-bold text-slate-300 mb-6">:</span>
           <div className="flex flex-col items-center min-w-[60px]">
-            <span className="text-5xl font-bold text-slate-800 tracking-tighter">{workTimer.m}</span>
-            <span className="text-[10px] font-black text-slate-500 uppercase">min</span>
+            <span className="text-5xl font-bold text-slate-800 tracking-tighter">
+              {workTimer.m}
+            </span>
+            <span className="text-[10px] font-black text-slate-500 uppercase">
+              min
+            </span>
           </div>
           <span className="text-3xl font-bold text-slate-300 mb-6">:</span>
           <div className="flex flex-col items-center min-w-[60px]">
-            <span className={`text-5xl font-bold tracking-tighter ${isCheckedIn ? 'text-teal-500' : 'text-slate-800'}`}>{workTimer.s}</span>
-            <span className="text-[10px] font-black text-slate-500 uppercase">sec</span>
+            <span
+              className={`text-5xl font-bold tracking-tighter ${isCheckedIn ? "text-teal-500" : "text-slate-800"}`}
+            >
+              {workTimer.s}
+            </span>
+            <span className="text-[10px] font-black text-slate-500 uppercase">
+              sec
+            </span>
           </div>
         </div>
 
         <div className="mt-5 flex justify-center gap-8">
           {punchInTime && (
             <div className="flex flex-col items-center">
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Check In</span>
-              <span className="text-[11px] font-extrabold text-teal-600">{formatPKTime(punchInTime)}</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                Check In
+              </span>
+              <span className="text-[11px] font-extrabold text-teal-600">
+                {formatPKTime(punchInTime)}
+              </span>
             </div>
           )}
           {punchOutTime && !isCheckedIn && (
             <div className="flex flex-col items-center border-l-2 border-slate-100 pl-8">
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Check Out</span>
-              <span className="text-[11px] font-extrabold text-rose-500">{formatPKTime(punchOutTime)}</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                Check Out
+              </span>
+              <span className="text-[11px] font-extrabold text-rose-500">
+                {formatPKTime(punchOutTime)}
+              </span>
             </div>
           )}
         </div>
@@ -242,8 +320,12 @@ const AttendanceCard = () => {
       <div className="space-y-4">
         <div className="space-y-1.5">
           <div className="flex justify-between items-end px-1">
-            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">9h Daily Goal</span>
-            <span className="text-[11px] font-black text-slate-700">{progress.toFixed(1)}%</span>
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+              9h Daily Goal
+            </span>
+            <span className="text-[11px] font-black text-slate-700">
+              {progress.toFixed(1)}%
+            </span>
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden shadow-inner">
             <div
@@ -252,21 +334,32 @@ const AttendanceCard = () => {
             ></div>
           </div>
         </div>
-        
+
         {/* UPDATED BUTTON: Includes isShiftFullCompleted logic */}
         <button
           disabled={isLoading || isShiftFullCompleted}
           onClick={handleToggleCheck}
           className={`cursor-pointer w-full py-3.5 rounded-2xl font-black text-[12px] uppercase tracking-[0.15em] flex items-center justify-center gap-2 transition-all duration-300 shadow-xl ${
-            isLoading || isShiftFullCompleted ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none" :
-            isCheckedIn 
-              ? "bg-rose-500 text-white shadow-rose-200" 
-              : "bg-[#26C6B2] text-white shadow-teal-200"
+            isLoading || isShiftFullCompleted
+              ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
+              : isCheckedIn
+                ? "bg-rose-500 text-white shadow-rose-200"
+                : "bg-[#26C6B2] text-white shadow-teal-200"
           } hover:brightness-110 active:scale-[0.97]`}
         >
-          {isLoading ? "Syncing..." : 
-           isShiftFullCompleted ? "Work Completed" : 
-           isCheckedIn ? <><Square className="h-3.5 w-3.5 fill-current" /> Check Out</> : <><Play className="h-3.5 w-3.5 fill-current" /> Check IN</>}
+          {isLoading ? (
+            "Syncing..."
+          ) : isShiftFullCompleted ? (
+            "Work Completed"
+          ) : isCheckedIn ? (
+            <>
+              <Square className="h-3.5 w-3.5 fill-current" /> Check Out
+            </>
+          ) : (
+            <>
+              <Play className="h-3.5 w-3.5 fill-current" /> Check IN
+            </>
+          )}
         </button>
       </div>
     </div>
@@ -276,7 +369,7 @@ const AttendanceCard = () => {
 const CircularProgressBar = ({ percentage, color }) => {
   const safePercentage = Math.max(
     0,
-    Math.min(100, isNaN(percentage) ? 0 : percentage)
+    Math.min(100, isNaN(percentage) ? 0 : percentage),
   );
   const radius = 50;
   const circumference = 2 * Math.PI * radius;
@@ -759,7 +852,7 @@ export default function StaffDashboard() {
     const month = now.getMonth() + 1;
 
     fetch(
-      `/api/weeklyevaluation/staffdashboard?userId=${loginId}&year=${year}&month=${month}`
+      `/api/weeklyevaluation/staffdashboard?userId=${loginId}&year=${year}&month=${month}`,
     )
       .then((res) => res.json())
       .then((data) => {

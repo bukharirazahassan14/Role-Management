@@ -71,6 +71,9 @@ export default function Users() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const usersPerPage = 8; // change number of rows per page
+  const [isDeleting, setIsDeleting] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingUserId, setEditingUserId] = useState(null);
 
   const [userFormData, setUserFormData] = useState({
     firstName: "",
@@ -120,7 +123,7 @@ export default function Users() {
     }
 
     const currentForm = formAccess.find(
-      (f) => String(f.formId) === String(activeFormId)
+      (f) => String(f.formId) === String(activeFormId),
     );
 
     if (currentForm) {
@@ -166,7 +169,7 @@ export default function Users() {
         atob(base64)
           .split("")
           .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-          .join("")
+          .join(""),
       );
       return JSON.parse(jsonPayload);
     } catch (err) {
@@ -213,7 +216,7 @@ export default function Users() {
         emergencyContact: selectedUser.emergencyContact || "",
         emergencyRelation: selectedUser.emergencyRelation || "",
         cnic: selectedUser.cnic || "",
-        role: selectedUser.role?._id || "", 
+        role: selectedUser.role?._id || "",
         medicalCondition: selectedUser.medicalCondition || "",
         jd: selectedUser.jd || "",
         exp: selectedUser.exp || "",
@@ -221,7 +224,7 @@ export default function Users() {
         accNumber: selectedUser.accNumber || "",
         bankName: selectedUser.bankName || "",
         iban: selectedUser.iban || "",
-        password: "", 
+        password: "",
         isActive: selectedUser.isActive ?? true,
         shiftIn: selectedUser.shiftIn || "10:00",
         shiftOut: selectedUser.shiftOut || "19:00",
@@ -259,7 +262,7 @@ export default function Users() {
     const formData = new FormData();
     formData.append(
       "title",
-      newTitle || `File ${fileFrameUser.files?.length + 1 || 1}`
+      newTitle || `File ${fileFrameUser.files?.length + 1 || 1}`,
     );
     formData.append("description", newDescription);
     formData.append("file", newFile);
@@ -432,32 +435,29 @@ export default function Users() {
       shiftOut: formData.get("shiftOut"),
       lateMark: formData.get("lateMark"),
     };
-    
+
     try {
+      setIsSubmitting(true); // 🔹 start loader
+      document.body.style.cursor = "wait"; // 🔹 cursor
+
       const res = await fetch(
         selectedUser ? `/api/users/${userFormData.id}` : "/api/users",
         {
-          method: selectedUser ? "PUT" : "POST", // ✅ PUT if editing, POST if adding
+          method: selectedUser ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(userData),
-        }
+        },
       );
 
       if (!res.ok) {
         throw new Error(
-          selectedUser ? "Failed to update user" : "Failed to create user"
+          selectedUser ? "Failed to update user" : "Failed to create user",
         );
       }
 
       const data = await res.json();
 
-      // ✅ If new user created
       if (!selectedUser) {
-        console.log("✅ User created successfully!");
-        console.log("🆔 User ID:", data.userId);
-        console.log("🎭 Role:", data.role);
-
-        // ✅ Create default access control for new user
         const accessRes = await fetch(
           "/api/UserAccessControl/insertdefaultaccess",
           {
@@ -465,25 +465,11 @@ export default function Users() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               userId: data.userId,
-              roleId: data.role, // 👈 backend expects roleId
+              roleId: data.role,
             }),
-          }
+          },
         );
-
-        if (!accessRes.ok) {
-          console.error("⚠️ Failed to insert default access control");
-        } else {
-          const accessData = await accessRes.json();
-          console.log("✅ Default access inserted:", accessData);
-        }
-      }
-      // ✅ If existing user updated
-      else {
-        console.log("✅ User updated successfully!");
-        console.log("🆔 User ID:", userFormData.id);
-        console.log("🎭 Role:", userData.role);
-
-        // ✅ Update default access only if role changed
+      } else {
         const accessUpdateRes = await fetch(
           "/api/UserAccessControl/updatedefaultaccess",
           {
@@ -491,43 +477,34 @@ export default function Users() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               userId: userFormData.id,
-              roleId: userData.role, // 👈 backend checks if changed
+              roleId: userData.role,
             }),
-          }
+          },
         );
-
-        if (!accessUpdateRes.ok) {
-          console.error("⚠️ Failed to update default access control");
-        } else {
-          const updateAccessData = await accessUpdateRes.json();
-          console.log("🔁 Access control update result:", updateAccessData);
-        }
       }
 
       setSelectedUser(null);
-      // ✅ Success message
       setDrawerOpen(false);
       setMessage(
         selectedUser
           ? "✅ User updated successfully!"
-          : "✅ User created successfully!"
+          : "✅ User created successfully!",
       );
       setSuccess(true);
 
-      // ✅ Refresh user list
       const updatedRes = await fetch("/api/users");
       setUsers(await updatedRes.json());
 
-      // ✅ Reset form fields
       e.target.reset();
     } catch (err) {
       console.error("❌ Error saving user:", err);
       setMessage(
-        selectedUser ? "❌ Failed to update user" : "❌ Failed to create user"
+        selectedUser ? "❌ Failed to update user" : "❌ Failed to create user",
       );
       setSuccess(false);
     } finally {
-      // remove toast after 3s
+      setIsSubmitting(false); // 🔹 stop loader
+      document.body.style.cursor = "default";
       setTimeout(() => setMessage(""), 3000);
     }
   };
@@ -542,7 +519,9 @@ export default function Users() {
 
       if (res.ok) {
         setUsers((prev) =>
-          prev.map((u) => (u.id === userId ? { ...u, isActive: newStatus } : u))
+          prev.map((u) =>
+            u.id === userId ? { ...u, isActive: newStatus } : u,
+          ),
         );
       }
     } catch (err) {
@@ -558,7 +537,9 @@ export default function Users() {
   // Edit Existing User
   const handleEditUser = async (user) => {
     try {
-      // 👇 call your API to get full user details
+      setEditingUserId(user.id);
+      document.body.style.cursor = "wait";
+
       const res = await fetch(`/api/users/${user.id}`, {
         method: "GET",
       });
@@ -567,15 +548,21 @@ export default function Users() {
 
       const fullUser = await res.json();
 
-      setSelectedUser(fullUser); // for drawer form
-      setDrawerOpen(true); // open drawer
+      setSelectedUser(fullUser);
+      setDrawerOpen(true);
     } catch (err) {
       console.error("❌ Error fetching full user:", err);
+    } finally {
+      setEditingUserId(null);
+      document.body.style.cursor = "default";
     }
   };
 
   const handleDeleteUser = async (user) => {
     try {
+      setIsDeleting(user.id); // 🔹 start loader
+      document.body.style.cursor = "wait"; // 🔹 global cursor
+
       const response = await fetch(`/api/users/${user.id}`, {
         method: "DELETE",
       });
@@ -607,9 +594,11 @@ export default function Users() {
       console.error("Error deleting user:", error);
       setMessage("🚨 Something went wrong while deleting the user.");
       setSuccess(false);
+    } finally {
+      setIsDeleting(null); // 🔹 stop loader
+      document.body.style.cursor = "default";
     }
 
-    // ✅ Automatically hide toast after 3 seconds
     setTimeout(() => setMessage(""), 3000);
   };
 
@@ -823,7 +812,7 @@ export default function Users() {
                 required
                 disabled={
                   !["Super Admin", "Admin", "HR", "Management"].includes(
-                    currentUserRole
+                    currentUserRole,
                   )
                 }
               >
@@ -1100,9 +1089,41 @@ export default function Users() {
             {/* 💾 Submit */}
             <button
               type="submit"
-              className="cursor-pointer w-full bg-gradient-to-r from-indigo-900 via-indigo-800 to-indigo-700 hover:from-indigo-700 hover:to-indigo-900 text-white py-3.5 rounded-2xl font-semibold shadow-lg transition-transform hover:scale-[1.02]"
+              disabled={isSubmitting}
+              className={`w-full bg-gradient-to-r from-indigo-900 via-indigo-800 to-indigo-700
+    text-white py-3.5 rounded-2xl font-semibold shadow-lg transition-transform
+    ${
+      isSubmitting
+        ? "opacity-70 cursor-not-allowed"
+        : "cursor-pointer hover:from-indigo-700 hover:to-indigo-900 hover:scale-[1.02]"
+    }`}
             >
-              💾 {selectedUser ? "Update User" : "Save User"}
+              {isSubmitting ? (
+                <span className="flex items-center justify-center gap-2">
+                  <svg
+                    className="animate-spin h-5 w-5 text-white"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                    />
+                  </svg>
+                  Saving...
+                </span>
+              ) : (
+                <>💾 {selectedUser ? "Update User" : "Save User"}</>
+              )}
             </button>
           </form>
         </div>
@@ -1210,10 +1231,37 @@ export default function Users() {
                           {canEdit && (
                             <button
                               onClick={() => handleEditUser(user)}
-                              className="cursor-pointer text-indigo-600 hover:text-indigo-900 hover:scale-110 transition-all"
+                              disabled={editingUserId === user.id}
+                              className={`text-indigo-600 transition-all ${
+                                editingUserId === user.id
+                                  ? "cursor-not-allowed opacity-60"
+                                  : "cursor-pointer hover:text-indigo-900 hover:scale-110"
+                              }`}
                               title="Edit User"
                             >
-                              <Edit className="w-6 h-6" />
+                              {editingUserId === user.id ? (
+                                <svg
+                                  className="animate-spin w-6 h-6"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                >
+                                  <circle
+                                    className="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    strokeWidth="4"
+                                  />
+                                  <path
+                                    className="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                  />
+                                </svg>
+                              ) : (
+                                <Edit className="w-6 h-6" />
+                              )}
                             </button>
                           )}
 
@@ -1221,10 +1269,39 @@ export default function Users() {
                           {canDelete && (
                             <button
                               onClick={() => handleDeleteUser(user)}
-                              className="cursor-pointer text-red-500 hover:text-red-700 hover:scale-110 transition-all"
+                              disabled={isDeleting === user.id}
+                              className={`text-red-500 hover:text-red-700 transition-all
+      ${
+        isDeleting === user.id
+          ? "cursor-not-allowed opacity-50"
+          : "cursor-pointer hover:scale-110"
+      }
+    `}
                               title="Delete User"
                             >
-                              <Trash2 className="w-6 h-6" />
+                              {isDeleting === user.id ? (
+                                <svg
+                                  className="animate-spin h-6 w-6"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                >
+                                  <circle
+                                    className="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    strokeWidth="4"
+                                  />
+                                  <path
+                                    className="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                  />
+                                </svg>
+                              ) : (
+                                <Trash2 className="w-6 h-6" />
+                              )}
                             </button>
                           )}
                         </div>
@@ -1491,7 +1568,7 @@ export default function Users() {
 
       {/* ✅ Pagination + Info (visible only for Super Admin, HR, or Management) */}
       {["Super Admin", "HR", "Management", "Admin"].includes(
-        currentUserRole
+        currentUserRole,
       ) && (
         <div className="flex justify-end items-center mt-4 space-x-4">
           <p className="text-sm text-gray-500">
@@ -1581,7 +1658,7 @@ export default function Users() {
 
                         {/* ✅ Delete File */}
                         {["Super Admin", "HR", "Management", "Admin"].includes(
-                          currentUserRole
+                          currentUserRole,
                         ) && (
                           <button
                             onClick={() => handleDeleteFile(file)}
