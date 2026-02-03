@@ -687,9 +687,9 @@ export default function Sidebar() {
 
                         {/* ✅ Sub-menu for Leave Policy */}
                         <button
-                          onClick={() => handleItemClick(item, "LeavePolicy")}
+                          onClick={() => handleItemClick(item, "LeavePolicyList")}
                           className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                            activeItem === "LeavePolicy"
+                            activeItem === "LeavePolicyList"
                               ? "bg-indigo-600 text-white"
                               : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
                           }`}

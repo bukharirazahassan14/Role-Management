@@ -1,0 +1,213 @@
+[{
+  "_id": {
+    "$oid": "6981e195bd9c73d493f36b3b"
+  },
+  "name": "Annual Privilege Leave",
+  "code": "AL",
+  "type": "paid",
+  "description": "Usually 14 consecutive days for every 12 months of service.",
+  "calculationMethod": "standard",
+  "activation": {
+    "value": 3,
+    "unit": "days",
+    "from": "date_of_joining"
+  },
+  "rules": {
+    "standard": {
+      "allowance": 14,
+      "cycle": "yearly"
+    }
+  },
+  "features": {
+    "allowHalfDay": false,
+    "allowShortLeave": false
+  },
+  "resetConfiguration": {
+    "isEnabled": true,
+    "cycle": "yearly",
+    "resetDay": "last day",
+    "resetMonth": "December",
+    "carryForward": false,
+    "encashment": false
+  },
+  "applicability": "all",
+  "effectiveDate": {
+    "$date": "2026-01-01T00:00:00.000Z"
+  },
+  "expirationDate": null,
+  "status": "active",
+  "createdAt": {
+    "$date": "2026-02-03T11:52:53.993Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6981e32fbd9c73d493f36b3c"
+  },
+  "name": "Casual Leave",
+  "code": "CL",
+  "type": "paid",
+  "description": "10 days for unexpected events; usually non-encashable and non-accumulative. Requires prior supervisor approval except in emergencies.",
+  "calculationMethod": "standard",
+  "activation": {
+    "value": 3,
+    "unit": "months",
+    "from": "date_of_joining"
+  },
+  "rules": {
+    "standard": {
+      "allowance": 10,
+      "cycle": "yearly"
+    }
+  },
+  "features": {
+    "allowHalfDay": false,
+    "allowShortLeave": false
+  },
+  "resetConfiguration": {
+    "isEnabled": true,
+    "cycle": "yearly",
+    "resetDay": "last day",
+    "resetMonth": "December",
+    "carryForward": false,
+    "encashment": false
+  },
+  "applicability": "all",
+  "effectiveDate": {
+    "$date": "2026-01-01T00:00:00.000Z"
+  },
+  "expirationDate": null,
+  "status": "active",
+  "createdAt": {
+    "$date": "2026-02-03T11:59:43.520Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6981e3d2bd9c73d493f36b3d"
+  },
+  "name": "Sick Leave",
+  "code": "SL",
+  "type": "paid",
+  "description": "8 days for medical recovery; requires certificate for over 2 days. Non-accumulative.",
+  "calculationMethod": "standard",
+  "activation": {
+    "value": 3,
+    "unit": "months",
+    "from": "date_of_joining"
+  },
+  "rules": {
+    "standard": {
+      "allowance": 8,
+      "cycle": "yearly"
+    }
+  },
+  "features": {
+    "allowHalfDay": false,
+    "allowShortLeave": false
+  },
+  "resetConfiguration": {
+    "isEnabled": true,
+    "cycle": "yearly",
+    "resetDay": "last day",
+    "resetMonth": "December",
+    "carryForward": false,
+    "encashment": false
+  },
+  "applicability": "all",
+  "effectiveDate": {
+    "$date": "2026-01-01T00:00:00.000Z"
+  },
+  "expirationDate": null,
+  "status": "active",
+  "createdAt": {
+    "$date": "2026-02-03T12:02:26.178Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6981e5c8bd9c73d493f36b3e"
+  },
+  "name": "Hajj/Umrah Leave",
+  "code": "HL",
+  "type": "paid",
+  "description": "One-time 40-day paid leave for pilgrimage; granted once during total service tenure to eligible employees.",
+  "calculationMethod": "grant_based",
+  "activation": {
+    "value": 3,
+    "unit": "months",
+    "from": "date_of_joining"
+  },
+  "rules": {
+    "grant": {
+      "grantAmount": 40,
+      "minTenureToClaim": 60
+    }
+  },
+  "features": {
+    "allowHalfDay": false,
+    "allowShortLeave": false
+  },
+  "resetConfiguration": {
+    "isEnabled": true,
+    "cycle": "yearly",
+    "resetDay": "last day",
+    "resetMonth": "December",
+    "carryForward": false,
+    "encashment": false
+  },
+  "applicability": "all",
+  "effectiveDate": {
+    "$date": "2026-01-01T00:00:00.000Z"
+  },
+  "expirationDate": null,
+  "status": "inactive",
+  "createdAt": {
+    "$date": "2026-02-03T12:10:48.143Z"
+  },
+  "updatedAt": {
+    "$date": "2026-02-03T12:44:22.283Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6981e6a7bd9c73d493f36b3f"
+  },
+  "name": "Gazetted Holidays",
+  "code": "GH",
+  "type": "paid",
+  "description": "Public holidays (Eid, Ashura, Pakistan Day, etc.)—usually 12–14 days a year.",
+  "calculationMethod": "standard",
+  "activation": {
+    "value": 3,
+    "unit": "months",
+    "from": "date_of_joining"
+  },
+  "rules": {
+    "standard": {
+      "allowance": 14,
+      "cycle": "yearly"
+    }
+  },
+  "features": {
+    "allowHalfDay": false,
+    "allowShortLeave": false
+  },
+  "resetConfiguration": {
+    "isEnabled": true,
+    "cycle": "yearly",
+    "resetDay": "last day",
+    "resetMonth": "December",
+    "carryForward": false,
+    "encashment": false
+  },
+  "applicability": "all",
+  "effectiveDate": {
+    "$date": "2026-01-01T00:00:00.000Z"
+  },
+  "expirationDate": null,
+  "status": "active",
+  "createdAt": {
+    "$date": "2026-02-03T12:14:31.954Z"
+  }
+}]

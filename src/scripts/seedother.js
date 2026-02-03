@@ -238,6 +238,56 @@ export async function updateAttendance() {
   }
 }
 
+export async function updateLeaveManagement() {
+  const db = await connectToDB();
+  const database = db.connection.db;
+
+  try {
+    // 1️⃣ Insert "Assets" form (without checking for existence)
+    const insertResult = await database.collection("accesscontrolform").insertOne({
+      name: "Leave Management",
+      description: "Create and view detailed Leave Management.",
+    });
+
+    const assetsFormId = insertResult.insertedId;
+    console.log("✅ 'Leave Management' form inserted into accesscontrolform!");
+
+    // 2️⃣ Update all users in useraccesscontrol
+    await database.collection("useraccesscontrol").updateMany(
+      {
+        "formAccess.formId": { $ne: assetsFormId },
+      },
+      {
+        $push: {
+          formAccess: {
+            formId: assetsFormId,
+            fullAccess: false,
+            noAccess: false,
+            partialAccess: {
+              enabled: false,
+              permissions: {
+                view: false,
+                edit: false,
+                add: false,
+                delete: false
+              },
+            },
+          },
+        },
+      }
+    );
+
+    console.log("✅ All useraccesscontrol records updated with 'Leave Management'!");
+  } catch (err) {
+    console.error("❌ Leave Management error:", err);
+  } finally {
+    await db.connection.close();
+    console.log("🔒 MongoDB connection closed");
+  }
+}
+
+
 //seedOther();
 //updateAssets();
-updateAttendance();
+//updateAttendance();
+updateLeaveManagement();

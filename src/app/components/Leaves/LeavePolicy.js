@@ -1,8 +1,10 @@
 "use client";
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function LeavePolicy() {
-  const [activeTab, setActiveTab] = useState(4); // Default to Attendance Based for review
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState(1); // Default to Attendance Based for review
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
@@ -229,6 +231,12 @@ export default function LeavePolicy() {
       setToastMessage("Leave policy created successfully");
       setToastKey((prev) => prev + 1); // 🔥 force re-render
       setShowToast(true);
+
+      // 🏁 REDIRECT AFTER SUCCESS
+      setTimeout(() => {
+        router.push("/main/LeavePolicyList");
+      }, 1500);
+
     } catch (err) {
       // ❌ ERROR TOAST (DUPLICATE CODE WILL SHOW)
       setToastType("error");
@@ -240,17 +248,15 @@ export default function LeavePolicy() {
     }
   };
 
- useEffect(() => {
-  if (!showToast) return;
+  useEffect(() => {
+    if (!showToast) return;
 
-  const timer = setTimeout(() => {
-    setShowToast(false);
-  }, 3000);
+    const timer = setTimeout(() => {
+      setShowToast(false);
+    }, 3000);
 
-  return () => clearTimeout(timer);
-}, [toastKey, showToast]);
-
-
+    return () => clearTimeout(timer);
+  }, [toastKey, showToast]);
 
   return (
     <div className="flex w-full min-h-screen bg-[#FBFBFD] text-[#1C1C1E] font-sans relative selection:bg-indigo-100">
@@ -1013,12 +1019,19 @@ export default function LeavePolicy() {
           <div className="flex items-center gap-6 pt-12">
             <button
               onClick={handleSave}
-              className="px-14 py-5 bg-[#5B51EF] text-white text-[14px] font-bold rounded-[24px] shadow-2xl shadow-indigo-500/30 hover:-translate-y-1.5 transition-all active:scale-95 uppercase tracking-widest overflow-hidden relative group"
+              disabled={isLoading}
+              className="px-14 py-5 bg-[#5B51EF] text-white text-[14px] font-bold rounded-[24px] shadow-2xl shadow-indigo-500/30 hover:-translate-y-1.5 transition-all active:scale-95 uppercase tracking-widest overflow-hidden relative group disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             >
-              <span className="relative z-10">Create Policy</span>
+              <span className="relative z-10">
+                {isLoading ? "Updating..." : "Update Policy"}
+              </span>
               <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
             </button>
-            <button className="px-10 py-5 text-[14px] font-bold text-[#86868B] hover:text-[#1C1C1E] transition-colors uppercase tracking-widest">
+
+            <button
+              onClick={() => router.push("/main/LeavePolicyList")}
+              className="px-10 py-5 text-[14px] font-bold text-[#86868B] hover:text-[#1C1C1E] transition-colors uppercase tracking-widest"
+            >
               Discard
             </button>
           </div>
