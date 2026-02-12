@@ -226,6 +226,30 @@ export default function LeavePolicy() {
         );
       }
 
+     // ✅ Step 2: Extract Opening Balance (Handles Attendance Reward correctly)
+      let openingBalance = 0;
+
+      if (calculationMethod === "standard") {
+        openingBalance = rules.standard?.allowance || 0;
+      } else if (calculationMethod === "grant_based") {
+        openingBalance = rules.grant?.grantAmount || 0;
+      } else if (calculationMethod === "attendance_based") {
+        openingBalance = 0; // ✅ Uses attendanceReward
+      } else if (calculationMethod === "experience_based") {
+        openingBalance = 0; // Calculated later
+      }
+
+      // 🚀 Step 3: Initialize Leave Balances
+      await fetch("/api/leave-policy/balance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leavePolicyId: data.id || data._id,
+          cycle: new Date(effectiveDate).getFullYear().toString(),
+          openingBalance,
+        }),
+      });
+       
       // ✅ SUCCESS TOAST
       setToastType("success");
       setToastMessage("Leave policy created successfully");
@@ -236,7 +260,6 @@ export default function LeavePolicy() {
       setTimeout(() => {
         router.push("/main/LeavePolicyList");
       }, 1500);
-
     } catch (err) {
       // ❌ ERROR TOAST (DUPLICATE CODE WILL SHOW)
       setToastType("error");

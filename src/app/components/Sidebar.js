@@ -684,8 +684,17 @@ export default function Sidebar() {
                           <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
                           <span className="ml-2">Leaves</span>
                         </button>
-
-                        {/* ✅ Sub-menu for Leave Policy */}
+                        <button
+                          onClick={() => handleItemClick(item, "LeaveBalance")}
+                          className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
+                            activeItem === "LeaveBalance"
+                              ? "bg-indigo-600 text-white"
+                              : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
+                          }`}
+                        >
+                          <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                          <span className="ml-2">Leave Balance</span>
+                        </button>
                         <button
                           onClick={() => handleItemClick(item, "LeavePolicyList")}
                           className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${

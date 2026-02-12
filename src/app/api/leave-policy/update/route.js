@@ -51,27 +51,54 @@ export async function DELETE(req) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return new Response(JSON.stringify({ error: "ID is required" }), { status: 400 });
+      return new Response(
+        JSON.stringify({ error: "ID is required" }),
+        { status: 400 }
+      );
     }
 
     await connectToDB();
     const db = mongoose.connection.db;
-    const leavePolicyCollection = db.collection("leavepolicies");
 
+    const leavePolicyCollection = db.collection("leavepolicies");
+    const leaveBalanceCollection = db.collection("leavebalance");
+    const leaveTrailCollection = db.collection("leavetrails");
+
+    // 🔴 Delete leave balances linked to this policy
+    await leaveBalanceCollection.deleteMany({
+      leavePolicyId: id, // string match
+    });
+
+    // 🔴 Delete leave trails linked to this policy
+    await leaveTrailCollection.deleteMany({
+      leavePolicyId: id, // string match
+    });
+
+    // 🔴 Delete leave policy
     const result = await leavePolicyCollection.deleteOne({
       _id: new ObjectId(id),
     });
 
     if (result.deletedCount === 0) {
-      return new Response(JSON.stringify({ error: "Policy not found" }), { status: 404 });
+      return new Response(
+        JSON.stringify({ error: "Policy not found" }),
+        { status: 404 }
+      );
     }
 
     return new Response(
-      JSON.stringify({ success: true, message: "Policy deleted successfully" }),
+      JSON.stringify({
+        success: true,
+        message: "Policy and related leave data deleted successfully",
+      }),
       { status: 200 }
     );
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    console.error("Leave Policy Delete Error:", err);
+    return new Response(
+      JSON.stringify({ error: err.message }),
+      { status: 500 }
+    );
   }
 }
 

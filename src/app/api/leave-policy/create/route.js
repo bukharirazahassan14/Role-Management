@@ -1,3 +1,4 @@
+//app/api/leave-policy/create/route.js
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
 
@@ -23,16 +24,17 @@ export async function POST(req) {
       resetConfiguration,
       applicability,
       effectiveDate,
-      expirationDate
+      expirationDate,
     } = body;
 
     // 3️⃣ Basic validation
     if (!name || !calculationMethod || !effectiveDate) {
       return new Response(
         JSON.stringify({
-          error: "Missing required fields: name, calculationMethod, effectiveDate"
+          error:
+            "Missing required fields: name, calculationMethod, effectiveDate",
         }),
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -42,13 +44,13 @@ export async function POST(req) {
     // 5️⃣ Duplicate code check (ONLY if code exists)
     if (normalizedCode) {
       const existingCode = await leavePolicyCollection.findOne({
-        code: normalizedCode
+        code: normalizedCode,
       });
 
       if (existingCode) {
         return new Response(
           JSON.stringify({ error: "Leave code already exists" }),
-          { status: 409 }
+          { status: 409 },
         );
       }
     }
@@ -64,43 +66,43 @@ export async function POST(req) {
       activation: {
         value: Number(activation?.value || 0),
         unit: activation?.unit || "days",
-        from: activation?.from || "date_of_joining"
+        from: activation?.from || "date_of_joining",
       },
 
       rules: {
         ...(rules?.standard && {
           standard: {
             allowance: Number(rules.standard.allowance),
-            cycle: rules.standard.cycle
-          }
+            cycle: rules.standard.cycle,
+          },
         }),
 
         ...(rules?.experienceSlabs && {
-          experienceSlabs: rules.experienceSlabs.map(slab => ({
+          experienceSlabs: rules.experienceSlabs.map((slab) => ({
             minYears: Number(slab.minYears),
             maxYears: Number(slab.maxYears),
-            grantAmount: Number(slab.grantAmount)
-          }))
+            grantAmount: Number(slab.grantAmount),
+          })),
         }),
 
         ...(rules?.grant && {
           grant: {
             grantAmount: Number(rules.grant.grantAmount),
-            minTenureToClaim: Number(rules.grant.minTenureToClaim)
-          }
+            minTenureToClaim: Number(rules.grant.minTenureToClaim),
+          },
         }),
 
         ...(rules?.attendance && {
           attendance: {
             grantAmount: Number(rules.attendance.grantAmount),
-            threshold: Number(rules.attendance.threshold)
-          }
-        })
+            threshold: Number(rules.attendance.threshold),
+          },
+        }),
       },
 
       features: {
         allowHalfDay: Boolean(features?.allowHalfDay),
-        allowShortLeave: Boolean(features?.allowShortLeave)
+        allowShortLeave: Boolean(features?.allowShortLeave),
       },
 
       resetConfiguration: {
@@ -109,7 +111,7 @@ export async function POST(req) {
         resetDay: resetConfiguration?.resetDay || "last day",
         resetMonth: resetConfiguration?.resetMonth || "December",
         carryForward: Boolean(resetConfiguration?.carryForward),
-        encashment: Boolean(resetConfiguration?.encashment)
+        encashment: Boolean(resetConfiguration?.encashment),
       },
 
       applicability: applicability || "all",
@@ -118,24 +120,24 @@ export async function POST(req) {
       expirationDate: expirationDate ? new Date(expirationDate) : null,
 
       status: "active",
-      createdAt: new Date()
+      createdAt: new Date(),
     };
 
     // 7️⃣ Insert
-    await leavePolicyCollection.insertOne(policyPayload);
+    const result = await leavePolicyCollection.insertOne(policyPayload);
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: "Leave policy created successfully"
+        id: result.insertedId, // ✅ now defined
+        message: "Leave policy created successfully",
       }),
-      { status: 201 }
+      { status: 201 },
     );
   } catch (err) {
     console.error("Leave Policy Create Error:", err);
-    return new Response(
-      JSON.stringify({ error: err.message }),
-      { status: 500 }
-    );
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+    });
   }
 }
