@@ -1,239 +1,406 @@
 "use client";
 
-import React, { useState } from "react";
-import { Search, Download, Settings2, History } from "lucide-react";
-
-const LEAVE_DATA = [
-  {
-    name: "Hassan Bukhari",
-    "Casual Leave": 14,
-    "Sick Leave": "-",
-    "Annual": 20,
-    "Earned": 5,
-    "Optional": 3,
-    "Maternity Leave": 0,
-    "Paternity Leave": "-",
-    "Comp Off": 2,
-    "Study Leave": "-",
-    "Unpaid Leave": 1,
-    "Special Leave": 0,
-    jd: "Senior Software Engineer",
-  },
-  {
-    name: "Lilly Williams",
-    "Casual Leave": 14,
-    "Sick Leave": "-",
-    "Annual": 15,
-    "Earned": 6,
-    "Optional": 2,
-    "Maternity Leave": "-",
-    "Paternity Leave": 0,
-    "Comp Off": 3,
-    "Study Leave": 1,
-    "Unpaid Leave": 0,
-    "Special Leave": "-",
-    jd: "UI/UX Designer",
-  },
-  {
-    name: "Clarkson Walter",
-    "Casual Leave": 14,
-    "Sick Leave": "-",
-    "Annual": 10,
-    "Earned": 3,
-    "Optional": 0,
-    "Maternity Leave": 0,
-    "Paternity Leave": 0,
-    "Comp Off": "-",
-    "Study Leave": 2,
-    "Unpaid Leave": "-",
-    "Special Leave": 1,
-    jd: "Product Manager",
-  },
-  {
-    name: "Ethen Anderson",
-    "Casual Leave": 14,
-    "Sick Leave": "-",
-    "Annual": 12,
-    "Earned": 4,
-    "Optional": 1,
-    "Maternity Leave": "-",
-    "Paternity Leave": 0,
-    "Comp Off": 2,
-    "Study Leave": "-",
-    "Unpaid Leave": 1,
-    "Special Leave": 0,
-    jd: "DevOps Specialist",
-  },
-  {
-    name: "Andrew Turner",
-    "Casual Leave": 14,
-    "Sick Leave": "-",
-    "Annual": 18,
-    "Earned": 7,
-    "Optional": 2,
-    "Maternity Leave": 0,
-    "Paternity Leave": "-",
-    "Comp Off": 1,
-    "Study Leave": 0,
-    "Unpaid Leave": "-",
-    "Special Leave": 0,
-    jd: "Technical Lead",
-  },
-  {
-    name: "Ember Johnson",
-    "Casual Leave": 14,
-    "Sick Leave": "-",
-    "Annual": 20,
-    "Earned": 5,
-    "Optional": 3,
-    "Maternity Leave": "-",
-    "Paternity Leave": 0,
-    "Comp Off": 2,
-    "Study Leave": "-",
-    "Unpaid Leave": 0,
-    "Special Leave": 1,
-    jd: "Data Scientist",
-  },
-  {
-    name: "Hazel Carter",
-    "Casual Leave": 14,
-    "Sick Leave": 0,
-    "Annual": 5,
-    "Earned": 0,
-    "Optional": 0,
-    "Maternity Leave": "-",
-    "Paternity Leave": 0,
-    "Comp Off": 0,
-    "Study Leave": "-",
-    "Unpaid Leave": 1,
-    "Special Leave": 0,
-    jd: "QA Engineer",
-  },
-  {
-    name: "Asher Miller",
-    "Casual Leave": 14,
-    "Sick Leave": "-",
-    "Annual": 14,
-    "Earned": 4,
-    "Optional": 1,
-    "Maternity Leave": 0,
-    "Paternity Leave": 0,
-    "Comp Off": 2,
-    "Study Leave": "-",
-    "Unpaid Leave": 0,
-    "Special Leave": "-",
-    jd: "Backend Developer",
-  },
-];
+import React, { useState, useRef, useEffect } from "react";
+import {
+  Search,
+  Download,
+  Settings2,
+  History,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  X,
+  CheckCircle2,
+} from "lucide-react";
 
 export default function LeaveBalance() {
+  const [leaveData, setLeaveData] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [expandedId, setExpandedId] = useState(null);
+  const scrollRef = useRef(null);
 
-  const leaveTypes = LEAVE_DATA.length > 0
-    ? Object.keys(LEAVE_DATA[0]).filter((key) => key !== "name" && key !== "jd")
-    : [];
+  const recordsPerPage = 5;
 
-  const filteredData = LEAVE_DATA.filter((item) =>
-    item.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // --- API FETCHING ---
+  useEffect(() => {
+    const fetchLeaves = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch("/api/leavebalance");
+        const result = await response.json();
+        if (result.success) setLeaveData(result.data);
+      } catch (error) {
+        console.error("Error loading leave data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchLeaves();
+  }, []);
 
   const getInitials = (name) => {
+    if (!name) return "??";
     const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    if (parts.length >= 2)
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
     return name.substring(0, 2).toUpperCase();
   };
 
+  const leaveTypes = leaveData.length
+    ? Object.keys(leaveData[0]).filter(
+        (k) => !["name", "jd", "_id"].includes(k),
+      )
+    : [];
+
+  const filteredData = leaveData.filter((item) =>
+    item.name?.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+
+  const indexOfLastRecord = currentPage * recordsPerPage;
+  const indexOfFirstRecord = indexOfLastRecord - recordsPerPage;
+  const currentRecords = filteredData.slice(
+    indexOfFirstRecord,
+    indexOfLastRecord,
+  );
+  const totalPages = Math.ceil(filteredData.length / recordsPerPage);
+
+  const handleScroll = (direction) => {
+    if (scrollRef.current) {
+      const scrollAmount = 350;
+      scrollRef.current.scrollBy({
+        left: direction === "left" ? -scrollAmount : scrollAmount,
+        behavior: "smooth",
+      });
+    }
+  };
+
+  const openDrawer = (user) => {
+    setSelectedUser(user);
+    setIsDrawerOpen(true);
+  };
+
+  const closeDrawer = () => setIsDrawerOpen(false);
+  const toggleExpand = (index) =>
+    setExpandedId(expandedId === index ? null : index);
+
+  if (loading)
+    return (
+      <div className="h-screen flex flex-col items-center justify-center bg-[#FDFDFF] gap-4">
+        <Loader2 className="animate-spin text-blue-600" size={40} />
+        <p className="text-slate-400 font-medium animate-pulse">
+          Syncing leave balances...
+        </p>
+      </div>
+    );
+
   return (
-    <div className="flex flex-col h-screen w-full bg-[#FDFDFF] font-sans text-slate-900 overflow-hidden selection:bg-blue-100">
-      {/* --- HEADER --- */}
-      <header className="flex-none w-full bg-white/80 backdrop-blur-md border-b border-slate-100 px-8 py-8 z-[100]">
+    <div className="flex flex-col h-screen w-full bg-[#FDFDFF] font-sans text-slate-900 relative">
+      {/* ================= SLIDE PANEL ================= */}
+      <div
+        className={`fixed inset-0 z-[9999] ${isDrawerOpen ? "visible" : "invisible"}`}
+      >
+        {/* Backdrop */}
+        <div
+          onClick={closeDrawer}
+          className={`absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-500 ${isDrawerOpen ? "opacity-100" : "opacity-0"}`}
+        />
+
+        {/* Panel */}
+        <div
+          className={`absolute right-0 top-0 h-full w-full sm:w-full md:w-[88%] lg:w-[88%] xl:w-[82%] bg-white/90 backdrop-blur-3xl border-l border-slate-200/40 shadow-[0_25px_70px_rgba(0,0,0,0.2)] transition-transform duration-500 ease-out flex flex-col ${isDrawerOpen ? "translate-x-0" : "translate-x-full"}`}
+        >
+          {/* Header */}
+          <div className="px-6 sm:px-4 py-5 border-b border-slate-200/40 bg-white/70 backdrop-blur-xl flex items-center justify-between sticky top-0 z-20">
+            <div className="flex items-center gap-3 sm:gap-2">
+              <div className="p-3 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg">
+                <Settings2 size={18} />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Customize Balance
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Manage employee leave allocation
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={closeDrawer}
+              className="p-2 rounded-full hover:bg-slate-200/50 transition-all"
+            >
+              <X size={22} />
+            </button>
+          </div>
+
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto px-6 sm:px-4 py-6 space-y-6">
+            <div className="bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl p-6 shadow-md hover:shadow-lg transition-all duration-300">
+              <div className="flex items-center gap-4 sm:gap-3">
+                <div className="size-16 sm:size-14 rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xl sm:text-lg font-semibold shadow-lg transition-transform duration-300 hover:scale-105">
+                  {getInitials(selectedUser?.name)}
+                </div>
+                <div>
+                  <h3 className="text-xl sm:text-lg font-semibold text-slate-900">
+                    {selectedUser?.name}
+                  </h3>
+                  <p className="text-sm sm:text-xs text-slate-500">
+                    {selectedUser?.jd}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Modern Table */}
+            <div className="bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl overflow-x-auto shadow-md hover:shadow-lg transition-all duration-300">
+              <table className="w-full min-w-[600px] text-left">
+                <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200/40">
+                  <tr className="text-sm text-slate-500">
+                    <th className="px-4 py-3 font-medium">Leave Type</th>
+                    <th className="px-4 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 font-medium text-center">
+                      Current
+                    </th>
+                    <th className="px-4 py-3 font-medium">Adjustment</th>
+                    <th className="px-4 py-3 font-medium text-center">New</th>
+                    <th className="px-4 py-3 font-medium">Reason</th>
+                    <th className="px-4 py-3 font-medium text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/30">
+                  {leaveTypes.map((type) => (
+                    <tr
+                      key={type}
+                      className="hover:bg-blue-50/40 transition-all duration-200"
+                    >
+                      <td className="px-4 py-3 font-medium text-slate-800">
+                        {type}
+                      </td>
+                      <td className="px-4 py-3">
+                        <input
+                          type="text"
+                          defaultValue="12 Feb 2026"
+                          className="w-32 sm:w-28 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-center font-semibold text-slate-400">
+                        {selectedUser?.[type] ?? 0}
+                      </td>
+                      <td className="px-4 py-3">
+                        <select className="w-32 sm:w-28 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200">
+                          <option>Accrued</option>
+                          <option>Used</option>
+                          <option>Adjusted</option>
+                        </select>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <input
+                          type="number"
+                          placeholder="0"
+                          className="w-20 sm:w-16 text-center px-2 py-1 rounded-xl bg-blue-50 border border-blue-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200 font-semibold text-blue-600"
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <input
+                          type="text"
+                          placeholder="Reason"
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button className="p-2 rounded-xl hover:bg-blue-50 text-slate-400 hover:text-blue-600 transition-all duration-200">
+                          <CheckCircle2 size={20} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= HEADER ================= */}
+      <header className="flex-none w-full bg-white border-b border-slate-100 px-6 py-6 z-50">
         <div className="max-w-[1600px] mx-auto flex justify-center">
-          <div className="relative w-full max-w-2xl group flex items-center gap-4">
+          <div className="relative w-full max-w-2xl flex items-center gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-all duration-300" size={18} />
+              <Search
+                className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
               <input
                 type="text"
-                placeholder="Search employee name..."
-                className="w-full pl-16 pr-8 py-4.5 bg-slate-50 border border-transparent rounded-[24px] text-[15px] font-medium focus:ring-4 focus:ring-blue-500/5 focus:bg-white focus:border-blue-200 transition-all outline-none shadow-sm placeholder:text-slate-400"
+                placeholder="Search employee..."
+                className="w-full pl-14 pr-6 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
-            <button className="p-4.5 bg-blue-600 hover:bg-blue-700 text-white rounded-[20px] shadow-lg shadow-blue-200 transition-all active:scale-95 flex items-center justify-center shrink-0">
-              <Download size={20} />
+            <button className="p-4 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-2xl shadow-md hover:shadow-lg active:scale-95 transition-all">
+              <Download size={18} />
             </button>
           </div>
         </div>
       </header>
 
-      {/* --- MAIN --- */}
-      <main className="flex-1 w-full p-6 md:p-12 flex flex-col overflow-hidden">
-       <div className="flex-1 w-full mx-auto bg-white rounded-[48px] border border-slate-100 shadow-[0_40px_100px_rgba(0,0,0,0.03)] flex flex-col overflow-hidden max-w-full sm:max-w-[640px] md:max-w-[768px] lg:max-w-[1024px] xl:max-w-[1280px] 2xl:max-w-[1400px]">
+      {/* ================= MOBILE VIEW ================= */}
+      <div className="block lg:hidden p-4 space-y-3">
+        {currentRecords.map((row, index) => (
+          <div
+            key={index}
+            className="bg-white rounded-[24px] border border-slate-100 overflow-hidden shadow-sm"
+          >
+            <div
+              onClick={() => toggleExpand(index)}
+              className="p-4 flex items-center justify-between cursor-pointer active:bg-slate-50 transition-all"
+            >
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-blue-600 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-md">
+                  {getInitials(row.name)}
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-sm font-bold text-slate-900">
+                    {row.name}
+                  </span>
+                  <span className="text-[10px] font-medium text-slate-400 uppercase">
+                    {row.jd}
+                  </span>
+                </div>
+              </div>
+              <div className="p-2 bg-slate-50 rounded-full text-slate-400">
+                {expandedId === index ? (
+                  <ChevronUp size={16} />
+                ) : (
+                  <ChevronDown size={16} />
+                )}
+              </div>
+            </div>
 
+            {expandedId === index && (
+              <div className="px-4 pb-4 animate-in fade-in slide-in-from-top-2">
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                  {leaveTypes.map((type) => (
+                    <div
+                      key={type}
+                      className="flex justify-between items-center p-3 rounded-xl bg-slate-50/50 border border-slate-100/50"
+                    >
+                      <span className="text-[9px] text-slate-500 uppercase font-bold">
+                        {type}
+                      </span>
+                      <span
+                        className={`text-xs font-black ${row[type] === 0 || row[type] === "-" || row[type] === undefined ? "text-slate-400 opacity-60" : "text-blue-600"}`}
+                      >
+                        {row[type] ?? "-"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => openDrawer(row)}
+                    title="Edit Record"
+                    className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
+                  >
+                    <Settings2 size={14} /> Edit
+                  </button>
+                  <button
+                    title="View History"
+                    className="px-4 py-3 bg-blue-50 text-blue-600 rounded-xl transition-all active:scale-95"
+                  >
+                    <History size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
 
-          {/* HORIZONTAL SCROLL WRAPPER */}
-          <div className="overflow-x-auto scrollbar-hide">
-            <div className="w-[1000px] min-w-max">
+      {/* ================= DESKTOP TABLE ================= */}
+      <main className="flex-1 w-full p-8 flex flex-col overflow-y-auto hidden lg:flex">
+        <div className="hidden lg:flex flex-col bg-white/80 backdrop-blur-xl rounded-[32px] border border-slate-200/50 shadow-[0_10px_40px_rgba(0,0,0,0.06)] overflow-hidden w-full mx-auto">
+          <div ref={scrollRef} className="overflow-x-auto scroll-smooth">
+            <div className="w-[1400px]">
               <table className="w-full border-separate border-spacing-0">
-                <thead className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm">
+                <thead className="sticky top-0 z-40 bg-gradient-to-r from-slate-50 to-slate-100">
                   <tr>
-                    <th className="px-10 py-6 text-[9px] font-black text-slate-400 uppercase tracking-[0.25em] text-left sticky left-0 bg-white z-30 border-b border-slate-50">
-                      Employee Profile
+                    <th className="px-8 py-5 sticky left-0 bg-slate-50 z-50 border-b border-slate-200">
+                      <button
+                        onClick={() => handleScroll("left")}
+                        className="p-2 bg-white text-blue-600 rounded-xl border border-blue-100 shadow-sm"
+                      >
+                        <ChevronLeft size={20} strokeWidth={3} />
+                      </button>
                     </th>
                     {leaveTypes.map((type) => (
-                      <th key={type} className="px-4 py-6 text-[9px] font-black text-slate-400 uppercase tracking-[0.25em] text-center min-w-[120px] border-b border-slate-50">
+                      <th
+                        key={type}
+                        className="px-4 py-5 text-[11px] font-bold text-slate-500 uppercase text-center min-w-[120px] border-b border-slate-200 tracking-wider"
+                      >
                         {type}
                       </th>
                     ))}
-                    <th className="px-10 py-6 text-[9px] font-black text-slate-400 uppercase tracking-[0.25em] text-right sticky right-0 bg-white z-30 border-b border-slate-50">
-                      Actions
+                    <th className="px-8 py-5 sticky right-0 bg-slate-50 z-50 border-b border-slate-200 text-right">
+                      <button
+                        onClick={() => handleScroll("right")}
+                        className="p-2 bg-white text-blue-600 rounded-xl border border-blue-100 shadow-sm"
+                      >
+                        <ChevronRight size={20} strokeWidth={3} />
+                      </button>
                     </th>
                   </tr>
                 </thead>
-
-                <tbody className="divide-y divide-slate-50/80">
-                  {filteredData.map((row, index) => (
-                    <tr key={index} className="group hover:bg-blue-50/30 transition-all duration-300">
-                      {/* PROFILE */}
-                      <td className="px-10 py-4 sticky left-0 bg-white group-hover:bg-[#FCFDFF] z-10 border-r border-slate-50/50">
+                <tbody className="divide-y divide-slate-100">
+                  {currentRecords.map((row, index) => (
+                    <tr
+                      key={index}
+                      onClick={() => openDrawer(row)}
+                      className="group hover:bg-gradient-to-r hover:from-blue-50/40 hover:to-indigo-50/30 transition-all duration-300 cursor-pointer"
+                    >
+                      <td className="px-8 py-4 sticky left-0 bg-white group-hover:bg-blue-50/30 z-30 border-r border-slate-100">
                         <div className="flex items-center gap-4">
-                          <div className="size-10 rounded-[14px] bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center text-white text-[11px] font-bold shadow-md shadow-blue-100 shrink-0 transform group-hover:scale-105 transition-transform duration-300">
+                          <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs font-bold">
                             {getInitials(row.name)}
                           </div>
-                          <div className="flex flex-col">
-                            <span className="text-[13px] font-bold text-slate-900 group-hover:text-blue-700 transition-colors whitespace-nowrap">
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-sm font-bold text-slate-900 truncate">
                               {row.name}
                             </span>
-                            <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-tight">
-                              {row.jd || "Employee"}
+                            <span className="text-xs text-slate-400 truncate uppercase">
+                              {row.jd}
                             </span>
                           </div>
                         </div>
                       </td>
-
-                      {/* LEAVE CELLS */}
                       {leaveTypes.map((type) => (
                         <td key={type} className="px-4 py-4 text-center">
-                          <span className={`inline-flex items-center justify-center min-w-[40px] h-8 px-3 rounded-[10px] text-[11px] font-black border transition-all duration-300 ${
-                            row[type] !== "-" && row[type] !== 0
-                              ? "bg-blue-50 text-blue-600 border-blue-100"
-                              : "text-slate-200 border-transparent opacity-40"
-                          }`}>
-                            {row[type]}
+                          <span
+                            className={`inline-flex items-center justify-center min-w-[40px] h-8 px-2 rounded-lg text-xs font-bold ${row[type] === 0 || row[type] === "-" || row[type] === undefined ? "text-slate-300" : "bg-blue-50 text-blue-700 border border-blue-100"}`}
+                          >
+                            {row[type] ?? "-"}
                           </span>
                         </td>
                       ))}
-
-                      {/* ACTIONS */}
-                      <td className="px-10 py-4 text-right sticky right-0 bg-white z-10 whitespace-nowrap">
+                      <td className="px-8 py-4 sticky right-0 bg-white group-hover:bg-blue-50/30 z-30 border-l border-slate-100">
                         <div className="flex items-center justify-end gap-2">
-                          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 text-slate-600 hover:bg-blue-600 hover:text-white rounded-lg transition-all duration-200 group/btn">
-                            <Settings2 size={13} className="group-hover/btn:rotate-45 transition-transform" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Customize</span>
+                          <button className="px-3 py-2 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all">
+                            <Settings2 size={14} />
                           </button>
-                          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 text-slate-600 hover:bg-slate-900 hover:text-white rounded-lg transition-all duration-200">
-                            <History size={13} />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">History</span>
+                          <button
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100"
+                          >
+                            <History size={14} />
                           </button>
                         </div>
                       </td>
@@ -243,15 +410,52 @@ export default function LeaveBalance() {
               </table>
             </div>
           </div>
+        </div>
 
+        {/* Pagination */}
+        <div className="flex py-6 items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold text-slate-400 uppercase">
+              Navigation
+            </span>
+            <div className="text-sm font-bold text-slate-800">
+              Page {currentPage} / {totalPages}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-3 rounded-xl border border-blue-200 text-blue-700 hover:bg-blue-600 hover:text-white transition-all"
+            >
+              <ChevronLeft size={20} strokeWidth={3} />
+            </button>
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-3 rounded-xl border border-blue-200 text-blue-700 hover:bg-blue-600 hover:text-white transition-all"
+            >
+              <ChevronRight size={20} strokeWidth={3} />
+            </button>
+          </div>
         </div>
       </main>
 
+      {/* Modern Scrollbar */}
       <style jsx global>{`
-        .scrollbar-hide::-webkit-scrollbar { display: none; }
-        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        ::-webkit-scrollbar {
+          height: 8px;
+          width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: #f1f5f9;
+          border-radius: 20px;
+        }
+        ::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 20px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: #94a3b8;
+        }
       `}</style>
     </div>
   );
