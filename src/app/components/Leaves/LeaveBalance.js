@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Search,
   Download,
@@ -12,7 +12,9 @@ import {
   ChevronUp,
   Loader2,
   X,
+  Save,
   CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 
 export default function LeaveBalance() {
@@ -21,28 +23,49 @@ export default function LeaveBalance() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  
+  // SEPARATED STATES TO FIX BINDING ISSUE
+  const [customizeData, setCustomizeData] = useState([]); // Specifically for the Adjustment Drawer
+  const [historyData, setHistoryData] = useState([]);     // Specifically for the History Drawer
+  
   const [expandedId, setExpandedId] = useState(null);
+  const currentYear = new Date().getFullYear();
+  const [period, setPeriod] = useState({
+    from: `${currentYear}-01-01`,
+    to: `${currentYear}-12-31`,
+  });
+  const [adjustments, setAdjustments] = useState({});
   const scrollRef = useRef(null);
 
-  const recordsPerPage = 5;
+  // --- CUSTOM NOTIFICATION STATE ---
+  const [notification, setNotification] = useState({ show: false, message: "", type: "" });
+
+  const showMsg = (msg, type = "success") => {
+    setNotification({ show: true, message: msg, type });
+    setTimeout(() => setNotification({ show: false, message: "", type: "" }), 4000);
+  };
+
+  const recordsPerPage = 7;
 
   // --- API FETCHING ---
-  useEffect(() => {
-    const fetchLeaves = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch("/api/leavebalance");
-        const result = await response.json();
-        if (result.success) setLeaveData(result.data);
-      } catch (error) {
-        console.error("Error loading leave data:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchLeaves();
+  const fetchLeaves = useCallback(async () => {
+    try {
+      const response = await fetch("/api/leavebalance");
+      const result = await response.json();
+      if (result.success) setLeaveData(result.data);
+    } catch (error) {
+      console.error("Error loading leave data:", error);
+      showMsg("Failed to load leave data", "error");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchLeaves();
+  }, [fetchLeaves]);
 
   const getInitials = (name) => {
     if (!name) return "??";
@@ -80,12 +103,80 @@ export default function LeaveBalance() {
     }
   };
 
-  const openDrawer = (user) => {
+  const openDrawer = async (user) => {
     setSelectedUser(user);
     setIsDrawerOpen(true);
+    setCustomizeData([]); // Reset the specific customize state
+
+    if (user && user._id) {
+      try {
+        const response = await fetch(
+          `/api/leavebalance/customize?employeeId=${user._id}`,
+        );
+        const result = await response.json();
+        if (result.success) {
+          setCustomizeData(result.data); // Update customize state
+        }
+      } catch (error) {
+        console.error("Error fetching customize data:", error);
+        showMsg("Error fetching user data", "error");
+      }
+    }
   };
 
   const closeDrawer = () => setIsDrawerOpen(false);
+
+  const handleUpdate = async (row) => {
+    const data = adjustments[row._id];
+
+    if (!data || !data.value) {
+      showMsg("Please enter adjustment value", "error");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/leavebalance/update", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          employeeId: selectedUser._id,
+          leavePolicyId: row.leavePolicyId,
+          type: data.type || "Adjusted",
+          value: data.value,
+          reason: data.reason || "",
+          leaveBalanceId: row._id,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        showMsg("Balance updated successfully!", "success");
+        setAdjustments({}); 
+        await fetchLeaves(); 
+        openDrawer(selectedUser); 
+      } else {
+        showMsg(result.error || "Update failed", "error");
+      }
+    } catch (error) {
+      console.error("Update error:", error);
+      showMsg("Connection error", "error");
+    }
+  };
+
+  const openHistory = (user) => {
+    setSelectedUser(user);
+    // Setting independent history state
+    setHistoryData([
+      { date: "01 Feb 2026", type: "Sick", added: 2, used: 0, balance: 10 },
+      { date: "05 Feb 2026", type: "Casual", added: 1, used: 1, balance: 14 },
+      { date: "12 Feb 2026", type: "Sick", added: 0, used: 1, balance: 9 },
+    ]);
+    setIsHistoryOpen(true);
+  };
+  const closeHistory = () => setIsHistoryOpen(false);
   const toggleExpand = (index) =>
     setExpandedId(expandedId === index ? null : index);
 
@@ -101,17 +192,29 @@ export default function LeaveBalance() {
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#FDFDFF] font-sans text-slate-900 relative">
-      {/* ================= SLIDE PANEL ================= */}
+      
+      {/* ================= BUILT-IN NOTIFICATION POPUP ================= */}
+      {notification.show && (
+        <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[10001] animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className={`flex items-center gap-3 px-6 py-4 rounded-3xl shadow-2xl border ${
+            notification.type === "success" 
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800" 
+              : "bg-rose-50 border-rose-200 text-rose-800"
+          }`}>
+            {notification.type === "success" ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
+            <span className="text-sm font-bold">{notification.message}</span>
+          </div>
+        </div>
+      )}
+
+      {/* ================= CUSTOMIZE PANEL ================= */}
       <div
         className={`fixed inset-0 z-[9999] ${isDrawerOpen ? "visible" : "invisible"}`}
       >
-        {/* Backdrop */}
         <div
           onClick={closeDrawer}
           className={`absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-500 ${isDrawerOpen ? "opacity-100" : "opacity-0"}`}
         />
-
-        {/* Panel */}
         <div
           className={`absolute right-0 top-0 h-full w-full sm:w-full md:w-[88%] lg:w-[88%] xl:w-[82%] bg-white/90 backdrop-blur-3xl border-l border-slate-200/40 shadow-[0_25px_70px_rgba(0,0,0,0.2)] transition-transform duration-500 ease-out flex flex-col ${isDrawerOpen ? "translate-x-0" : "translate-x-full"}`}
         >
@@ -137,7 +240,6 @@ export default function LeaveBalance() {
               <X size={22} />
             </button>
           </div>
-
           {/* Body */}
           <div className="flex-1 overflow-y-auto px-6 sm:px-4 py-6 space-y-6">
             <div className="bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl p-6 shadow-md hover:shadow-lg transition-all duration-300">
@@ -155,8 +257,6 @@ export default function LeaveBalance() {
                 </div>
               </div>
             </div>
-
-            {/* Modern Table */}
             <div className="bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl overflow-x-auto shadow-md hover:shadow-lg transition-all duration-300">
               <table className="w-full min-w-[600px] text-left">
                 <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200/40">
@@ -173,34 +273,58 @@ export default function LeaveBalance() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/30">
-                  {leaveTypes.map((type) => (
+                  {customizeData.map((row, idx) => (
                     <tr
-                      key={type}
+                      key={row._id || idx}
                       className="hover:bg-blue-50/40 transition-all duration-200"
                     >
                       <td className="px-4 py-3 font-medium text-slate-800">
-                        {type}
+                        {row.name}
                       </td>
                       <td className="px-4 py-3">
                         <input
                           type="text"
-                          defaultValue="12 Feb 2026"
-                          className="w-32 sm:w-28 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                          readOnly
+                          defaultValue={row.date}
+                          className="w-38 sm:w-38 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
                         />
                       </td>
                       <td className="px-4 py-3 text-center font-semibold text-slate-400">
-                        {selectedUser?.[type] ?? 0}
+                        {row.balance}
                       </td>
                       <td className="px-4 py-3">
-                        <select className="w-32 sm:w-28 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200">
+                        <select
+                          value={adjustments[row._id]?.type || "Adjusted"}
+                          onChange={(e) =>
+                            setAdjustments((prev) => ({
+                              ...prev,
+                              [row._id]: {
+                                ...prev[row._id],
+                                type: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-32 sm:w-28 px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                        >
                           <option>Accrued</option>
                           <option>Used</option>
                           <option>Adjusted</option>
                         </select>
                       </td>
+
                       <td className="px-4 py-3 text-center">
                         <input
                           type="number"
+                          value={adjustments[row._id]?.value || ""}
+                          onChange={(e) =>
+                            setAdjustments((prev) => ({
+                              ...prev,
+                              [row._id]: {
+                                ...prev[row._id],
+                                value: Number(e.target.value),
+                              },
+                            }))
+                          }
                           placeholder="0"
                           className="w-20 sm:w-16 text-center px-2 py-1 rounded-xl bg-blue-50 border border-blue-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200 font-semibold text-blue-600"
                         />
@@ -208,14 +332,129 @@ export default function LeaveBalance() {
                       <td className="px-4 py-3">
                         <input
                           type="text"
+                          value={adjustments[row._id]?.reason || ""}
+                          onChange={(e) =>
+                            setAdjustments((prev) => ({
+                              ...prev,
+                              [row._id]: {
+                                ...prev[row._id],
+                                reason: e.target.value,
+                              },
+                            }))
+                          }
                           placeholder="Reason"
                           className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
                         />
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <button className="p-2 rounded-xl hover:bg-blue-50 text-slate-400 hover:text-blue-600 transition-all duration-200">
-                          <CheckCircle2 size={20} />
+                        <button
+                          onClick={() => handleUpdate(row)}
+                          title="Update"
+                          className="flex items-center justify-center p-2 rounded-2xl bg-blue-50 text-blue-600 shadow-md hover:bg-blue-100 hover:scale-105 transition-all duration-200"
+                        >
+                          <Save size={20} className="stroke-1" />
                         </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= HISTORY PANEL ================= */}
+      <div
+        className={`fixed inset-0 z-[9998] ${isHistoryOpen ? "visible" : "invisible"}`}
+      >
+        <div
+          onClick={closeHistory}
+          className={`absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-500 ${isHistoryOpen ? "opacity-100" : "opacity-0"}`}
+        />
+
+        <div
+          className={`absolute right-0 top-0 h-full w-full sm:w-full md:w-[50%] lg:w-[50%] xl:w-[50%] bg-white/90 backdrop-blur-3xl border-l border-slate-200/40 shadow-[0_25px_70px_rgba(0,0,0,0.2)] transition-transform duration-500 ease-out flex flex-col ${isHistoryOpen ? "translate-x-0" : "translate-x-full"}`}
+        >
+          <div className="px-6 sm:px-4 py-5 border-b border-slate-200/40 bg-white/70 backdrop-blur-xl flex items-center justify-between sticky top-0 z-20">
+            <div className="flex items-center gap-3 sm:gap-2">
+              <div className="p-3 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg">
+                <History size={18} />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  {selectedUser?.name}&apos;s History
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Leave history and balance changes
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={closeHistory}
+              className="p-2 rounded-full hover:bg-slate-200/50 transition-all"
+            >
+              <X size={22} />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-6 sm:px-4 py-6 space-y-6">
+            <div className="flex flex-wrap items-center gap-6 bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl p-5 shadow-md hover:shadow-lg transition-all duration-300">
+              <div className="flex items-center gap-3">
+                <label className="text-sm font-semibold text-slate-500 whitespace-nowrap">
+                  From
+                </label>
+                <input
+                  type="date"
+                  value={period.from}
+                  onChange={(e) =>
+                    setPeriod({ ...period, from: e.target.value })
+                  }
+                  className="px-4 py-2 rounded-2xl border border-slate-200 bg-white/50 backdrop-blur-md focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="text-sm font-semibold text-slate-500 whitespace-nowrap">
+                  To
+                </label>
+                <input
+                  type="date"
+                  value={period.to}
+                  onChange={(e) => setPeriod({ ...period, to: e.target.value })}
+                  className="px-4 py-2 rounded-2xl border border-slate-200 bg-white/50 backdrop-blur-md focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                />
+              </div>
+            </div>
+
+            <div className="bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl overflow-x-auto shadow-md hover:shadow-lg transition-all duration-300">
+              <table className="w-full min-w-[600px] text-left">
+                <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200/40">
+                  <tr className="text-sm text-slate-500">
+                    <th className="px-6 py-4 font-medium">Date</th>
+                    <th className="px-6 py-4 font-medium">Type</th>
+                    <th className="px-6 py-4 font-medium text-center">Added</th>
+                    <th className="px-6 py-4 font-medium text-center">Used</th>
+                    <th className="px-6 py-4 font-medium text-center">
+                      Balance
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/30">
+                  {historyData.map((row, idx) => (
+                    <tr
+                      key={idx}
+                      className="hover:bg-blue-50/40 transition-all duration-200"
+                    >
+                      <td className="px-6 py-4">{row.date}</td>
+                      <td className="px-6 py-4">{row.type}</td>
+                      <td className="px-6 py-4 text-center font-semibold text-blue-600">
+                        {row.added}
+                      </td>
+                      <td className="px-6 py-4 text-center font-semibold text-red-600">
+                        {row.used}
+                      </td>
+                      <td className="px-6 py-4 text-center font-semibold text-slate-900">
+                        {row.balance}
                       </td>
                     </tr>
                   ))}
@@ -315,6 +554,7 @@ export default function LeaveBalance() {
                   </button>
                   <button
                     title="View History"
+                    onClick={() => openHistory(row)}
                     className="px-4 py-3 bg-blue-50 text-blue-600 rounded-xl transition-all active:scale-95"
                   >
                     <History size={14} />
@@ -361,9 +601,9 @@ export default function LeaveBalance() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {currentRecords.map((row, index) => (
+                  {currentRecords.map((row) => (
                     <tr
-                      key={index}
+                      key={row._id}
                       onClick={() => openDrawer(row)}
                       className="group hover:bg-gradient-to-r hover:from-blue-50/40 hover:to-indigo-50/30 transition-all duration-300 cursor-pointer"
                     >
@@ -397,7 +637,10 @@ export default function LeaveBalance() {
                             <Settings2 size={14} />
                           </button>
                           <button
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openHistory(row);
+                            }}
                             className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100"
                           >
                             <History size={14} />

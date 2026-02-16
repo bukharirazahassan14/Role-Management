@@ -1,0 +1,82 @@
+// api/leavebalance/customize/route.js
+
+import connectToDB from "@/lib/mongodb";
+import mongoose from "mongoose";
+
+export async function GET(req) {
+  try {
+    await connectToDB();
+    const db = mongoose.connection.db;
+    const leaveBalanceCollection = db.collection("leavebalance");
+
+    // 1️⃣ Get employeeId from query params
+    const { searchParams } = new URL(req.url);
+    const employeeId = searchParams.get("employeeId");
+
+    // Guard against missing or "undefined" string IDs
+    if (!employeeId || employeeId === "undefined") {
+      return new Response(
+        JSON.stringify({ success: false, error: "Valid employeeId is required" }),
+        { status: 400 }
+      );
+    }
+
+    // 2️⃣ Aggregation
+    const history = await leaveBalanceCollection.aggregate([
+      {
+        $match: { employeeId: employeeId }
+      },
+      {
+        $addFields: {
+          leavePolicyObjectId: { $toObjectId: "$leavePolicyId" }
+        }
+      },
+      {
+        $lookup: {
+          from: "leavepolicies",
+          localField: "leavePolicyObjectId",
+          foreignField: "_id",
+          as: "policy"
+        }
+      },
+      { $unwind: "$policy" },
+      {
+        $project: {
+          // Include the record ID so the frontend can use it for updates
+          _id: { $toString: "$_id" }, 
+          leavePolicyId: 1,          // ✅ added leavePolicyId
+          name: "$policy.name",
+          date: {
+            $dateToString: {
+              format: "%d %b %Y", 
+              date: "$createdAt",
+              timezone: "Asia/Karachi"
+            }
+          },
+          balance: "$currentBalance"
+        }
+      },
+      {
+        $sort: { createdAt: 1 }
+      }
+    ]).toArray();
+
+    // 3️⃣ Return response
+    return new Response(
+      JSON.stringify({ success: true, data: history }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+
+  } catch (err) {
+    console.error("Leave History Aggregation Error:", err);
+
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: "Failed to fetch leave history",
+        details: err.message
+      }),
+      { status: 500 }
+    );
+  }
+}

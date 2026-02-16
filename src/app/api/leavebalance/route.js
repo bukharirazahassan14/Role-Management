@@ -1,5 +1,3 @@
-//app/api/leavebalance/route.js
-
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
 
@@ -15,11 +13,16 @@ export async function GET(req) {
       // Only active users
       { $match: { isActive: true } },
 
-      // Base user fields
+      // Base user fields (include _id)
       {
         $project: {
+          _id: 1, // ✅ keep original ObjectId
           employeeId: { $toString: "$_id" },
-          name: { $trim: { input: { $concat: ["$firstName", " ", "$lastName"] } } },
+          name: {
+            $trim: {
+              input: { $concat: ["$firstName", " ", "$lastName"] }
+            }
+          },
           jd: 1
         }
       },
@@ -40,13 +43,19 @@ export async function GET(req) {
           from: "leavepolicies",
           let: { policyIds: "$balances.leavePolicyId" },
           pipeline: [
-            { 
-              $match: { 
-                $expr: { $in: [{ $toString: "$_id" }, "$$policyIds"] } 
-              } 
+            {
+              $match: {
+                $expr: {
+                  $in: [{ $toString: "$_id" }, "$$policyIds"]
+                }
+              }
             },
-            { 
-              $project: { _id: 0, policyId: { $toString: "$_id" }, name: 1 } 
+            {
+              $project: {
+                _id: 0,
+                policyId: { $toString: "$_id" },
+                name: 1
+              }
             }
           ],
           as: "policies"
@@ -70,7 +79,9 @@ export async function GET(req) {
                             $filter: {
                               input: "$policies",
                               as: "p",
-                              cond: { $eq: ["$$p.policyId", "$$b.leavePolicyId"] }
+                              cond: {
+                                $eq: ["$$p.policyId", "$$b.leavePolicyId"]
+                              }
                             }
                           },
                           0
@@ -87,13 +98,19 @@ export async function GET(req) {
         }
       },
 
-      // Merge dynamic leave fields into root document
+      // Merge dynamic leave fields into root document (include _id)
       {
         $replaceRoot: {
           newRoot: {
             $mergeObjects: [
-              { name: "$name", jd: "$jd" },
-              { $arrayToObject: "$dynamicLeaves" }
+              {
+                _id: "$_id",   // ✅ now included
+                name: "$name",
+                jd: "$jd"
+              },
+              {
+                $arrayToObject: "$dynamicLeaves"
+              }
             ]
           }
         }
