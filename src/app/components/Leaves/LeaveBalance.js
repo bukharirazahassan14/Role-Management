@@ -92,47 +92,6 @@ export default function LeaveBalance() {
     fetchLeaveTypes();
   }, []);
 
-  // ================= FETCH HISTORY DATA =================
-  useEffect(() => {
-    const fetchHistory = async () => {
-      if (!selectedUser?._id || !isHistoryOpen) return;
-
-      try {
-        const response = await fetch("/api/leavehistory", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            employeeId: selectedUser._id,
-            from: period.from,
-            to: period.to,
-            leaveType: selectedHistoryLeaveType || "",
-          }),
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-          setHistoryData(result.data);
-        } else {
-          setHistoryData([]);
-        }
-      } catch (error) {
-        console.error("History fetch error:", error);
-        setHistoryData([]);
-      }
-    };
-
-    fetchHistory();
-  }, [
-    selectedUser,
-    period.from,
-    period.to,
-    selectedHistoryLeaveType,
-    isHistoryOpen,
-  ]);
-
   const getInitials = (name) => {
     if (!name) return "??";
     const parts = name.trim().split(/\s+/);
@@ -232,11 +191,61 @@ export default function LeaveBalance() {
     }
   };
 
-  const openHistory = (user) => {
-    setSelectedUser(user);
+  // FIXED: Ensure fetcher explicitly handles leaveType
+  const fetchHistoryData = useCallback(
+    async (userId, leaveType, fromDate, toDate) => {
+      if (!userId || !leaveType) return;
+      try {
+        const res = await fetch("/api/leavehistory", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            employeeId: userId,
+            from: fromDate,
+            to: toDate,
+            leaveType: leaveType,
+          }),
+        });
+        const result = await res.json();
+        setHistoryData(result.data || []);
+      } catch (err) {
+        console.error("Failed to fetch history:", err);
+        setHistoryData([]);
+      }
+    },
+    [],
+  );
+
+  // FIXED: Proper variable ordering and logging
+  const openHistory = (row) => {
+    setSelectedUser(row);
+
+    // Set default leave type AFTER leave types are loaded
+    if (historyLeaveTypes.length > 0) {
+      setSelectedHistoryLeaveType(historyLeaveTypes[0].name);
+    }
+
     setIsHistoryOpen(true);
-    setHistoryData([]);
   };
+
+  useEffect(() => {
+    if (isHistoryOpen && selectedUser?._id && selectedHistoryLeaveType) {
+     
+      fetchHistoryData(
+        selectedUser._id,
+        selectedHistoryLeaveType,
+        period.from,
+        period.to,
+      );
+    }
+  }, [
+    isHistoryOpen,
+    selectedUser,
+    selectedHistoryLeaveType,
+    period.from,
+    period.to,
+    fetchHistoryData,
+  ]);
 
   const closeHistory = () => setIsHistoryOpen(false);
   const toggleExpand = (index) =>
@@ -497,10 +506,12 @@ export default function LeaveBalance() {
                 </label>
                 <select
                   value={selectedHistoryLeaveType}
-                  onChange={(e) => setSelectedHistoryLeaveType(e.target.value)}
+                  onChange={(e) => {
+                    console.log("Dropdown changed to:", e.target.value);
+                    setSelectedHistoryLeaveType(e.target.value);
+                  }}
                   className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white/50 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all"
                 >
-                 
                   {historyLeaveTypes.map((type) => (
                     <option key={type._id} value={type.name}>
                       {type.name}
@@ -541,7 +552,9 @@ export default function LeaveBalance() {
                       <td className="px-6 py-4 text-center font-semibold text-slate-900">
                         {row.balance}
                       </td>
-                      <td className="px-6 py-4 text-left text-slate-700">{row.remarks || "-"}</td>
+                      <td className="px-6 py-4 text-left text-slate-700">
+                        {row.remarks || "-"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
