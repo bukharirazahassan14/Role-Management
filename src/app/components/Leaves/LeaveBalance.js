@@ -25,11 +25,13 @@ export default function LeaveBalance() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
-  
+  const [historyLeaveTypes, setHistoryLeaveTypes] = useState([]);
+  const [selectedHistoryLeaveType, setSelectedHistoryLeaveType] = useState("");
+
   // SEPARATED STATES TO FIX BINDING ISSUE
   const [customizeData, setCustomizeData] = useState([]); // Specifically for the Adjustment Drawer
-  const [historyData, setHistoryData] = useState([]);     // Specifically for the History Drawer
-  
+  const [historyData, setHistoryData] = useState([]); // Specifically for the History Drawer
+
   const [expandedId, setExpandedId] = useState(null);
   const currentYear = new Date().getFullYear();
   const [period, setPeriod] = useState({
@@ -40,11 +42,18 @@ export default function LeaveBalance() {
   const scrollRef = useRef(null);
 
   // --- CUSTOM NOTIFICATION STATE ---
-  const [notification, setNotification] = useState({ show: false, message: "", type: "" });
+  const [notification, setNotification] = useState({
+    show: false,
+    message: "",
+    type: "",
+  });
 
   const showMsg = (msg, type = "success") => {
     setNotification({ show: true, message: msg, type });
-    setTimeout(() => setNotification({ show: false, message: "", type: "" }), 4000);
+    setTimeout(
+      () => setNotification({ show: false, message: "", type: "" }),
+      4000,
+    );
   };
 
   const recordsPerPage = 7;
@@ -66,6 +75,63 @@ export default function LeaveBalance() {
   useEffect(() => {
     fetchLeaves();
   }, [fetchLeaves]);
+
+  useEffect(() => {
+    const fetchLeaveTypes = async () => {
+      try {
+        const res = await fetch("/api/leavehistory/leavetype");
+        const data = await res.json();
+        if (data.success) {
+          setHistoryLeaveTypes(data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching leave types:", error);
+      }
+    };
+
+    fetchLeaveTypes();
+  }, []);
+
+  // ================= FETCH HISTORY DATA =================
+  useEffect(() => {
+    const fetchHistory = async () => {
+      if (!selectedUser?._id || !isHistoryOpen) return;
+
+      try {
+        const response = await fetch("/api/leavehistory", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            employeeId: selectedUser._id,
+            from: period.from,
+            to: period.to,
+            leaveType: selectedHistoryLeaveType || "",
+          }),
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          setHistoryData(result.data);
+        } else {
+          setHistoryData([]);
+        }
+      } catch (error) {
+        console.error("History fetch error:", error);
+        setHistoryData([]);
+      }
+    };
+
+    fetchHistory();
+  }, [
+    selectedUser,
+    period.from,
+    period.to,
+    selectedHistoryLeaveType,
+    isHistoryOpen,
+  ]);
 
   const getInitials = (name) => {
     if (!name) return "??";
@@ -154,9 +220,9 @@ export default function LeaveBalance() {
 
       if (result.success) {
         showMsg("Balance updated successfully!", "success");
-        setAdjustments({}); 
-        await fetchLeaves(); 
-        openDrawer(selectedUser); 
+        setAdjustments({});
+        await fetchLeaves();
+        openDrawer(selectedUser);
       } else {
         showMsg(result.error || "Update failed", "error");
       }
@@ -168,14 +234,10 @@ export default function LeaveBalance() {
 
   const openHistory = (user) => {
     setSelectedUser(user);
-    // Setting independent history state
-    setHistoryData([
-      { date: "01 Feb 2026", type: "Sick", added: 2, used: 0, balance: 10 },
-      { date: "05 Feb 2026", type: "Casual", added: 1, used: 1, balance: 14 },
-      { date: "12 Feb 2026", type: "Sick", added: 0, used: 1, balance: 9 },
-    ]);
     setIsHistoryOpen(true);
+    setHistoryData([]);
   };
+
   const closeHistory = () => setIsHistoryOpen(false);
   const toggleExpand = (index) =>
     setExpandedId(expandedId === index ? null : index);
@@ -192,16 +254,21 @@ export default function LeaveBalance() {
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#FDFDFF] font-sans text-slate-900 relative">
-      
       {/* ================= BUILT-IN NOTIFICATION POPUP ================= */}
       {notification.show && (
         <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[10001] animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className={`flex items-center gap-3 px-6 py-4 rounded-3xl shadow-2xl border ${
-            notification.type === "success" 
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800" 
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}>
-            {notification.type === "success" ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
+          <div
+            className={`flex items-center gap-3 px-6 py-4 rounded-3xl shadow-2xl border ${
+              notification.type === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-800"
+            }`}
+          >
+            {notification.type === "success" ? (
+              <CheckCircle2 size={20} />
+            ) : (
+              <AlertCircle size={20} />
+            )}
             <span className="text-sm font-bold">{notification.message}</span>
           </div>
         </div>
@@ -372,9 +439,8 @@ export default function LeaveBalance() {
           onClick={closeHistory}
           className={`absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-500 ${isHistoryOpen ? "opacity-100" : "opacity-0"}`}
         />
-
         <div
-          className={`absolute right-0 top-0 h-full w-full sm:w-full md:w-[50%] lg:w-[50%] xl:w-[50%] bg-white/90 backdrop-blur-3xl border-l border-slate-200/40 shadow-[0_25px_70px_rgba(0,0,0,0.2)] transition-transform duration-500 ease-out flex flex-col ${isHistoryOpen ? "translate-x-0" : "translate-x-full"}`}
+          className={`absolute right-0 top-0 h-full w-full sm:w-full md:w-[70%] lg:w-[70%] xl:w-[70%] bg-white/90 backdrop-blur-3xl border-l border-slate-200/40 shadow-[0_25px_70px_rgba(0,0,0,0.2)] transition-transform duration-500 ease-out flex flex-col ${isHistoryOpen ? "translate-x-0" : "translate-x-full"}`}
         >
           <div className="px-6 sm:px-4 py-5 border-b border-slate-200/40 bg-white/70 backdrop-blur-xl flex items-center justify-between sticky top-0 z-20">
             <div className="flex items-center gap-3 sm:gap-2">
@@ -399,10 +465,11 @@ export default function LeaveBalance() {
           </div>
 
           <div className="flex-1 overflow-y-auto px-6 sm:px-4 py-6 space-y-6">
-            <div className="flex flex-wrap items-center gap-6 bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl p-5 shadow-md hover:shadow-lg transition-all duration-300">
-              <div className="flex items-center gap-3">
-                <label className="text-sm font-semibold text-slate-500 whitespace-nowrap">
-                  From
+            {/* UPDATED EQUAL WIDTH FILTER BAR */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl p-5 shadow-md hover:shadow-lg transition-all duration-300">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold text-slate-400 uppercase ml-1">
+                  From Date
                 </label>
                 <input
                   type="date"
@@ -410,23 +477,40 @@ export default function LeaveBalance() {
                   onChange={(e) =>
                     setPeriod({ ...period, from: e.target.value })
                   }
-                  className="px-4 py-2 rounded-2xl border border-slate-200 bg-white/50 backdrop-blur-md focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white/50 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all"
                 />
               </div>
-              <div className="flex items-center gap-3">
-                <label className="text-sm font-semibold text-slate-500 whitespace-nowrap">
-                  To
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold text-slate-400 uppercase ml-1">
+                  To Date
                 </label>
                 <input
                   type="date"
                   value={period.to}
                   onChange={(e) => setPeriod({ ...period, to: e.target.value })}
-                  className="px-4 py-2 rounded-2xl border border-slate-200 bg-white/50 backdrop-blur-md focus:ring-2 focus:ring-blue-500/30 outline-none transition-all duration-200"
+                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white/50 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all"
                 />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold text-slate-400 uppercase ml-1">
+                  Leave Type
+                </label>
+                <select
+                  value={selectedHistoryLeaveType}
+                  onChange={(e) => setSelectedHistoryLeaveType(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white/50 focus:ring-2 focus:ring-blue-500/30 outline-none transition-all"
+                >
+                 
+                  {historyLeaveTypes.map((type) => (
+                    <option key={type._id} value={type.name}>
+                      {type.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            <div className="bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl overflow-x-auto shadow-md hover:shadow-lg transition-all duration-300">
+            <div className="bg-white/80 backdrop-blur-xl border border-slate-200/40 rounded-3xl overflow-x-auto shadow-md">
               <table className="w-full min-w-[600px] text-left">
                 <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200/40">
                   <tr className="text-sm text-slate-500">
@@ -437,6 +521,7 @@ export default function LeaveBalance() {
                     <th className="px-6 py-4 font-medium text-center">
                       Balance
                     </th>
+                    <th className="px-6 py-4 font-medium text-left">Remarks</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/30">
@@ -456,6 +541,7 @@ export default function LeaveBalance() {
                       <td className="px-6 py-4 text-center font-semibold text-slate-900">
                         {row.balance}
                       </td>
+                      <td className="px-6 py-4 text-left text-slate-700">{row.remarks || "-"}</td>
                     </tr>
                   ))}
                 </tbody>
