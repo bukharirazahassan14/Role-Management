@@ -37,10 +37,6 @@ export default function LeavePolicy() {
   const [carryForwardUnused, setCarryForwardUnused] = useState(false);
   const [encashUnused, setEncashUnused] = useState(false);
 
-  // Effective After State
-  const [effectiveValue, setEffectiveValue] = useState(0);
-  const [effectiveUnit, setEffectiveUnit] = useState("days");
-  const [effectiveFrom, setEffectiveFrom] = useState("date of joining");
 
   // Experience Based Slabs State
   const [experienceSlabs, setExperienceSlabs] = useState([
@@ -172,15 +168,7 @@ export default function LeavePolicy() {
         description: policyDescription,
         calculationMethod,
 
-        activation: {
-          value: Number(effectiveValue),
-          unit: effectiveUnit,
-          from:
-            effectiveFrom === "date of joining"
-              ? "date_of_joining"
-              : "date_of_confirmation",
-        },
-
+        
         rules,
 
         features: {
@@ -458,48 +446,7 @@ export default function LeavePolicy() {
               ></textarea>
             </div>
           </div>
-
-          {/* EFFECTIVE AFTER */}
-          <div className="p-10 bg-white rounded-[32px] shadow-[0_4px_24px_rgba(0,0,0,0.02)] border border-white/80">
-            <h4 className="text-[17px] font-bold text-[#1C1C1E] mb-8">
-              Service Activation
-            </h4>
-            <div className="flex items-center gap-5 flex-wrap">
-              <input
-                type="number"
-                value={effectiveValue}
-                onChange={(e) => setEffectiveValue(e.target.value)}
-                className="w-24 h-14 px-5 rounded-[18px] bg-[#F5F5F7] border border-transparent outline-none text-[16px] font-bold text-center text-[#5B51EF]"
-              />
-              <div className="relative min-w-[180px]">
-                <select
-                  value={effectiveUnit}
-                  onChange={(e) => setEffectiveUnit(e.target.value)}
-                  className="w-full h-14 px-6 rounded-[18px] bg-[#F5F5F7] border border-transparent outline-none text-[15px] font-semibold appearance-none cursor-pointer"
-                >
-                  <option value="days">Days</option>
-                  <option value="months">Months</option>
-                  <option value="years">Years</option>
-                </select>
-              </div>
-              <span className="text-[15px] text-[#86868B] font-bold uppercase tracking-widest px-2">
-                from
-              </span>
-              <div className="relative min-w-[240px]">
-                <select
-                  value={effectiveFrom}
-                  onChange={(e) => setEffectiveFrom(e.target.value)}
-                  className="w-full h-14 px-6 rounded-[18px] bg-indigo-50/50 border border-indigo-100/50 outline-none text-[15px] font-bold text-[#5B51EF] appearance-none cursor-pointer"
-                >
-                  <option value="date of joining">Date of Joining</option>
-                  <option value="date of confirmation">
-                    Date of Confirmation
-                  </option>
-                </select>
-              </div>
-            </div>
-          </div>
-
+          
           {/* LEAVE ENTITLEMENT CARD */}
           <div className="p-10 bg-white rounded-[32px] shadow-[0_4px_24px_rgba(0,0,0,0.02)] border border-white/80">
             <div className="mb-10 flex items-center justify-between">

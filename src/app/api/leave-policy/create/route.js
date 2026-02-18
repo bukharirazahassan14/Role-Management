@@ -18,7 +18,6 @@ export async function POST(req) {
       type,
       description,
       calculationMethod,
-      activation,
       rules,
       features,
       resetConfiguration,
@@ -62,13 +61,7 @@ export async function POST(req) {
       type,
       description,
       calculationMethod,
-
-      activation: {
-        value: Number(activation?.value || 0),
-        unit: activation?.unit || "days",
-        from: activation?.from || "date_of_joining",
-      },
-
+      
       rules: {
         ...(rules?.standard && {
           standard: {

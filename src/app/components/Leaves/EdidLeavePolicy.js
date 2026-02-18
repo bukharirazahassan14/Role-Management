@@ -53,11 +53,6 @@ function EditLeavePolicyContent() {
   const [carryForwardUnused, setCarryForwardUnused] = useState(false);
   const [encashUnused, setEncashUnused] = useState(false);
 
-  // Effective After State
-  const [effectiveValue, setEffectiveValue] = useState(0);
-  const [effectiveUnit, setEffectiveUnit] = useState("days");
-  const [effectiveFrom, setEffectiveFrom] = useState("date of joining");
-
   // Experience Based Slabs State
   const [experienceSlabs, setExperienceSlabs] = useState([
     { id: 1, min: 0, max: 1, leaves: 12 },
@@ -76,6 +71,9 @@ function EditLeavePolicyContent() {
 
   // Reference for Standard Allowance
   const [standardAllowance, setStandardAllowance] = useState(0);
+
+  const [originalAllowance, setOriginalAllowance] = useState(0);
+  const [originalGrantAmount, setOriginalGrantAmount] = useState(0);
 
   // 1️⃣ Fetch Existing Policy Data
   useEffect(() => {
@@ -103,7 +101,9 @@ function EditLeavePolicyContent() {
               setActiveTab(tabMap[policy.calculationMethod] || 1);
 
               if (policy.calculationMethod === "standard") {
-                setStandardAllowance(policy.rules?.standard?.allowance || 0);
+                const allowance = policy.rules?.standard?.allowance || 0;
+                setStandardAllowance(allowance);
+                setOriginalAllowance(allowance);
                 setEntitlementCycle(policy.rules?.standard?.cycle || "yearly");
               } else if (policy.calculationMethod === "experience_based") {
                 setExperienceSlabs(
@@ -115,7 +115,9 @@ function EditLeavePolicyContent() {
                   })) || [],
                 );
               } else if (policy.calculationMethod === "grant_based") {
-                setTotalDaysGranted(policy.rules?.grant?.grantAmount || 0);
+                const grant = policy.rules?.grant?.grantAmount || 0;
+                setTotalDaysGranted(grant);
+                setOriginalGrantAmount(grant);
                 setMinTenure(policy.rules?.grant?.minTenureToClaim || 0);
               } else if (policy.calculationMethod === "attendance_based") {
                 setAttendanceReward(policy.rules?.attendance?.grantAmount || 0);
@@ -124,12 +126,6 @@ function EditLeavePolicyContent() {
                 );
               }
 
-              setEffectiveValue(policy.activation?.value || 0);
-              setEffectiveUnit(policy.activation?.unit || "days");
-              setEffectiveFrom(
-                policy.activation?.from?.replace(/_/g, " ") ||
-                  "date of joining",
-              );
               setAllowHalfDay(!!policy.features?.allowHalfDay);
               setAllowShortLeave(!!policy.features?.allowShortLeave);
               setIsResetEnabled(!!policy.resetConfiguration?.isEnabled);
@@ -184,82 +180,101 @@ function EditLeavePolicyContent() {
   };
 
   // 2️⃣ Update Handler
-  const handleUpdate = async () => {
-    setIsLoading(true);
-    try {
-      const calculationMethodMap = {
-        1: "standard",
-        2: "experience_based",
-        3: "grant_based",
-        4: "attendance_based",
-      };
-      const calculationMethod = calculationMethodMap[activeTab];
-      let rules = {};
-      if (calculationMethod === "standard")
-        rules.standard = {
-          allowance: Number(standardAllowance),
-          cycle: entitlementCycle,
-        };
-      if (calculationMethod === "experience_based")
-        rules.experienceSlabs = experienceSlabs.map((s) => ({
-          minYears: Number(s.min),
-          maxYears: Number(s.max),
-          grantAmount: Number(s.leaves),
-        }));
-      if (calculationMethod === "grant_based")
-        rules.grant = {
-          grantAmount: Number(totalDaysGranted),
-          minTenureToClaim: Number(minTenure),
-        };
-      if (calculationMethod === "attendance_based")
-        rules.attendance = {
-          grantAmount: Number(attendanceReward),
-          threshold: Number(attendanceThreshold),
-        };
+const handleUpdate = async () => {
+  setIsLoading(true);
 
-      const payload = {
-        description: policyDescription,
-        calculationMethod,
-        activation: {
-          value: Number(effectiveValue),
-          unit: effectiveUnit,
-          from: effectiveFrom.replace(/ /g, "_"),
-        },
-        rules,
-        features: { allowHalfDay, allowShortLeave },
-        resetConfiguration: {
-          isEnabled: isResetEnabled,
-          cycle: resetCycle,
-          resetDay,
-          resetMonth,
-          carryForward: carryForwardUnused,
-          encashment: encashUnused,
-        },
-        applicability: applyTo,
-        effectiveDate,
-        expirationDate: expirationDate || null,
-      };
+  try {
+    const calculationMethodMap = {
+      1: "standard",
+      2: "experience_based",
+      3: "grant_based",
+      4: "attendance_based",
+    };
 
-      const res = await fetch(`/api/leave-policy/update?id=${policyId}`, {
+    const calculationMethod = calculationMethodMap[activeTab];
+
+    let rules = {};
+
+    if (calculationMethod === "standard") {
+      rules.standard = {
+        allowance: Number(standardAllowance),
+        cycle: entitlementCycle,
+      };
+    }
+
+    if (calculationMethod === "grant_based") {
+      rules.grant = {
+        grantAmount: Number(totalDaysGranted),
+        minTenureToClaim: Number(minTenure),
+      };
+    }
+
+    const payload = {
+      description: policyDescription,
+      calculationMethod,
+      rules,
+      features: { allowHalfDay, allowShortLeave },
+      resetConfiguration: {
+        isEnabled: isResetEnabled,
+        cycle: resetCycle,
+        resetDay,
+        resetMonth,
+        carryForward: carryForwardUnused,
+        encashment: encashUnused,
+      },
+      applicability: applyTo,
+      effectiveDate,
+      expirationDate: expirationDate || null,
+    };
+
+    // 🔥 Change Detection
+    const isStandardChanged =
+      calculationMethod === "standard" &&
+      Number(standardAllowance) !== Number(originalAllowance);
+
+    const isGrantChanged =
+      calculationMethod === "grant_based" &&
+      Number(totalDaysGranted) !== Number(originalGrantAmount);
+
+    let res;
+
+    if (isStandardChanged || isGrantChanged) {
+      res = await fetch(`/api/leaveallowance?id=${policyId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          calculationMethod,
+          newAllowance:
+            calculationMethod === "standard"
+              ? Number(standardAllowance)
+              : Number(totalDaysGranted),
+        }),
+      });
+    } else {
+      res = await fetch(`/api/leave-policy/update?id=${policyId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-
-      if (!res.ok) throw new Error("Update failed");
-      setToastType("success");
-      setToastMessage("Policy updated successfully");
-      setToastKey((prev) => prev + 1);
-      setShowToast(true);
-    } catch (err) {
-      setToastType("error");
-      setToastMessage(err.message);
-      setToastKey((prev) => prev + 1);
-      setShowToast(true);
-    } finally {
-      setIsLoading(false);
     }
-  };
+
+    if (!res.ok) throw new Error("Update failed");
+
+    setToastType("success");
+    setToastMessage("Policy updated successfully");
+    setToastKey((prev) => prev + 1);
+    setShowToast(true);
+
+  } catch (err) {
+    setToastType("error");
+    setToastMessage(err.message);
+    setToastKey((prev) => prev + 1);
+    setShowToast(true);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
 
   useEffect(() => {
     if (showToast) {
@@ -422,43 +437,6 @@ function EditLeavePolicyContent() {
                 rows="4"
                 className="w-full p-6 rounded-[20px] bg-[#F5F5F7] border-2 border-transparent focus:bg-white focus:border-[#5B51EF]/40 outline-none text-[15px] font-medium resize-none transition-all"
               ></textarea>
-            </div>
-          </div>
-
-          {/* SERVICE ACTIVATION */}
-          <div className="p-10 bg-white rounded-[32px] shadow-[0_4px_24px_rgba(0,0,0,0.02)] border border-white/80">
-            <h4 className="text-[17px] font-bold text-[#1C1C1E] mb-8">
-              Service Activation
-            </h4>
-            <div className="flex items-center gap-5 flex-wrap">
-              <input
-                type="number"
-                value={effectiveValue}
-                onChange={(e) => setEffectiveValue(e.target.value)}
-                className="w-24 h-14 px-5 rounded-[18px] bg-[#F5F5F7] text-center font-bold text-[#5B51EF] outline-none"
-              />
-              <select
-                value={effectiveUnit}
-                onChange={(e) => setEffectiveUnit(e.target.value)}
-                className="h-14 px-6 rounded-[18px] bg-[#F5F5F7] font-semibold appearance-none outline-none cursor-pointer"
-              >
-                <option value="days">Days</option>
-                <option value="months">Months</option>
-                <option value="years">Years</option>
-              </select>
-              <span className="text-[15px] text-[#86868B] font-bold uppercase tracking-widest px-2">
-                from
-              </span>
-              <select
-                value={effectiveFrom}
-                onChange={(e) => setEffectiveFrom(e.target.value)}
-                className="h-14 px-6 rounded-[18px] bg-indigo-50/50 text-[#5B51EF] font-bold appearance-none outline-none cursor-pointer"
-              >
-                <option value="date of joining">Date of Joining</option>
-                <option value="date of confirmation">
-                  Date of Confirmation
-                </option>
-              </select>
             </div>
           </div>
 

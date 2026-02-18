@@ -19,7 +19,6 @@ export async function PUT(req) {
       $set: {
         description: body.description,
         calculationMethod: body.calculationMethod,
-        activation: body.activation,
         rules: body.rules,
         features: body.features,
         resetConfiguration: body.resetConfiguration,
@@ -144,3 +143,6 @@ export async function PATCH(req) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 }
+
+
+

@@ -54,7 +54,7 @@ export async function POST(req) {
         $addFields: {
           added: {
             $cond: [
-              { $in: ["$action", ["Initiated", "Accrued", "Adjusted"]] },
+              { $in: ["$action", ["Initiated", "Accrued", "Adjusted", "Allowance Updated"]] },
               "$value",
               0,
             ],
