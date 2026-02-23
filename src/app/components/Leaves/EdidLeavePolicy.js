@@ -47,9 +47,9 @@ function EditLeavePolicyContent() {
 
   // Reset Card States
   const [isResetEnabled, setIsResetEnabled] = useState(true);
-  const [resetCycle, setResetCycle] = useState("yearly");
-  const [resetDay, setResetDay] = useState("last day");
-  const [resetMonth, setResetMonth] = useState("December");
+  const [resetDate, setResetDate] = useState(
+    `${new Date().getFullYear()}-12-31`,
+  );
   const [carryForwardUnused, setCarryForwardUnused] = useState(false);
   const [encashUnused, setEncashUnused] = useState(false);
 
@@ -129,11 +129,15 @@ function EditLeavePolicyContent() {
               setAllowHalfDay(!!policy.features?.allowHalfDay);
               setAllowShortLeave(!!policy.features?.allowShortLeave);
               setIsResetEnabled(!!policy.resetConfiguration?.isEnabled);
-              setResetCycle(policy.resetConfiguration?.cycle || "yearly");
-              setResetDay(policy.resetConfiguration?.resetDay || "last day");
-              setResetMonth(
-                policy.resetConfiguration?.resetMonth || "December",
-              );
+              if (policy.resetConfiguration?.resetDate) {
+                const rDate = policy.resetConfiguration.resetDate.$date
+                  ? new Date(policy.resetConfiguration.resetDate.$date)
+                  : new Date(policy.resetConfiguration.resetDate);
+                setResetDate(rDate.toISOString().split("T")[0]);
+              } else {
+                // Fallback to end of year if date is missing
+                setResetDate(`${new Date().getFullYear()}-12-31`);
+              }
               setCarryForwardUnused(!!policy.resetConfiguration?.carryForward);
               setEncashUnused(!!policy.resetConfiguration?.encashment);
               setApplyTo(policy.applicability || "all");
@@ -180,101 +184,97 @@ function EditLeavePolicyContent() {
   };
 
   // 2️⃣ Update Handler
-const handleUpdate = async () => {
-  setIsLoading(true);
+  const handleUpdate = async () => {
+    setIsLoading(true);
 
-  try {
-    const calculationMethodMap = {
-      1: "standard",
-      2: "experience_based",
-      3: "grant_based",
-      4: "attendance_based",
-    };
-
-    const calculationMethod = calculationMethodMap[activeTab];
-
-    let rules = {};
-
-    if (calculationMethod === "standard") {
-      rules.standard = {
-        allowance: Number(standardAllowance),
-        cycle: entitlementCycle,
+    try {
+      const calculationMethodMap = {
+        1: "standard",
+        2: "experience_based",
+        3: "grant_based",
+        4: "attendance_based",
       };
-    }
 
-    if (calculationMethod === "grant_based") {
-      rules.grant = {
-        grantAmount: Number(totalDaysGranted),
-        minTenureToClaim: Number(minTenure),
+      const calculationMethod = calculationMethodMap[activeTab];
+
+      let rules = {};
+
+      if (calculationMethod === "standard") {
+        rules.standard = {
+          allowance: Number(standardAllowance),
+          cycle: entitlementCycle,
+        };
+      }
+
+      if (calculationMethod === "grant_based") {
+        rules.grant = {
+          grantAmount: Number(totalDaysGranted),
+          minTenureToClaim: Number(minTenure),
+        };
+      }
+
+      const payload = {
+        description: policyDescription,
+        calculationMethod,
+        rules,
+        features: { allowHalfDay, allowShortLeave },
+        resetConfiguration: {
+          isEnabled: isResetEnabled,
+          resetDate: resetDate, // 🔥 Single Date Field
+          carryForward: carryForwardUnused,
+          encashment: encashUnused,
+        },
+        applicability: applyTo,
+        effectiveDate,
+        expirationDate: expirationDate || null,
       };
+
+      // 🔥 Change Detection
+      const isStandardChanged =
+        calculationMethod === "standard" &&
+        Number(standardAllowance) !== Number(originalAllowance);
+
+      const isGrantChanged =
+        calculationMethod === "grant_based" &&
+        Number(totalDaysGranted) !== Number(originalGrantAmount);
+
+      let res;
+
+      if (isStandardChanged || isGrantChanged) {
+        res = await fetch(`/api/leaveallowance?id=${policyId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            calculationMethod,
+            newAllowance:
+              calculationMethod === "standard"
+                ? Number(standardAllowance)
+                : Number(totalDaysGranted),
+          }),
+        });
+      } else {
+        res = await fetch(`/api/leave-policy/update?id=${policyId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      if (!res.ok) throw new Error("Update failed");
+
+      setToastType("success");
+      setToastMessage("Policy updated successfully");
+      setToastKey((prev) => prev + 1);
+      setShowToast(true);
+    } catch (err) {
+      setToastType("error");
+      setToastMessage(err.message);
+      setToastKey((prev) => prev + 1);
+      setShowToast(true);
+    } finally {
+      setIsLoading(false);
     }
-
-    const payload = {
-      description: policyDescription,
-      calculationMethod,
-      rules,
-      features: { allowHalfDay, allowShortLeave },
-      resetConfiguration: {
-        isEnabled: isResetEnabled,
-        cycle: resetCycle,
-        resetDay,
-        resetMonth,
-        carryForward: carryForwardUnused,
-        encashment: encashUnused,
-      },
-      applicability: applyTo,
-      effectiveDate,
-      expirationDate: expirationDate || null,
-    };
-
-    // 🔥 Change Detection
-    const isStandardChanged =
-      calculationMethod === "standard" &&
-      Number(standardAllowance) !== Number(originalAllowance);
-
-    const isGrantChanged =
-      calculationMethod === "grant_based" &&
-      Number(totalDaysGranted) !== Number(originalGrantAmount);
-
-    let res;
-
-    if (isStandardChanged || isGrantChanged) {
-      res = await fetch(`/api/leaveallowance?id=${policyId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          calculationMethod,
-          newAllowance:
-            calculationMethod === "standard"
-              ? Number(standardAllowance)
-              : Number(totalDaysGranted),
-        }),
-      });
-    } else {
-      res = await fetch(`/api/leave-policy/update?id=${policyId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-    }
-
-    if (!res.ok) throw new Error("Update failed");
-
-    setToastType("success");
-    setToastMessage("Policy updated successfully");
-    setToastKey((prev) => prev + 1);
-    setShowToast(true);
-
-  } catch (err) {
-    setToastType("error");
-    setToastMessage(err.message);
-    setToastKey((prev) => prev + 1);
-    setShowToast(true);
-  } finally {
-    setIsLoading(false);
-  }
-};
-
+  };
 
   useEffect(() => {
     if (showToast) {
@@ -759,56 +759,29 @@ const handleUpdate = async () => {
                   Reset & Rollover
                 </h4>
                 <p className="text-[14px] text-[#636366] font-medium leading-relaxed mt-1">
-                  Configure unused balance logic.
+                  Configure how unused balances expire or carry forward.
                 </p>
               </div>
             </div>
+
             {isResetEnabled && (
-              <div className="mt-8 space-y-6">
-                <div className="flex items-center gap-4 p-5 rounded-[22px] bg-[#F5F5F7]">
-                  <span className="text-[14px] font-bold text-[#636366] uppercase ml-2">
-                    Reset
-                  </span>
-                  <select
-                    value={resetCycle}
-                    onChange={(e) => setResetCycle(e.target.value)}
-                    className="h-11 px-5 rounded-[14px] bg-white font-bold text-[14px] outline-none"
-                  >
-                    <option value="yearly">Yearly</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="one time">One Time</option>
-                  </select>
-                  <span className="text-[14px] font-bold text-[#636366] uppercase">
-                    on the
-                  </span>
-                  <select
-                    value={resetDay}
-                    onChange={(e) => setResetDay(e.target.value)}
-                    className="h-11 px-5 rounded-[14px] bg-white font-bold text-[14px] outline-none"
-                  >
-                    <option value="last day">Last Day</option>
-                    <option value="first day">First Day</option>
-                  </select>
-                  {resetCycle !== "monthly" && (
-                    <div className="flex items-center gap-4">
-                      <span className="text-[14px] font-bold text-[#636366] uppercase">
-                        of
-                      </span>
-                      <select
-                        value={resetMonth}
-                        onChange={(e) => setResetMonth(e.target.value)}
-                        className="h-11 px-5 rounded-[14px] bg-white font-bold text-[14px] outline-none"
-                      >
-                        <option value="December">December</option>
-                        <option value="January">January</option>
-                      </select>
-                    </div>
-                  )}
+              <div className="mt-8 space-y-6 animate-in fade-in slide-in-from-top-2 duration-400">
+                <div className="flex flex-col gap-2 p-6 rounded-[24px] bg-[#F5F5F7] border border-gray-100/50">
+                  <label className="text-[11px] font-bold text-[#636366] uppercase tracking-widest ml-1">
+                    Reset Date
+                  </label>
+                  <input
+                    type="date"
+                    value={resetDate}
+                    onChange={(e) => setResetDate(e.target.value)}
+                    className="w-full h-12 px-5 rounded-[16px] bg-white border-none font-bold text-[15px] outline-none shadow-sm text-[#1C1C1E] cursor-pointer"
+                  />
                 </div>
+
                 <div className="grid grid-cols-2 gap-6">
                   <div
                     onClick={() => setCarryForwardUnused(!carryForwardUnused)}
-                    className={`flex items-center gap-4 p-6 rounded-[24px] border cursor-pointer ${carryForwardUnused ? "bg-indigo-50 border-indigo-200" : "bg-[#FBFBFD] border-gray-100"}`}
+                    className={`flex items-center gap-4 p-6 rounded-[24px] border cursor-pointer transition-all ${carryForwardUnused ? "bg-indigo-50 border-indigo-200" : "bg-[#FBFBFD] border-gray-100"}`}
                   >
                     <div
                       className={`w-6 h-6 rounded-lg flex items-center justify-center border ${carryForwardUnused ? "bg-[#5B51EF] border-[#5B51EF]" : "bg-white border-gray-300"}`}
@@ -833,9 +806,10 @@ const handleUpdate = async () => {
                       Carry Forward Unused
                     </span>
                   </div>
+
                   <div
                     onClick={() => setEncashUnused(!encashUnused)}
-                    className={`flex items-center gap-4 p-6 rounded-[24px] border cursor-pointer ${encashUnused ? "bg-indigo-50 border-indigo-200" : "bg-[#FBFBFD] border-gray-100"}`}
+                    className={`flex items-center gap-4 p-6 rounded-[24px] border cursor-pointer transition-all ${encashUnused ? "bg-indigo-50 border-indigo-200" : "bg-[#FBFBFD] border-gray-100"}`}
                   >
                     <div
                       className={`w-6 h-6 rounded-lg flex items-center justify-center border ${encashUnused ? "bg-[#5B51EF] border-[#5B51EF]" : "bg-white border-gray-300"}`}

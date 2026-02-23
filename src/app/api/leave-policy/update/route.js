@@ -1,3 +1,5 @@
+//api/leave-policy/update/route.js
+
 import connectToDB from "@/lib/mongodb";
 import mongoose from "mongoose";
 import { ObjectId } from "mongodb";
@@ -7,7 +9,10 @@ export async function PUT(req) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id) return new Response(JSON.stringify({ error: "ID is required" }), { status: 400 });
+    if (!id)
+      return new Response(JSON.stringify({ error: "ID is required" }), {
+        status: 400,
+      });
 
     await connectToDB();
     const db = mongoose.connection.db;
@@ -24,23 +29,32 @@ export async function PUT(req) {
         resetConfiguration: body.resetConfiguration,
         applicability: body.applicability,
         effectiveDate: new Date(body.effectiveDate),
-        expirationDate: body.expirationDate ? new Date(body.expirationDate) : null,
+        expirationDate: body.expirationDate
+          ? new Date(body.expirationDate)
+          : null,
         updatedAt: new Date(),
-      }
+      },
     };
 
     const result = await leavePolicyCollection.updateOne(
-      { _id: new ObjectId(id) }, 
-      updatePayload
+      { _id: new ObjectId(id) },
+      updatePayload,
     );
 
     if (result.matchedCount === 0) {
-      return new Response(JSON.stringify({ error: "Policy not found" }), { status: 404 });
+      return new Response(JSON.stringify({ error: "Policy not found" }), {
+        status: 404,
+      });
     }
 
-    return new Response(JSON.stringify({ success: true, message: "Policy updated" }), { status: 200 });
+    return new Response(
+      JSON.stringify({ success: true, message: "Policy updated" }),
+      { status: 200 },
+    );
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+    });
   }
 }
 
@@ -50,10 +64,9 @@ export async function DELETE(req) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return new Response(
-        JSON.stringify({ error: "ID is required" }),
-        { status: 400 }
-      );
+      return new Response(JSON.stringify({ error: "ID is required" }), {
+        status: 400,
+      });
     }
 
     await connectToDB();
@@ -79,10 +92,9 @@ export async function DELETE(req) {
     });
 
     if (result.deletedCount === 0) {
-      return new Response(
-        JSON.stringify({ error: "Policy not found" }),
-        { status: 404 }
-      );
+      return new Response(JSON.stringify({ error: "Policy not found" }), {
+        status: 404,
+      });
     }
 
     return new Response(
@@ -90,14 +102,13 @@ export async function DELETE(req) {
         success: true,
         message: "Policy and related leave data deleted successfully",
       }),
-      { status: 200 }
+      { status: 200 },
     );
   } catch (err) {
     console.error("Leave Policy Delete Error:", err);
-    return new Response(
-      JSON.stringify({ error: err.message }),
-      { status: 500 }
-    );
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+    });
   }
 }
 
@@ -107,7 +118,9 @@ export async function PATCH(req) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return new Response(JSON.stringify({ error: "ID is required" }), { status: 400 });
+      return new Response(JSON.stringify({ error: "ID is required" }), {
+        status: 400,
+      });
     }
 
     await connectToDB();
@@ -115,34 +128,41 @@ export async function PATCH(req) {
     const leavePolicyCollection = db.collection("leavepolicies");
 
     const body = await req.json();
-    
+
     // Validate that we are only receiving status or other partial updates
-    if (!body.hasOwnProperty('status')) {
-      return new Response(JSON.stringify({ error: "No status provided for update" }), { status: 400 });
+    if (!body.hasOwnProperty("status")) {
+      return new Response(
+        JSON.stringify({ error: "No status provided for update" }),
+        { status: 400 },
+      );
     }
 
     const result = await leavePolicyCollection.updateOne(
       { _id: new ObjectId(id) },
-      { 
-        $set: { 
+      {
+        $set: {
           status: body.status,
-          updatedAt: new Date() 
-        } 
-      }
+          updatedAt: new Date(),
+        },
+      },
     );
 
     if (result.matchedCount === 0) {
-      return new Response(JSON.stringify({ error: "Policy not found" }), { status: 404 });
+      return new Response(JSON.stringify({ error: "Policy not found" }), {
+        status: 404,
+      });
     }
 
     return new Response(
-      JSON.stringify({ success: true, message: `Policy status updated to ${body.status}` }),
-      { status: 200 }
+      JSON.stringify({
+        success: true,
+        message: `Policy status updated to ${body.status}`,
+      }),
+      { status: 200 },
     );
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+    });
   }
 }
-
-
-

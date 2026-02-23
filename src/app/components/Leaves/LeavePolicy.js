@@ -31,12 +31,11 @@ export default function LeavePolicy() {
 
   // Reset Card States
   const [isResetEnabled, setIsResetEnabled] = useState(true);
-  const [resetCycle, setResetCycle] = useState("yearly");
-  const [resetDay, setResetDay] = useState("last day");
-  const [resetMonth, setResetMonth] = useState("December");
+  const [resetDate, setResetDate] = useState(
+    `${new Date().getFullYear()}-12-31`,
+  );
   const [carryForwardUnused, setCarryForwardUnused] = useState(false);
   const [encashUnused, setEncashUnused] = useState(false);
-
 
   // Experience Based Slabs State
   const [experienceSlabs, setExperienceSlabs] = useState([
@@ -168,7 +167,6 @@ export default function LeavePolicy() {
         description: policyDescription,
         calculationMethod,
 
-        
         rules,
 
         features: {
@@ -178,9 +176,7 @@ export default function LeavePolicy() {
 
         resetConfiguration: {
           isEnabled: isResetEnabled,
-          cycle: resetCycle,
-          resetDay,
-          resetMonth,
+          resetDate: resetDate || `${new Date().getFullYear()}-12-31`, // Defaults to Dec 31
           carryForward: carryForwardUnused,
           encashment: encashUnused,
         },
@@ -214,7 +210,7 @@ export default function LeavePolicy() {
         );
       }
 
-     // ✅ Step 2: Extract Opening Balance (Handles Attendance Reward correctly)
+      // ✅ Step 2: Extract Opening Balance (Handles Attendance Reward correctly)
       let openingBalance = 0;
 
       if (calculationMethod === "standard") {
@@ -237,7 +233,7 @@ export default function LeavePolicy() {
           openingBalance,
         }),
       });
-       
+
       // ✅ SUCCESS TOAST
       setToastType("success");
       setToastMessage("Leave policy created successfully");
@@ -446,7 +442,7 @@ export default function LeavePolicy() {
               ></textarea>
             </div>
           </div>
-          
+
           {/* LEAVE ENTITLEMENT CARD */}
           <div className="p-10 bg-white rounded-[32px] shadow-[0_4px_24px_rgba(0,0,0,0.02)] border border-white/80">
             <div className="mb-10 flex items-center justify-between">
@@ -783,7 +779,13 @@ export default function LeavePolicy() {
               <input
                 type="checkbox"
                 checked={isResetEnabled}
-                onChange={() => setIsResetEnabled(!isResetEnabled)}
+                onChange={() => {
+                  setIsResetEnabled(!isResetEnabled);
+                  // Default to end of current year if enabled
+                  if (!resetDate) {
+                    setResetDate(`${new Date().getFullYear()}-12-31`);
+                  }
+                }}
                 className="mt-1 w-6 h-6 rounded-lg border-gray-300 text-[#5B51EF] focus:ring-[#5B51EF] cursor-pointer"
               />
               <div>
@@ -791,56 +793,29 @@ export default function LeavePolicy() {
                   Reset & Rollover
                 </h4>
                 <p className="text-[14px] text-[#636366] font-medium leading-relaxed mt-1">
-                  Configure how unused balances expire or carry forward to the
-                  next period.
+                  Configure when unused balances expire or carry forward.
                 </p>
               </div>
             </div>
 
             {isResetEnabled && (
               <div className="mt-8 space-y-6 animate-in fade-in slide-in-from-top-2 duration-400">
-                <div className="flex items-center gap-4 p-5 rounded-[22px] bg-[#F5F5F7] border border-gray-100/50">
-                  <span className="text-[14px] font-bold text-[#636366] uppercase tracking-wider ml-2">
-                    Reset
-                  </span>
-                  <select
-                    value={resetCycle}
-                    onChange={(e) => setResetCycle(e.target.value)}
-                    className="h-11 px-5 rounded-[14px] bg-white border-none font-bold text-[14px] outline-none shadow-sm text-[#1C1C1E]"
-                  >
-                    <option value="yearly">Yearly</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="one time">One Time</option>
-                  </select>
-                  <span className="text-[14px] font-bold text-[#636366] uppercase tracking-wider">
-                    on the
-                  </span>
-                  <select
-                    value={resetDay}
-                    onChange={(e) => setResetDay(e.target.value)}
-                    className="h-11 px-5 rounded-[14px] bg-white border-none font-bold text-[14px] outline-none shadow-sm text-[#1C1C1E]"
-                  >
-                    <option value="last day">Last Day</option>
-                    <option value="first day">First Day</option>
-                    <option value="policy date">Policy Date</option>
-                  </select>
-
-                  {resetCycle !== "monthly" && (
-                    <div className="flex items-center gap-4 animate-in fade-in zoom-in-95 duration-200">
-                      <span className="text-[14px] font-bold text-[#636366] uppercase tracking-wider">
-                        of
-                      </span>
-                      <select
-                        value={resetMonth}
-                        onChange={(e) => setResetMonth(e.target.value)}
-                        className="h-11 px-5 rounded-[14px] bg-white border-none font-bold text-[14px] outline-none shadow-sm text-[#1C1C1E]"
-                      >
-                        <option value="December">December</option>
-                        <option value="January">January</option>
-                        <option value="policy month">Policy Month</option>
-                      </select>
-                    </div>
-                  )}
+                {/* MODERN DATE PICKER FIELD */}
+                <div className="flex flex-col gap-2 p-6 rounded-[24px] bg-[#F5F5F7] border border-gray-100/50">
+                  <label className="text-[12px] font-bold text-[#636366] uppercase tracking-widest ml-1">
+                    Policy Reset Date
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="date"
+                      value={resetDate}
+                      onChange={(e) => setResetDate(e.target.value)}
+                      className="w-full h-12 px-5 rounded-[16px] bg-white border-none font-bold text-[15px] outline-none shadow-sm text-[#1C1C1E] cursor-pointer focus:ring-2 focus:ring-indigo-100 transition-all"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#8E8E93] font-medium ml-1">
+                    Balances will automatically reset at the start of this date.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

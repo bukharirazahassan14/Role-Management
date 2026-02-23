@@ -243,7 +243,7 @@ export default function LeaveManagement() {
             </div>
           </div>
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-slate-800 tracking-tight">Fetching Dashboard</h2>
+            <h2 className="text-xl font-bold text-slate-800 tracking-tight">Fetching Applications</h2>
             <p className="text-slate-400 text-sm font-medium">Please wait while we sync your leave data...</p>
           </div>
         </div>
