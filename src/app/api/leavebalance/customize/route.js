@@ -13,7 +13,6 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const employeeId = searchParams.get("employeeId");
 
-    // Guard against missing or "undefined" string IDs
     if (!employeeId || employeeId === "undefined") {
       return new Response(
         JSON.stringify({ success: false, error: "Valid employeeId is required" }),
@@ -42,9 +41,8 @@ export async function GET(req) {
       { $unwind: "$policy" },
       {
         $project: {
-          // Include the record ID so the frontend can use it for updates
           _id: { $toString: "$_id" }, 
-          leavePolicyId: 1,          // ✅ added leavePolicyId
+          leavePolicyId: 1,
           name: "$policy.name",
           date: {
             $dateToString: {
@@ -53,7 +51,22 @@ export async function GET(req) {
               timezone: "Asia/Karachi"
             }
           },
-          balance: "$currentBalance"
+          balance: "$currentBalance",
+          
+          // 🔥 NEW: Logic for Expiration Date
+          expirationDate: {
+            $cond: {
+              if: { $ne: ["$policy.expirationDate", null] },
+              then: "$policy.expirationDate",
+              else: {
+                $cond: {
+                  if: { $eq: ["$policy.resetConfiguration.isEnabled", true] },
+                  then: "$policy.resetConfiguration.resetDate",
+                  else: null
+                }
+              }
+            }
+          }
         }
       },
       {
@@ -69,7 +82,6 @@ export async function GET(req) {
 
   } catch (err) {
     console.error("Leave History Aggregation Error:", err);
-
     return new Response(
       JSON.stringify({
         success: false,
