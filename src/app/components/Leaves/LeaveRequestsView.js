@@ -53,7 +53,11 @@ export default function LeaveRequestsView() {
       const res = await fetch(`/api/leaves/getrequests?employeeId=${loginID}`);
       const result = await res.json();
       if (result.success) setRequests(result.data);
-    } catch (error) { console.error("Fetch error:", error); } finally { setLoading(false); }
+    } catch (error) { 
+      console.error("Fetch error:", error); 
+    } finally { 
+      setLoading(false); 
+    }
   };
 
   const fetchBalances = async () => {
@@ -63,14 +67,28 @@ export default function LeaveRequestsView() {
       const res = await fetch(`/api/leavebalance/customize?employeeId=${loginID}`);
       const result = await res.json();
       if (result.success) setLeaveBalances(result.data);
-    } catch (error) { console.error("Balance fetch error:", error); }
+    } catch (error) { 
+      console.error("Balance fetch error:", error); 
+    }
   };
 
   const activePolicy = useMemo(() => {
     return leaveBalances.find(b => b.leavePolicyId === selectedLeaveType) || null;
   }, [selectedLeaveType, leaveBalances]);
 
-  const currentActiveBalance = useMemo(() => activePolicy?.balance || 0, [activePolicy]);
+  // FIXED: Subtracting all pending requests from the balance so "Available" shows 11
+  const currentActiveBalance = useMemo(() => {
+    if (!activePolicy) return 0;
+    
+    const pendingDays = requests
+      .filter(r => 
+        r.leavePolicyId === selectedLeaveType && 
+        r.status?.toLowerCase() === "pending"
+      )
+      .reduce((sum, r) => sum + (r.totalDays || 0), 0);
+      
+    return activePolicy.balance - pendingDays;
+  }, [activePolicy, selectedLeaveType, requests]);
 
   const dynamicRows = useMemo(() => {
     const start = new Date(fromDate);
@@ -121,6 +139,12 @@ export default function LeaveRequestsView() {
 
   const handleSubmit = async () => {
     const loginID = localStorage.getItem("loginID");
+    
+    // Check if new booking exceeds what's actually available
+    if (calculatedDays > currentActiveBalance && !editingId) {
+      return showNotification("Insufficient balance", "error");
+    }
+
     setIsSubmitting(true);
     const payload = {
       requestId: editingId,
@@ -336,7 +360,7 @@ export default function LeaveRequestsView() {
               </div>
             ) : (
               requests.map((req) => {
-                const policyName = req.policyDetails?.[0]?.name || "Default";
+                const policyName = req.policy?.name || "Default";
                 const config = LEAVE_CONFIG[policyName] || LEAVE_CONFIG["Default"];
                 const statusInfo = getStatusDetails(req.status);
 
@@ -345,7 +369,7 @@ export default function LeaveRequestsView() {
                     <div className="flex items-center gap-5 lg:w-[280px] shrink-0">
                       <div className={`p-4 rounded-2xl ${config.bg} ${config.color} transition-transform group-hover:scale-110 duration-500`}>{config.icon}</div>
                       <div className="min-w-0">
-                        <h4 className="font-semibold text-slate-700 text-[14px]">{policyName} Leave</h4>
+                        <h4 className="font-semibold text-slate-700 text-[14px]">{policyName}</h4>
                         <div className="text-slate-400 text-[11px] font-medium mt-0.5">Applied: {formatDate(req.appliedAt)}</div>
                       </div>
                     </div>
@@ -357,9 +381,9 @@ export default function LeaveRequestsView() {
                     </div>
 
                     <div className="mt-4 lg:mt-0 lg:w-[120px] lg:text-center shrink-0">
-                      <div className="inline-flex flex-col items-center justify-center w-12 h-12 rounded-full border-2 border-blue-50/50 bg-blue-50/30">
-                        <span className="text-[13px] font-bold text-blue-600 leading-none">{req.totalDays}</span>
-                        <span className="text-[7px] font-bold text-blue-400 uppercase mt-0.5 tracking-tighter">Days</span>
+                      <div className="inline-flex flex-col items-center justify-center w-14 h-14 rounded-full border-2 border-blue-50/50 bg-blue-50/30">
+                        <span className="text-[14px] font-bold text-blue-600 leading-none">{req.totalDays}</span>
+                        <span className="text-[10px] font-bold text-blue-400 uppercase mt-0.5 tracking-tighter">Days</span>
                       </div>
                     </div>
 

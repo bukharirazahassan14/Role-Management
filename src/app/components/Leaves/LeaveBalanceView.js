@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { 
   Waves, Palmtree, Briefcase, Stethoscope, CalendarDays, Loader2,
   ArrowLeft, X, ChevronRight, Calendar, Mail, FileText, Send, 
-  FileBarChart, CheckCircle2, AlertCircle 
+  FileBarChart, CheckCircle2, AlertCircle, Clock 
 } from "lucide-react";
 
 const LEAVE_CONFIG = {
@@ -17,6 +17,7 @@ const LEAVE_CONFIG = {
 
 export default function LeaveBalanceView() {
   const [balances, setBalances] = useState([]);
+  const [requests, setRequests] = useState([]); // Track requests for booked calculation
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
@@ -30,16 +31,22 @@ export default function LeaveBalanceView() {
   const [reason, setReason] = useState("");
 
   useEffect(() => {
-    fetchBalances();
+    fetchData();
   }, []);
 
-  const fetchBalances = async () => {
+  const fetchData = async () => {
     const loginID = localStorage.getItem("loginID");
     if (!loginID) return;
     try {
-      const res = await fetch(`/api/leaves/leavebalance?employeeId=${loginID}`);
-      const result = await res.json();
-      if (result.success) setBalances(result.data);
+      const [balRes, reqRes] = await Promise.all([
+        fetch(`/api/leaves/leavebalance?employeeId=${loginID}`),
+        fetch(`/api/leaves/getrequests?employeeId=${loginID}`) // Fetching your leaverequests
+      ]);
+      const balResult = await balRes.json();
+      const reqResult = await reqRes.json();
+
+      if (balResult.success) setBalances(balResult.data);
+      if (reqResult.success) setRequests(reqResult.data);
     } catch (error) {
       console.error("Fetch error:", error);
     } finally {
@@ -52,12 +59,22 @@ export default function LeaveBalanceView() {
     setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3000);
   };
 
+  // Fixed the dependency issue by using useCallback
+  const getBookedDays = useCallback((policyId) => {
+    return requests
+      .filter(req => req.leavePolicyId === policyId && req.status?.toLowerCase() === "pending")
+      .reduce((sum, req) => sum + (req.totalDays || 0), 0);
+  }, [requests]);
+
   // Logic Helpers
   const activePolicy = useMemo(() => {
     return balances.find(b => b.leavePolicyId === selectedLeaveType) || null;
   }, [selectedLeaveType, balances]);
 
+  // Available balance minus pending bookings
+  const bookedPending = useMemo(() => getBookedDays(selectedLeaveType), [selectedLeaveType, getBookedDays]);
   const currentActiveBalance = useMemo(() => activePolicy?.currentBalance || 0, [activePolicy]);
+  const effectiveBalance = useMemo(() => currentActiveBalance - bookedPending, [currentActiveBalance, bookedPending]);
 
   const dynamicRows = useMemo(() => {
     const start = new Date(fromDate);
@@ -78,6 +95,11 @@ export default function LeaveBalanceView() {
   const calculatedDays = useMemo(() => dynamicRows.filter((r) => !r.isWeekend).length, [dynamicRows]);
 
   const handleSubmit = async () => {
+    if (calculatedDays > effectiveBalance) {
+      showNotification("Insufficient balance (Pending requests included)", "error");
+      return;
+    }
+
     const loginID = localStorage.getItem("loginID");
     setIsSubmitting(true);
     try {
@@ -97,7 +119,7 @@ export default function LeaveBalanceView() {
       if (result.success) {
         showNotification("Application Submitted!");
         setIsApplying(false);
-        fetchBalances();
+        fetchData();
       } else {
         showNotification(result.error || "Error submitting", "error");
       }
@@ -132,7 +154,6 @@ export default function LeaveBalanceView() {
           <style dangerouslySetInnerHTML={{ __html: `input[type="date"]::-webkit-calendar-picker-indicator { background: transparent; bottom: 0; color: transparent; cursor: pointer; height: auto; left: 0; position: absolute; right: 0; top: 0; width: auto; }` }} />
           <div className="max-w-[1400px] mx-auto bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col min-h-[90vh] overflow-hidden">
             
-            {/* Header */}
             <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
               <div className="flex items-center gap-4">
                 <button onClick={() => setIsApplying(false)} className="p-2 hover:bg-slate-100 rounded-full text-slate-500 transition-colors"><ArrowLeft size={20} /></button>
@@ -142,7 +163,6 @@ export default function LeaveBalanceView() {
             </div>
 
             <div className="flex-1 flex flex-col lg:flex-row bg-[#F8FAFC]">
-              {/* Left Content */}
               <div className="flex-1 p-6 md:p-10 space-y-8 overflow-y-auto max-h-[calc(100vh-200px)]">
                 <div className="space-y-3">
                   <label className="text-[13px] font-bold text-slate-700 ml-1">Leave type <span className="text-rose-500">*</span></label>
@@ -167,7 +187,6 @@ export default function LeaveBalanceView() {
                     </div>
                   </div>
 
-                  {/* Day breakdown */}
                   <div className="mt-4 border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-sm">
                     {dynamicRows.map((row, idx) => (
                       <div key={idx} className="flex items-center justify-between p-4 border-b last:border-0 border-slate-50 hover:bg-slate-50/50 transition-colors">
@@ -202,7 +221,7 @@ export default function LeaveBalanceView() {
                 </div>
               </div>
 
-              {/* Right Sidebar - EXACT Match to Leave Request Tab */}
+              {/* Right Sidebar */}
               <div className="w-full lg:w-[380px] bg-white border-l border-slate-100 p-6 space-y-6">
                 <div className="bg-blue-50/50 border border-blue-100 rounded-3xl p-6 space-y-4">
                   <div className="flex justify-between items-center pb-2 border-b border-blue-100/50">
@@ -213,7 +232,7 @@ export default function LeaveBalanceView() {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-[13px] text-slate-600">Available balance</span>
-                    <span className="text-[15px] font-bold text-emerald-500">{currentActiveBalance}</span>
+                    <span className="text-[15px] font-bold text-emerald-500">{effectiveBalance}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-[13px] text-slate-600">Current booking</span>
@@ -221,7 +240,7 @@ export default function LeaveBalanceView() {
                   </div>
                   <div className="flex justify-between items-center pt-2 border-t border-blue-100/50">
                     <span className="text-[13px] font-bold text-blue-600">Balance after current booking</span>
-                    <span className="text-[15px] font-black text-blue-600">{currentActiveBalance - calculatedDays}</span>
+                    <span className="text-[15px] font-black text-blue-600">{effectiveBalance - calculatedDays}</span>
                   </div>
                 </div>
 
@@ -233,7 +252,7 @@ export default function LeaveBalanceView() {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-[13px] text-slate-600">Estimated balance</span>
-                    <span className="text-[15px] font-bold text-slate-800">{currentActiveBalance - calculatedDays}</span>
+                    <span className="text-[15px] font-bold text-slate-800">{effectiveBalance - calculatedDays}</span>
                   </div>
                 </div>
 
@@ -243,7 +262,6 @@ export default function LeaveBalanceView() {
               </div>
             </div>
 
-            {/* Footer */}
             <div className="p-6 bg-white border-t border-slate-100 flex items-center justify-between">
               <button onClick={() => setIsApplying(false)} className="px-8 py-3 rounded-xl font-bold text-slate-400 hover:bg-slate-50 transition-all">Cancel</button>
               <button onClick={handleSubmit} disabled={isSubmitting} className="flex items-center gap-2 bg-[#1E90FF] hover:bg-blue-600 text-white px-10 py-3 rounded-xl font-bold text-[14px] shadow-lg shadow-blue-100 transition-all active:scale-95 disabled:opacity-70">
@@ -254,17 +272,17 @@ export default function LeaveBalanceView() {
           </div>
         </div>
       ) : (
-        /* List View */
         <div className="px-4 md:px-10 py-6 space-y-3 bg-[#f8fafc] min-h-[500px]">
           {balances.map((item) => {
             const config = LEAVE_CONFIG[item.name] || LEAVE_CONFIG["Default"];
+            const booked = getBookedDays(item.leavePolicyId);
             return (
               <div key={item._id} className="bg-white border border-slate-200 rounded-xl px-6 py-4 flex items-center justify-between shadow-sm hover:shadow-md transition-all group">
                 <div className="flex items-center gap-4">
                   <div className={`p-2 rounded-lg ${config.bg} ${config.color} group-hover:scale-110 transition-transform`}>{config.icon}</div>
                   <div className="flex flex-col">
                     <span className="font-bold text-slate-700 text-[15px]">{item.name}</span>
-                    <span className="text-[10px] text-slate-400 font-medium">Expires: {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "End of Year"}</span>
+                    <span className="text-[10px] text-slate-400 font-medium tracking-tight">Cycle: {item.cycle}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-6 md:gap-10">
@@ -278,8 +296,12 @@ export default function LeaveBalanceView() {
                       <span className="text-[14px] font-bold text-rose-500">{item.used}</span>
                     </div>
                     <div className="flex flex-col items-center min-w-[60px]">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight mb-0.5">Booked</span>
+                      <span className="text-[14px] font-bold text-amber-500">{booked}</span>
+                    </div>
+                    <div className="flex flex-col items-center min-w-[60px]">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight mb-0.5">Available</span>
-                      <span className="text-[14px] font-bold text-emerald-600">{item.currentBalance}</span>
+                      <span className="text-[14px] font-bold text-emerald-600">{item.currentBalance - booked}</span>
                     </div>
                   </div>
                   <button 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Calendar,
   ChevronLeft,
@@ -87,49 +87,77 @@ export default function LeaveManagement() {
   const [fromDate, setFromDate] = useState(todayDate);
   const [toDate, setToDate] = useState(todayDate);
   const [leaveBalances, setLeaveBalances] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [selectedLeaveType, setSelectedLeaveType] = useState("");
   const [teamEmail, setTeamEmail] = useState("");
   const [reason, setReason] = useState("");
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
+  const fetchData = useCallback(async () => {
+    const loginID = localStorage.getItem("loginID");
+    if (!loginID) return;
+
+    try {
+      const [balRes, reqRes] = await Promise.all([
+        fetch(`/api/leavebalance/customize?employeeId=${loginID}`),
+        fetch(`/api/leaves/getrequests?employeeId=${loginID}`),
+      ]);
+      const balResult = await balRes.json();
+      const reqResult = await reqRes.json();
+
+      if (balResult.success) setLeaveBalances(balResult.data);
+      if (reqResult.success) setRequests(reqResult.data);
+    } catch (error) {
+      console.error("Failed to fetch data:", error);
+    } finally {
       setIsLoading(false);
-    }, 1500);
-    return () => clearTimeout(timer);
+    }
   }, []);
 
   useEffect(() => {
-    const fetchBalances = async () => {
-      const loginID = localStorage.getItem("loginID");
-      if (!loginID) return;
+    fetchData();
+  }, [fetchData]);
 
-      try {
-        const response = await fetch(
-          `/api/leavebalance/customize?employeeId=${loginID}`,
-        );
-        const result = await response.json();
-        if (result.success) {
-          setLeaveBalances(result.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch leave balances:", error);
-      }
+  // Logic for Dynamic Cards (Upcoming and Past)
+  const { upcomingLeaves, pastLeaves } = useMemo(() => {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    const sorted = [...requests].sort(
+      (a, b) => new Date(a.fromDate).getTime() - new Date(b.fromDate).getTime(),
+    );
+
+    return {
+      upcomingLeaves: sorted.filter(
+        (r) =>
+          new Date(r.fromDate) >= now && r.status?.toLowerCase() !== "rejected",
+      ),
+      pastLeaves: sorted.filter((r) => new Date(r.fromDate) < now).reverse(),
     };
-    fetchBalances();
-  }, []);
+  }, [requests]);
 
   const currentActiveBalance = useMemo(() => {
     const selected = leaveBalances.find(
       (b) => b.leavePolicyId === selectedLeaveType,
     );
-    return selected ? selected.balance : 0;
-  }, [selectedLeaveType, leaveBalances]);
+    if (!selected) return 0;
+
+    const pendingDays = requests
+      .filter(
+        (r) =>
+          r.leavePolicyId === selectedLeaveType &&
+          r.status?.toLowerCase() === "pending",
+      )
+      .reduce((sum, r) => sum + (r.totalDays || 0), 0);
+
+    return selected.balance - pendingDays;
+  }, [selectedLeaveType, leaveBalances, requests]);
 
   const dynamicRows = useMemo(() => {
     const start = new Date(fromDate);
     const end = new Date(toDate);
     const list = [];
-    if (isNaN(start) || isNaN(end) || start > end) return [];
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end)
+      return [];
 
     let current = new Date(start);
     while (current <= end) {
@@ -154,94 +182,71 @@ export default function LeaveManagement() {
   const calculatedDays = dynamicRows.filter((r) => !r.isWeekend).length;
 
   const handleSubmit = async () => {
-    if (!selectedLeaveType) {
-      alert("Please select a leave type");
-      return;
-    }
-
+    if (!selectedLeaveType) return alert("Please select a leave type");
     const loginID = localStorage.getItem("loginID");
-    if (!loginID) {
-      alert("Employee ID not found. Please log in again.");
-      return;
-    }
+    if (!loginID) return alert("Employee ID not found.");
 
     setIsSubmitting(true);
-
     try {
-      const payload = {
-        employeeId: loginID,
-        leavePolicyId: selectedLeaveType,
-        fromDate,
-        toDate,
-        totalDays: calculatedDays,
-        teamEmail,
-        reason,
-        details: dynamicRows,
-      };
-
       const response = await fetch("/api/leaves/requestleave", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          employeeId: loginID,
+          leavePolicyId: selectedLeaveType,
+          fromDate,
+          toDate,
+          totalDays: calculatedDays,
+          teamEmail,
+          reason,
+          details: dynamicRows,
+        }),
       });
 
       const result = await response.json();
-
       if (result.success) {
-        alert("Leave request submitted successfully!");
         setIsApplying(false);
-        // Reset fields
         setSelectedLeaveType("");
         setReason("");
         setTeamEmail("");
-      } else {
-        alert(result.error || "Failed to submit leave request");
+        fetchData();
       }
     } catch (error) {
-      console.error("Submission error:", error);
-      alert("An error occurred while submitting the request");
+      console.error(error);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const leaveStats = [
-    { type: "Sick", available: 15, booked: 4 },
-    { type: "Annual", available: 20, booked: 2 },
-    { type: "Casual", available: 10, booked: 1 },
-    { type: "Medical", available: 5, booked: 0 },
-  ];
-
-  const upcomingLeaves = [
-    {
-      id: 1,
-      date: "20-Feb-2026, Fri",
-      toDate: "23-Feb-2026, Mon",
-      type: "Sick",
-      days: 3,
-    },
-    {
-      id: 2,
-      date: "23-Mar-2026, Mon",
-      toDate: "23-Mar-2026, Mon",
-      type: "Holiday",
-      days: 1,
-    },
-    {
-      id: 3,
-      date: "10-Apr-2026, Fri",
-      toDate: "15-Apr-2026, Wed",
-      type: "Annual",
-      days: 5,
-    },
-  ];
-
-  const pastLeaves = [];
+  const leaveStats = useMemo(() => {
+    return leaveBalances.map((bal) => {
+      const booked = requests
+        .filter(
+          (r) =>
+            r.leavePolicyId === bal.leavePolicyId &&
+            r.status?.toLowerCase() === "approved",
+        )
+        .reduce((sum, r) => sum + (r.totalDays || 0), 0);
+      const pending = requests
+        .filter(
+          (r) =>
+            r.leavePolicyId === bal.leavePolicyId &&
+            r.status?.toLowerCase() === "pending",
+        )
+        .reduce((sum, r) => sum + (r.totalDays || 0), 0);
+      return {
+        type: bal.name,
+        available: bal.balance - pending,
+        booked,
+        pending,
+      };
+    });
+  }, [leaveBalances, requests]);
 
   const getConfig = (type) => LEAVE_CONFIG[type] || LEAVE_CONFIG.Default;
 
   const EmptyState = ({ icon: Icon, title, subtitle }) => (
-    <div className="flex flex-col items-center justify-center py-16 px-4 bg-white border border-slate-100 rounded-[28px] shadow-sm animate-in fade-in zoom-in-95 duration-500">
+    <div className="flex flex-col items-center justify-center py-16 px-4 bg-white border border-slate-100 rounded-[28px] shadow-sm">
       <div className="relative mb-6">
         <div className="absolute inset-0 bg-slate-50 rounded-full scale-[1.7] opacity-60"></div>
         <div className="relative z-10 p-5 bg-white border border-slate-100 rounded-2xl shadow-sm text-slate-300">
@@ -258,6 +263,7 @@ export default function LeaveManagement() {
     </div>
   );
 
+  // PROVIDED LOADING SCREEN
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#f1f2f4] flex items-center justify-center p-6">
@@ -286,23 +292,9 @@ export default function LeaveManagement() {
       <div className="min-h-screen bg-[#f1f2f4] p-3 md:p-6 lg:p-10 font-sans antialiased animate-in slide-in-from-bottom duration-500">
         <style
           dangerouslySetInnerHTML={{
-            __html: `
-          input[type="date"]::-webkit-calendar-picker-indicator {
-            background: transparent;
-            bottom: 0;
-            color: transparent;
-            cursor: pointer;
-            height: auto;
-            left: 0;
-            position: absolute;
-            right: 0;
-            top: 0;
-            width: auto;
-          }
-        `,
+            __html: `input[type="date"]::-webkit-calendar-picker-indicator { background: transparent; bottom: 0; color: transparent; cursor: pointer; height: auto; left: 0; position: absolute; right: 0; top: 0; width: auto; }`,
           }}
         />
-
         <div className="max-w-[1400px] mx-auto bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col min-h-[90vh] overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
             <div className="flex items-center gap-4">
@@ -323,9 +315,9 @@ export default function LeaveManagement() {
               <X size={20} />
             </button>
           </div>
-
           <div className="flex-1 flex flex-col lg:flex-row bg-[#F8FAFC]">
             <div className="flex-1 p-6 md:p-10 space-y-8 overflow-y-auto max-h-[calc(100vh-200px)]">
+              {/* Form Fields Section */}
               <div className="space-y-3">
                 <label className="text-[13px] font-bold text-slate-700 ml-1">
                   Leave type <span className="text-rose-500">*</span>
@@ -351,7 +343,6 @@ export default function LeaveManagement() {
                   />
                 </div>
               </div>
-
               <div className="space-y-3">
                 <label className="text-[13px] font-bold text-slate-700 ml-1">
                   Date <span className="text-rose-500">*</span>
@@ -366,7 +357,7 @@ export default function LeaveManagement() {
                     />
                     <Calendar
                       size={18}
-                      className="text-slate-300 group-hover:text-blue-500 transition-colors pointer-events-none"
+                      className="text-slate-300 pointer-events-none"
                     />
                   </div>
                   <div className="relative flex items-center bg-white border border-slate-200 rounded-xl p-3 shadow-sm group focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
@@ -378,11 +369,10 @@ export default function LeaveManagement() {
                     />
                     <Calendar
                       size={18}
-                      className="text-slate-300 group-hover:text-blue-500 transition-colors pointer-events-none"
+                      className="text-slate-300 pointer-events-none"
                     />
                   </div>
                 </div>
-
                 <div className="mt-4 border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-sm">
                   {dynamicRows.map((row, idx) => (
                     <div
@@ -413,7 +403,6 @@ export default function LeaveManagement() {
                   </div>
                 </div>
               </div>
-
               <div className="space-y-3">
                 <label className="text-[13px] font-bold text-slate-700 ml-1">
                   Team Email ID
@@ -429,7 +418,6 @@ export default function LeaveManagement() {
                   />
                 </div>
               </div>
-
               <div className="space-y-3">
                 <label className="text-[13px] font-bold text-slate-700 ml-1">
                   Reason for leave
@@ -447,6 +435,7 @@ export default function LeaveManagement() {
               </div>
             </div>
 
+            {/* FULL RIGHT SIDE SUMMARY */}
             <div className="w-full lg:w-[380px] bg-white border-l border-slate-100 p-6 space-y-6">
               <div className="bg-blue-50/50 border border-blue-100 rounded-3xl p-6 space-y-4">
                 <div className="flex justify-between items-center pb-2 border-b border-blue-100/50">
@@ -496,22 +485,18 @@ export default function LeaveManagement() {
                     As on{" "}
                     <span className="font-medium text-slate-500">
                       {(() => {
-                        // Find the selected leave record to get its expirationDate
                         const selectedRecord = leaveBalances.find(
                           (item) => item.leavePolicyId === selectedLeaveType,
                         );
-
-                        if (selectedRecord?.expirationDate) {
-                          // Format the date as 31 Dec 2026
-                          return new Date(
-                            selectedRecord.expirationDate,
-                          ).toLocaleDateString("en-GB", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          });
-                        }
-                        return "End of Year"; // Fallback if no date is found
+                        return selectedRecord?.expirationDate
+                          ? new Date(
+                              selectedRecord.expirationDate,
+                            ).toLocaleDateString("en-GB", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })
+                          : "31 Dec 2026";
                       })()}
                     </span>
                   </span>
@@ -526,13 +511,11 @@ export default function LeaveManagement() {
                 </div>
               </div>
 
-              <button className="w-full flex items-center justify-center gap-2 py-3 border-2 border-blue-100 text-blue-500 font-bold text-[13px] rounded-2xl hover:bg-blue-50 transition-all active:scale-[0.98]">
-                <FileBarChart size={18} />
-                View Leave Report
+              <button className="w-full flex items-center justify-center gap-2 py-3 border-2 border-blue-100 text-blue-500 font-bold text-[13px] rounded-2xl hover:bg-blue-50 transition-all">
+                <FileBarChart size={18} /> View Leave Report
               </button>
             </div>
           </div>
-
           <div className="p-6 bg-white border-t border-slate-100 flex items-center justify-between">
             <button
               onClick={() => setIsApplying(false)}
@@ -561,96 +544,127 @@ export default function LeaveManagement() {
   return (
     <div className="min-h-screen bg-[#f1f2f4] p-3 md:p-8 font-sans antialiased animate-in fade-in duration-700">
       <div className="max-w-[1600px] mx-auto bg-white border border-slate-200 rounded-2xl md:rounded-[32px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
-        <div className="px-4 md:px-10 pt-6 md:pt-8 space-y-6 bg-[#f4f7fa]">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="flex items-center justify-start py-6">
-              <div className="flex p-1 bg-slate-100/80 backdrop-blur-sm rounded-xl border border-slate-200/50">
-                {["Leave Summary", "Leave Balance", "Leave Requests"].map(
-                  (tab) => {
-                    const isActive = activeTab === tab;
-                    return (
-                      <button
-                        key={tab}
-                        onClick={() => setActiveTab(tab)}
-                        className={`
-            relative px-6 py-2 text-[13px] font-semibold transition-all duration-300 rounded-lg whitespace-nowrap
-            ${
-              isActive
-                ? "bg-white text-blue-600 shadow-sm shadow-blue-500/10 ring-1 ring-slate-200"
-                : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
-            }
-          `}
-                      >
-                        {/* Subtle indicator dot for active tab */}
-                        <div className="flex items-center gap-2">
-                          {isActive && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                          )}
-                          {tab}
-                        </div>
-                      </button>
-                    );
-                  },
-                )}
-              </div>
+        {/* Header and Tabs Section */}
+        <div className="px-4 md:px-10 pt-6 space-y-6 bg-gradient-to-br from-slate-50 via-white to-slate-100/60">
+          {/* ================= HEADER ================= */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            {/* -------- TABS (COMPACT) -------- */}
+            <div className="flex p-1 bg-white border border-slate-200 rounded-xl shadow-sm">
+              {["Leave Summary", "Leave Balance", "Leave Requests"].map(
+                (tab) => {
+                  const isActive = activeTab === tab;
+
+                  return (
+                    <button
+                      key={tab}
+                      onClick={() => setActiveTab(tab)}
+                      className={`relative px-5 py-2 text-[13px] font-semibold rounded-lg transition-all duration-200 whitespace-nowrap
+              ${
+                isActive
+                  ? "bg-blue-50 text-blue-600"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        {isActive && (
+                          <span className="w-1.5 h-1.5 bg-blue-500 rounded-full" />
+                        )}
+                        {tab}
+                      </div>
+                    </button>
+                  );
+                },
+              )}
             </div>
 
+            {/* -------- ACTIONS -------- */}
             {(activeTab === "Leave Summary" ||
               activeTab === "Leave Requests") && (
-              <div className="flex items-center justify-end gap-2 md:gap-3">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => setIsApplying(true)}
-                  className="bg-[#1E90FF] hover:bg-blue-600 text-white px-7 py-2.5 rounded-xl font-semibold text-[13px] shadow-md shadow-blue-100 transition-all active:scale-95 whitespace-nowrap"
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl text-[13px] font-semibold shadow-sm transition active:scale-95"
                 >
                   Apply Leave
                 </button>
-                <button className="p-2.5 bg-white border border-slate-200 rounded-xl text-slate-400 hover:bg-slate-50 shadow-sm">
+
+                <button className="p-2 bg-white border border-slate-200 rounded-xl text-slate-400 hover:bg-slate-50 shadow-sm transition">
                   <MoreHorizontal size={18} />
                 </button>
               </div>
             )}
           </div>
 
+          {/* ================= SUMMARY SECTION ================= */}
           {activeTab === "Leave Summary" && (
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-4 pb-6">
-              <div className="flex flex-wrap items-center gap-5">
-                <div className="flex items-center gap-2">
-                  <BookmarkCheck size={16} className="text-blue-500" />
-                  <span className="text-[12px] font-medium text-slate-500">
-                    Leave booked:{" "}
-                    <b className="text-slate-800 ml-0.5">4 day(s)</b>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <XCircle size={16} className="text-rose-500" />
-                  <span className="text-[12px] font-medium text-slate-500">
-                    Rejected: <b className="text-slate-800 ml-0.5">0</b>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-500" />
-                  <span className="text-[12px] font-medium text-slate-500">
-                    Approved: <b className="text-slate-800 ml-0.5">3</b>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock size={16} className="text-amber-500" />
-                  <span className="text-[12px] font-medium text-slate-500">
-                    Pending: <b className="text-slate-800 ml-0.5">1</b>
-                  </span>
-                </div>
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+              {/* -------- KPI CARDS (COMPACT HEIGHT) -------- */}
+              <div className="flex flex-wrap gap-3">
+                {[
+                  {
+                    label: "Leave Booked",
+                    value: `${requests
+                      .filter((r) => r.status?.toLowerCase() === "approved")
+                      .reduce((s, r) => s + (r.totalDays || 0), 0)} day(s)`,
+                    icon: <BookmarkCheck size={16} className="text-blue-500" />,
+                  },
+                  {
+                    label: "Rejected",
+                    value: requests.filter(
+                      (r) => r.status?.toLowerCase() === "rejected",
+                    ).length,
+                    icon: <XCircle size={16} className="text-rose-500" />,
+                  },
+                  {
+                    label: "Approved",
+                    value: requests.filter(
+                      (r) => r.status?.toLowerCase() === "approved",
+                    ).length,
+                    icon: (
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                    ),
+                  },
+                  {
+                    label: "Pending",
+                    value: requests.filter(
+                      (r) => r.status?.toLowerCase() === "pending",
+                    ).length,
+                    icon: <Clock size={16} className="text-amber-500" />,
+                  },
+                ].map((card, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm hover:shadow-md transition min-w-[170px]"
+                  >
+                    <div className="p-2 bg-slate-50 rounded-lg">
+                      {card.icon}
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                        {card.label}
+                      </p>
+                      <p className="text-sm font-bold text-slate-800">
+                        {card.value}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="hidden lg:block h-4 w-[1px] bg-slate-300 mx-2" />
-              <div className="flex items-center bg-white border border-slate-200 rounded-xl px-2 py-1.5 shadow-sm">
-                <button className="p-1 text-[#1E90FF] hover:bg-blue-50 rounded-lg">
-                  <ChevronLeft size={18} strokeWidth={2.5} />
+
+              {/* -------- DATE SELECTOR (SMALLER) -------- */}
+              <div className="flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
+                <button className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition">
+                  <ChevronLeft size={16} strokeWidth={2.5} />
                 </button>
-                <div className="flex items-center gap-2 px-5 text-[13px] font-bold text-slate-700 border-x border-slate-100 mx-1">
-                  <Calendar size={14} className="text-[#1E90FF]" />
+
+                <div className="flex items-center gap-2 px-4 text-[13px] font-semibold text-slate-700 border-x border-slate-200">
+                  <Calendar size={14} className="text-blue-600" />
                   <span>01-Jan-2026 - 31-Dec-2026</span>
                 </div>
-                <button className="p-1 text-[#1E90FF] hover:bg-blue-50 rounded-lg">
-                  <ChevronRight size={18} strokeWidth={2.5} />
+
+                <button className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition">
+                  <ChevronRight size={16} strokeWidth={2.5} />
                 </button>
               </div>
             </div>
@@ -664,54 +678,80 @@ export default function LeaveManagement() {
             <LeaveRequestsView />
           ) : (
             <>
-              <div className="px-4 md:px-10 py-6 md:py-10 bg-[#F8FAFC] border-b border-slate-100">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
+              {/* Stats Grid Section */}
+              <div className="px-4 md:px-10 py-8 md:py-12 bg-gradient-to-br from-slate-50 to-slate-100 border-b border-slate-200/60">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-8">
                   {leaveStats.map((stat, i) => {
                     const config = getConfig(stat.type);
+                    const total = stat.available + stat.booked + stat.pending;
+                    const usedPercentage = (stat.booked / (total || 1)) * 100;
+
                     return (
                       <div
                         key={i}
-                        className={`group relative bg-white border border-slate-200/80 rounded-[24px] p-5 transition-all duration-500 hover:shadow-xl hover:-translate-y-1 ${config.glow}`}
+                        className={`group relative overflow-hidden rounded-3xl bg-white/80 backdrop-blur-xl border border-white/40 shadow-[0_15px_40px_rgba(0,0,0,0.06)] hover:shadow-[0_25px_60px_rgba(0,0,0,0.12)] transition-all duration-500 hover:-translate-y-2`}
                       >
-                        <div className="flex flex-col gap-4">
+                        {/* Gradient Glow Top Line */}
+                        <div
+                          className={`absolute top-0 left-0 w-full h-1 ${config.accent}`}
+                        />
+
+                        {/* Floating Glow Background */}
+                        <div
+                          className={`absolute -top-10 -right-10 w-32 h-32 rounded-full ${config.bg} opacity-30 blur-3xl group-hover:scale-125 transition-all duration-700`}
+                        />
+
+                        <div className="relative p-6 flex flex-col gap-5">
+                          {/* Icon & Info */}
                           <div className="flex justify-between items-start">
                             <div
-                              className={`p-3 ${config.bg} ${config.color} rounded-2xl`}
+                              className={`p-3 rounded-2xl ${config.bg} ${config.color} shadow-inner`}
                             >
                               {config.icon}
                             </div>
-                            <Info size={15} className="text-slate-300" />
+                            <Info
+                              size={16}
+                              className="text-slate-300 group-hover:text-slate-500 transition-colors duration-300"
+                            />
                           </div>
+
+                          {/* Title */}
                           <div>
-                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
-                              {stat.type}
+                            <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] mb-1">
+                              {stat.type} Leave
                             </h4>
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-3xl font-bold text-slate-800 tracking-tighter">
+
+                            <div className="flex items-end gap-2">
+                              <span className="text-4xl font-extrabold text-slate-800 tracking-tight leading-none">
                                 {stat.available}
                               </span>
-                              <span className="text-[11px] font-semibold text-slate-400">
-                                Available
+                              <span className="text-xs font-semibold text-slate-400 mb-1">
+                                Days Available
                               </span>
                             </div>
                           </div>
-                          <div className="space-y-2">
-                            <div className="flex justify-between text-[10px] font-bold uppercase tracking-tight">
-                              <span className="text-slate-400">
-                                Used: {stat.booked}
-                              </span>
-                              <span className={config.color}>
-                                Total: {stat.available + stat.booked}
-                              </span>
-                            </div>
-                            <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden shadow-inner">
-                              <div
-                                className={`h-full ${config.accent} transition-all duration-1000`}
-                                style={{
-                                  width: `${(stat.booked / (stat.available + stat.booked || 1)) * 100}%`,
-                                }}
-                              />
-                            </div>
+
+                          {/* Stats Row */}
+                          <div className="flex justify-between text-xs font-semibold text-slate-500">
+                            <span>Used: {stat.booked}</span>
+                            <span>Pending: {stat.pending}</span>
+                          </div>
+
+                          {/* Modern Progress Bar */}
+                          <div className="relative w-full h-2 bg-slate-200/60 rounded-full overflow-hidden">
+                            <div
+                              className={`absolute left-0 top-0 h-full ${config.accent} rounded-full transition-all duration-1000 ease-out`}
+                              style={{ width: `${usedPercentage}%` }}
+                            />
+                          </div>
+
+                          {/* Footer Total */}
+                          <div className="flex justify-end">
+                            <span
+                              className={`text-xs font-bold ${config.color}`}
+                            >
+                              Total: {total} Days
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -720,83 +760,179 @@ export default function LeaveManagement() {
                 </div>
               </div>
 
-              <div className="px-4 md:px-10 py-8 md:py-12 space-y-10 bg-[#F8FAFC]">
+              {/* MODERN UPCOMING & PAST LEAVES SECTION */}
+              <div className="px-4 md:px-10 py-10 space-y-12 bg-gradient-to-br from-slate-50 to-slate-100/60">
+                {/* ================= UPCOMING ================= */}
                 <div className="space-y-6">
                   <div className="flex items-center gap-4">
-                    <h3 className="font-semibold text-slate-700 text-[17px] tracking-tight whitespace-nowrap">
+                    <h3 className="text-lg font-semibold text-slate-800 tracking-tight">
                       Upcoming Leaves & Holidays
                     </h3>
-                    <div className="h-[1px] flex-1 bg-slate-200/50" />
+                    <div className="h-[1px] flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
                   </div>
+
                   {upcomingLeaves.length > 0 ? (
-                    <div className="bg-white border border-slate-200/60 rounded-[28px] overflow-hidden shadow-sm animate-in fade-in slide-in-from-bottom-2 duration-500">
-                      {upcomingLeaves.map((leave) => {
-                        const config = getConfig(leave.type);
-                        return (
-                          <div
-                            key={leave.id}
-                            className="px-8 py-6 flex items-center justify-between hover:bg-slate-50/50 transition-all border-b last:border-0 border-slate-100 group"
-                          >
-                            <div className="flex items-center gap-14">
-                              <div className="flex items-center gap-6 min-w-[320px]">
-                                <span className="text-[14px] font-semibold text-slate-700 whitespace-nowrap">
-                                  {leave.date}
-                                </span>
-                                <div className="flex items-center opacity-30 group-hover:opacity-100 transition-all">
-                                  <div
-                                    className={`w-10 h-[1.5px] ${config.accent}`}
-                                  />
-                                  <ChevronRight
-                                    size={14}
-                                    className={config.color}
-                                  />
+                    <div className="bg-white/80 backdrop-blur-md border border-slate-200 rounded-3xl shadow-lg overflow-hidden">
+                      <div className="max-h-[420px] overflow-y-auto custom-scroll">
+                        {upcomingLeaves.map((leave) => {
+                          const config = getConfig(leave.name || leave.type);
+
+                          return (
+                            <div
+                              key={leave._id || leave.id}
+                              className="px-8 py-6 flex items-center justify-between border-b last:border-0 border-slate-100 hover:bg-slate-50 transition-all duration-300 group"
+                            >
+                              <div className="flex items-center gap-14 w-full">
+                                {/* Date Section */}
+                                <div className="flex items-center gap-6 min-w-[340px]">
+                                  <span className="text-sm font-semibold text-slate-700">
+                                    {new Date(
+                                      leave.fromDate,
+                                    ).toLocaleDateString("en-GB", {
+                                      day: "2-digit",
+                                      month: "short",
+                                      year: "numeric",
+                                    })}
+                                  </span>
+
+                                  <div className="flex items-center gap-2 opacity-60 group-hover:opacity-100 transition">
+                                    <div
+                                      className={`w-12 h-[2px] rounded-full ${config.accent}`}
+                                    />
+                                    <ChevronRight
+                                      size={18}
+                                      className={config.color}
+                                    />
+                                  </div>
+
+                                  <span className="text-sm font-semibold text-slate-700">
+                                    {new Date(leave.toDate).toLocaleDateString(
+                                      "en-GB",
+                                      {
+                                        day: "2-digit",
+                                        month: "short",
+                                        year: "numeric",
+                                      },
+                                    )}
+                                  </span>
                                 </div>
-                                <span className="text-[14px] font-semibold text-slate-700 whitespace-nowrap">
-                                  {leave.toDate}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                <div
-                                  className={`size-2.5 rounded-full ${config.accent}`}
-                                />
-                                <span className="text-[13px] font-bold text-slate-600 uppercase tracking-tight">
-                                  {leave.type}
-                                </span>
-                                <span className="text-slate-200 font-light">
-                                  |
-                                </span>
-                                <span className="text-[13px] font-medium text-slate-400 italic">
-                                  {leave.days} days
-                                </span>
+
+                                {/* Info Section */}
+                                <div className="flex items-center gap-3">
+                                  <div
+                                    className={`w-3 h-3 rounded-full ${config.accent}`}
+                                  />
+                                  <span className="text-sm font-semibold text-slate-700 uppercase tracking-wide">
+                                    {leave.name || leave.type}
+                                  </span>
+                                  <span className="text-slate-300">|</span>
+                                  <span className="text-sm text-slate-500 font-medium">
+                                    {leave.totalDays} days
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : (
                     <EmptyState
                       icon={CalendarOff}
                       title="Clear Schedule"
-                      subtitle="You have no upcoming leaves or scheduled holidays for the next few months."
+                      subtitle="No upcoming leaves or holidays found."
                     />
                   )}
                 </div>
 
+                {/* ================= PAST ================= */}
                 <div className="space-y-6">
                   <div className="flex items-center gap-4">
-                    <h3 className="font-semibold text-slate-700 text-[17px] tracking-tight whitespace-nowrap">
+                    <h3 className="text-lg font-semibold text-slate-800 tracking-tight">
                       Past Leaves & Holidays
                     </h3>
-                    <div className="h-[1px] flex-1 bg-slate-200/50" />
+                    <div className="h-[1px] flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
                   </div>
+
                   {pastLeaves.length > 0 ? (
-                    <div className="bg-white border border-slate-200/60 rounded-[28px] overflow-hidden shadow-sm" />
+                    <div className="bg-white/80 backdrop-blur-md border border-slate-200 rounded-3xl shadow-lg overflow-hidden">
+                      {/* Scroll After 5 Rows */}
+                      <div className="max-h-[420px] overflow-y-auto custom-scroll">
+                        {pastLeaves.map((leave) => {
+                          const config = getConfig(leave.name);
+
+                          return (
+                            <div
+                              key={leave._id}
+                              className="px-8 py-6 flex items-center justify-between border-b last:border-0 border-slate-100 hover:bg-slate-50 transition-all duration-300 group"
+                            >
+                              <div className="flex items-center gap-14 w-full">
+                                {/* Date Section */}
+                                <div className="flex items-center gap-6 min-w-[340px]">
+                                  <span className="text-sm font-semibold text-slate-700">
+                                    {new Date(
+                                      leave.fromDate,
+                                    ).toLocaleDateString("en-GB", {
+                                      day: "2-digit",
+                                      month: "short",
+                                      year: "numeric",
+                                    })}
+                                  </span>
+
+                                  {/* CLEAR ARROW FIXED */}
+                                  <div className="flex items-center gap-2 opacity-70 group-hover:opacity-100 transition">
+                                    <div className="w-12 h-[2px] bg-slate-400 rounded-full" />
+                                    <ChevronRight
+                                      size={18}
+                                      className="text-slate-500"
+                                    />
+                                  </div>
+
+                                  <span className="text-sm font-semibold text-slate-700">
+                                    {new Date(leave.toDate).toLocaleDateString(
+                                      "en-GB",
+                                      {
+                                        day: "2-digit",
+                                        month: "short",
+                                        year: "numeric",
+                                      },
+                                    )}
+                                  </span>
+                                </div>
+
+                                {/* Info Section */}
+                                <div className="flex items-center gap-4">
+                                  <div
+                                    className={`w-3 h-3 rounded-full ${config.accent} opacity-70`}
+                                  />
+
+                                  <span className="text-sm font-semibold text-slate-700 uppercase tracking-wide">
+                                    {leave.name}
+                                  </span>
+
+                                  <span className="text-slate-300">|</span>
+
+                                  <span
+                                    className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wide ${
+                                      leave.status?.toLowerCase() === "approved"
+                                        ? "bg-emerald-100 text-emerald-700"
+                                        : "bg-rose-100 text-rose-600"
+                                    }`}
+                                  >
+                                    {leave.status}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   ) : (
                     <EmptyState
                       icon={History}
                       title="No History Yet"
-                      subtitle="There are no past leave records found in your activity log for the current period."
+                      subtitle="There are no past leave records found."
                     />
                   )}
                 </div>
