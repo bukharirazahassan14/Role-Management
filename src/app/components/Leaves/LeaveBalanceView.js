@@ -62,7 +62,7 @@ export default function LeaveBalanceView() {
   // Fixed the dependency issue by using useCallback
   const getBookedDays = useCallback((policyId) => {
     return requests
-      .filter(req => req.leavePolicyId === policyId && req.status?.toLowerCase() === "pending")
+      .filter(req => req.leavePolicyId === policyId && req.status?.toLowerCase() === "approved")
       .reduce((sum, req) => sum + (req.totalDays || 0), 0);
   }, [requests]);
 

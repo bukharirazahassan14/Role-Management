@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { 
   CalendarDays, Eye, Pencil, Trash2, Waves, Palmtree, Briefcase, Stethoscope,
   Loader2, AlertCircle, Clock, CheckCircle2, XCircle, ArrowLeft, X,
-  ChevronRight, Calendar, Mail, FileText, FileBarChart, Send
+  ChevronRight, Calendar, Mail, FileText, FileBarChart, Send, ChevronDown, ChevronUp
 } from "lucide-react";
 
 const LEAVE_CONFIG = {
@@ -26,6 +26,11 @@ export default function LeaveRequestsView() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null); 
   
+  // Scroll Logic States
+  const scrollRef = useRef(null);
+  const [showArrow, setShowArrow] = useState(false);
+  const [isAtBottom, setIsAtBottom] = useState(false);
+
   // Toast State
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
 
@@ -40,6 +45,32 @@ export default function LeaveRequestsView() {
     fetchRequests();
     fetchBalances();
   }, []);
+
+  // Monitor list length for scroll arrow
+  useEffect(() => {
+    if (requests.length > 7) {
+      setShowArrow(true);
+    } else {
+      setShowArrow(false);
+    }
+  }, [requests]);
+
+  const handleScroll = () => {
+    if (scrollRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+      setIsAtBottom(scrollTop + clientHeight >= scrollHeight - 10);
+    }
+  };
+
+  const scrollToggle = () => {
+    if (scrollRef.current) {
+      if (isAtBottom) {
+        scrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+      }
+    }
+  };
 
   const showNotification = (msg, type = "success") => {
     setToast({ show: true, message: msg, type });
@@ -76,17 +107,14 @@ export default function LeaveRequestsView() {
     return leaveBalances.find(b => b.leavePolicyId === selectedLeaveType) || null;
   }, [selectedLeaveType, leaveBalances]);
 
-  // FIXED: Subtracting all pending requests from the balance so "Available" shows 11
   const currentActiveBalance = useMemo(() => {
     if (!activePolicy) return 0;
-    
     const pendingDays = requests
       .filter(r => 
         r.leavePolicyId === selectedLeaveType && 
-        r.status?.toLowerCase() === "pending"
+        r.status?.toLowerCase() === "approved"
       )
       .reduce((sum, r) => sum + (r.totalDays || 0), 0);
-      
     return activePolicy.balance - pendingDays;
   }, [activePolicy, selectedLeaveType, requests]);
 
@@ -139,12 +167,9 @@ export default function LeaveRequestsView() {
 
   const handleSubmit = async () => {
     const loginID = localStorage.getItem("loginID");
-    
-    // Check if new booking exceeds what's actually available
     if (calculatedDays > currentActiveBalance && !editingId) {
       return showNotification("Insufficient balance", "error");
     }
-
     setIsSubmitting(true);
     const payload = {
       requestId: editingId,
@@ -157,7 +182,6 @@ export default function LeaveRequestsView() {
       reason,
       details: dynamicRows
     };
-
     try {
       const method = editingId ? "PUT" : "POST";
       const response = await fetch("/api/leaves/requestleave", {
@@ -165,7 +189,6 @@ export default function LeaveRequestsView() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-
       const result = await response.json();
       if (result.success) {
         showNotification(editingId ? "Update Successful!" : "Request Submitted!");
@@ -205,7 +228,6 @@ export default function LeaveRequestsView() {
 
   return (
     <div className="relative font-sans antialiased">
-      {/* Toast UI */}
       {toast.show && (
         <div className={`fixed top-10 right-10 z-[100] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-2xl border animate-in slide-in-from-right-10 duration-300 ${
           toast.type === "success" ? "bg-white border-emerald-100 text-emerald-600" : "bg-white border-rose-100 text-rose-600"
@@ -343,8 +365,8 @@ export default function LeaveRequestsView() {
           </div>
         </div>
       ) : (
-        <div className="px-4 md:px-10 py-8 space-y-4 bg-[#f8fafc] min-h-screen animate-in fade-in duration-700">
-          <div className="hidden lg:flex items-center px-8 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">
+        <div className="px-4 md:px-10 py-8 bg-[#f8fafc] min-h-screen animate-in fade-in duration-700 relative">
+          <div className="hidden lg:flex items-center px-8 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">
             <div className="w-[280px]">Type & Applied Date</div>
             <div className="flex-1 px-4">Duration Period</div>
             <div className="w-[120px] text-center">Total Time</div>
@@ -352,59 +374,101 @@ export default function LeaveRequestsView() {
             <div className="w-[120px] text-right">Actions</div>
           </div>
 
-          <div className="space-y-4">
-            {requests.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-24 bg-white rounded-[32px] border border-slate-100 shadow-sm">
-                <AlertCircle className="text-slate-300 mb-4" size={48} strokeWidth={1.5} />
-                <h3 className="text-slate-700 font-semibold text-lg">No Applications Found</h3>
-              </div>
-            ) : (
-              requests.map((req) => {
-                const policyName = req.policy?.name || "Default";
-                const config = LEAVE_CONFIG[policyName] || LEAVE_CONFIG["Default"];
-                const statusInfo = getStatusDetails(req.status);
+          <div className="relative group/container">
+            <div 
+              ref={scrollRef}
+              onScroll={handleScroll}
+              className="space-y-4 max-h-[750px] overflow-y-auto no-scrollbar scroll-smooth pr-2"
+              style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+            >
+              {requests.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-24 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                   <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+                   <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                     <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2rem] shadow-inner">
+                        <CalendarDays size={48} className="text-white" strokeWidth={1.5} />
+                     </div>
+                   </div>
+                   <h3 className="text-slate-800 font-black text-xl tracking-tight">Everything&apos;s Clear!</h3>
+                   <p className="text-slate-400 text-sm mt-2 font-medium">No leave applications found in your history.</p>
+                </div>
+              ) : (
+                requests.map((req) => {
+                  const policyName = req.policy?.name || "Default";
+                  const config = LEAVE_CONFIG[policyName] || LEAVE_CONFIG["Default"];
+                  const statusInfo = getStatusDetails(req.status);
 
-                return (
-                  <div key={req._id} className="group bg-white border border-slate-200/60 rounded-[20px] px-6 md:px-8 py-5 flex flex-col lg:flex-row lg:items-center justify-between transition-all duration-500 hover:shadow-xl hover:-translate-y-1">
-                    <div className="flex items-center gap-5 lg:w-[280px] shrink-0">
-                      <div className={`p-4 rounded-2xl ${config.bg} ${config.color} transition-transform group-hover:scale-110 duration-500`}>{config.icon}</div>
-                      <div className="min-w-0">
-                        <h4 className="font-semibold text-slate-700 text-[14px]">{policyName}</h4>
-                        <div className="text-slate-400 text-[11px] font-medium mt-0.5">Applied: {formatDate(req.appliedAt)}</div>
+                  return (
+                    <div key={req._id} className="group bg-white border border-slate-200/60 rounded-[24px] px-6 md:px-8 py-5 flex flex-col lg:flex-row lg:items-center justify-between transition-all duration-500 hover:shadow-[0_20px_50px_rgba(0,0,0,0.04)] hover:-translate-y-1">
+                      <div className="flex items-center gap-5 lg:w-[280px] shrink-0">
+                        <div className={`p-4 rounded-2xl ${config.bg} ${config.color} transition-all group-hover:scale-110 group-hover:rotate-3 duration-500 shadow-sm`}>
+                          {config.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-slate-800 text-[15px] tracking-tight">{policyName}</h4>
+                          <div className="text-slate-400 text-[11px] font-semibold mt-0.5 flex items-center gap-1.5">
+                            <Clock size={10} /> Applied: {formatDate(req.appliedAt)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 lg:mt-0 lg:flex-1 lg:px-4 flex items-center gap-3">
+                         <div className="flex flex-col">
+                            <span className="text-[10px] uppercase font-bold text-slate-300 tracking-wider ml-1 mb-1">From</span>
+                            <span className="text-[13px] font-bold text-slate-600 bg-slate-50 border border-slate-100 px-4 py-2 rounded-xl shadow-sm">{formatDate(req.fromDate)}</span>
+                         </div>
+                         <div className="mt-5 h-[2px] w-6 bg-gradient-to-r from-slate-100 via-slate-200 to-slate-100 rounded-full" />
+                         <div className="flex flex-col">
+                            <span className="text-[10px] uppercase font-bold text-slate-300 tracking-wider ml-1 mb-1">To</span>
+                            <span className="text-[13px] font-bold text-slate-600 bg-slate-50 border border-slate-100 px-4 py-2 rounded-xl shadow-sm">{formatDate(req.toDate)}</span>
+                         </div>
+                      </div>
+
+                      <div className="mt-4 lg:mt-0 lg:w-[120px] lg:text-center shrink-0">
+                        <div className="inline-flex flex-col items-center justify-center w-16 h-16 rounded-[22px] border-2 border-blue-50 bg-gradient-to-b from-blue-50/50 to-white shadow-sm transition-transform group-hover:scale-105">
+                          <span className="text-[16px] font-black text-blue-600 leading-none">{req.totalDays}</span>
+                          <span className="text-[9px] font-bold text-blue-400 uppercase mt-1 tracking-widest">Days</span>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 lg:mt-0 lg:w-[140px] flex lg:justify-center shrink-0">
+                        <div className={`flex items-center gap-2 px-4 py-2 rounded-full border text-[10px] font-black uppercase tracking-widest shadow-sm transition-all ${statusInfo.style}`}>
+                          {statusInfo.icon}{req.status || 'Pending'}
+                        </div>
+                      </div>
+
+                      <div className="mt-6 lg:mt-0 lg:w-[120px] flex justify-end gap-2 border-t lg:border-0 pt-4 lg:pt-0 border-slate-50">
+                        <button onClick={() => handleOpenCard(req, true)} className="p-2.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 hover:shadow-inner rounded-xl transition-all duration-300"><Eye size={18} /></button>
+                        <button onClick={() => handleOpenCard(req, false)} disabled={req.status?.toLowerCase() !== "pending"} className="p-2.5 text-slate-400 hover:text-amber-500 hover:bg-amber-50 hover:shadow-inner rounded-xl transition-all duration-300 disabled:opacity-0"><Pencil size={18} /></button>
+                        <button onClick={() => handleDelete(req._id)} disabled={req.status?.toLowerCase() !== "pending"} className="p-2.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 hover:shadow-inner rounded-xl transition-all duration-300 disabled:opacity-0"><Trash2 size={18} /></button>
                       </div>
                     </div>
+                  );
+                })
+              )}
+            </div>
 
-                    <div className="mt-4 lg:mt-0 lg:flex-1 lg:px-4 flex items-center gap-2">
-                       <span className="text-[13px] font-medium text-slate-600 bg-slate-50 px-3 py-1 rounded-lg">{formatDate(req.fromDate)}</span>
-                       <div className="h-[1px] w-3 bg-slate-200" />
-                       <span className="text-[13px] font-medium text-slate-600 bg-slate-50 px-3 py-1 rounded-lg">{formatDate(req.toDate)}</span>
-                    </div>
-
-                    <div className="mt-4 lg:mt-0 lg:w-[120px] lg:text-center shrink-0">
-                      <div className="inline-flex flex-col items-center justify-center w-14 h-14 rounded-full border-2 border-blue-50/50 bg-blue-50/30">
-                        <span className="text-[14px] font-bold text-blue-600 leading-none">{req.totalDays}</span>
-                        <span className="text-[10px] font-bold text-blue-400 uppercase mt-0.5 tracking-tighter">Days</span>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 lg:mt-0 lg:w-[140px] flex lg:justify-center shrink-0">
-                      <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-colors ${statusInfo.style}`}>
-                        {statusInfo.icon}{req.status || 'Pending'}
-                      </div>
-                    </div>
-
-                    <div className="mt-6 lg:mt-0 lg:w-[120px] flex justify-end gap-1 border-t lg:border-0 pt-4 lg:pt-0 border-slate-50">
-                      <button onClick={() => handleOpenCard(req, true)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all"><Eye size={17} /></button>
-                      <button onClick={() => handleOpenCard(req, false)} disabled={req.status?.toLowerCase() !== "pending"} className="p-2 text-slate-400 hover:text-amber-500 hover:bg-amber-50 rounded-xl transition-all disabled:opacity-0"><Pencil size={17} /></button>
-                      <button onClick={() => handleDelete(req._id)} disabled={req.status?.toLowerCase() !== "pending"} className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all disabled:opacity-0"><Trash2 size={17} /></button>
-                    </div>
-                  </div>
-                );
-              })
+            {/* FLOATING SCROLL BUTTON */}
+            {showArrow && (
+              <button
+                onClick={scrollToggle}
+                className="absolute -bottom-6 left-1/2 -translate-x-1/2 p-3 sm:p-3.5 rounded-full shadow-[0_10px_25px_-5px_rgba(59,130,246,0.5)] z-20 bg-gradient-to-br from-indigo-600 to-blue-500 text-white hover:scale-110 active:scale-95 transition-all duration-300 border-2 border-white cursor-pointer"
+              >
+                {isAtBottom ? (
+                  <ChevronUp size={22} strokeWidth={2.5} />
+                ) : (
+                  <ChevronDown size={22} strokeWidth={2.5} className="animate-bounce" />
+                )}
+              </button>
             )}
           </div>
         </div>
       )}
+
+      <style jsx global>{`
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
     </div>
   );
 }

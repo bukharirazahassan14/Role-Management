@@ -8,6 +8,7 @@ export async function GET(req) {
     
     const { searchParams } = new URL(req.url);
     const employeeId = searchParams.get("employeeId");
+    const year = searchParams.get("year"); // Get year from params
 
     if (!employeeId) {
       return new Response(JSON.stringify({ 
@@ -16,12 +17,23 @@ export async function GET(req) {
       }), { status: 400 });
     }
 
+    // Prepare Date Match for appliedAt
+    const matchStage = { employeeId: employeeId };
+    
+    if (year) {
+      const selectedYear = parseInt(year);
+      matchStage.appliedAt = {
+        $gte: new Date(`${selectedYear}-01-01T00:00:00.000Z`),
+        $lt: new Date(`${selectedYear + 1}-01-01T00:00:00.000Z`)
+      };
+    }
+
     const requests = await db.collection("leaverequests")
       .aggregate([
-        // 1. Match requests for this specific employee
-        { $match: { employeeId: employeeId } },
+        // 1. Match employee AND year based on appliedAt
+        { $match: matchStage },
         
-        // 2. Prepare for join: Convert leavePolicyId string to ObjectId
+        // 2. Prepare for join
         {
           $addFields: {
             policyObjectId: { 
@@ -34,7 +46,7 @@ export async function GET(req) {
           }
         },
         
-        // 3. Join with leavepolicies collection
+        // 3. Join with leavepolicies
         {
           $lookup: {
             from: "leavepolicies",
@@ -44,14 +56,14 @@ export async function GET(req) {
           }
         },
         
-        // 4. Flatten the policyDetails (from array to object)
+        // 4. Flatten
         {
           $addFields: {
             policy: { $arrayElemAt: ["$policyDetails", 0] }
           }
         },
         
-        // 5. Clean up temporary fields and sort (Most recent first)
+        // 5. Sort and Project
         { $sort: { appliedAt: -1 } },
         { $project: { policyDetails: 0, policyObjectId: 0 } }
       ]).toArray();
