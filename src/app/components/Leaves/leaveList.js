@@ -13,6 +13,7 @@ import {
   Fingerprint,
   Activity,
   Loader2,
+  CalendarDays,
 } from "lucide-react";
 
 export default function LeavePolicyConfiguration() {
@@ -284,11 +285,31 @@ export default function LeavePolicyConfiguration() {
                   </tr>
                 ) : filteredPolicies.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan="5"
-                      className="py-20 text-center text-slate-400 text-[11px] font-bold uppercase tracking-widest"
-                    >
-                      No leave policies found
+                    <td colSpan="5" className="p-8">
+                      <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                        {/* High-fidelity glow animation */}
+                        <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+
+                        {/* Large nested icon container */}
+                        <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                          <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
+                            <CalendarDays
+                              size={48}
+                              className="text-white"
+                              strokeWidth={1.5}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Typography synchronized with LeaveBalanceView */}
+                        <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
+                          No Policies Found
+                        </h3>
+                        <p className="text-slate-400 text-[11px] font-bold uppercase tracking-widest mt-2 text-center">
+                          There are no leave policies assigned to your profile
+                          yet
+                        </p>
+                      </div>
                     </td>
                   </tr>
                 ) : (

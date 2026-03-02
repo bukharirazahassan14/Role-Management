@@ -851,23 +851,26 @@ export default function LeaveManagement() {
                   </div>
                 ) : (
                   /* MATCHED MODERN EMPTY STATE FOR GRID SECTION */
-                  <div className="flex flex-col items-center justify-center py-16 sm:py-24">
-                    <div className="relative mb-6 sm:mb-8 scale-90 sm:scale-100">
-                      <div className="absolute inset-0 bg-blue-500 rounded-full blur-[50px] opacity-15 animate-pulse" />
-                      <div className="relative bg-white border border-slate-100 p-6 rounded-[2.5rem] shadow-2xl">
-                        <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-5 rounded-[1.8rem] shadow-inner">
-                          <CalendarDays
-                            size={42}
-                            className="text-white"
-                            strokeWidth={1.5}
-                          />
-                        </div>
+                  <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                    {/* The high-fidelity glow animation */}
+                    <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+
+                    {/* The nested icon container with large shadows */}
+                    <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                      <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
+                        <CalendarDays
+                          size={48}
+                          className="text-white"
+                          strokeWidth={1.5}
+                        />
                       </div>
                     </div>
-                    <h4 className="text-slate-800 font-black text-lg sm:text-xl tracking-tight text-center">
+
+                    {/* Typography aligned with the leavebalance style */}
+                    <h3 className="text-slate-800 font-black text-xl tracking-tight">
                       No Leave Policies
-                    </h4>
-                    <p className="text-slate-500 text-sm mt-2 font-medium text-center">
+                    </h3>
+                    <p className="text-slate-400 text-sm mt-2 font-medium">
                       There are no leave policies assigned to your profile yet.
                     </p>
                   </div>
@@ -956,23 +959,26 @@ export default function LeaveManagement() {
                             );
                           })
                         ) : (
-                          <div className="flex flex-col items-center justify-center py-16 sm:py-24 bg-gradient-to-b from-transparent to-slate-50/30">
-                            <div className="relative mb-6 sm:mb-8 scale-90 sm:scale-100">
-                              <div className="absolute inset-0 bg-blue-500 rounded-full blur-[50px] opacity-15 animate-pulse" />
-                              <div className="relative bg-white border border-slate-100 p-6 rounded-[2.5rem] shadow-2xl">
-                                <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-5 rounded-[1.8rem] shadow-inner">
-                                  <CalendarDays
-                                    size={42}
-                                    className="text-white"
-                                    strokeWidth={1.5}
-                                  />
-                                </div>
+                          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                            {/* High-fidelity glow animation */}
+                            <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+
+                            {/* Large nested icon container */}
+                            <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                              <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
+                                <CalendarDays
+                                  size={48}
+                                  className="text-white"
+                                  strokeWidth={1.5}
+                                />
                               </div>
                             </div>
-                            <h4 className="text-slate-800 font-black text-lg sm:text-xl tracking-tight">
+
+                            {/* Typography synchronized with leavebalanceview */}
+                            <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
                               Everything&apos;s Clear!
-                            </h4>
-                            <p className="text-slate-500 text-sm mt-2 font-medium">
+                            </h3>
+                            <p className="text-slate-400 text-sm mt-2 font-medium text-center">
                               No upcoming leaves or holidays scheduled.
                             </p>
                           </div>
@@ -1074,24 +1080,27 @@ export default function LeaveManagement() {
                             );
                           })
                         ) : (
-                          <div className="flex flex-col items-center justify-center py-16 sm:py-24 bg-gradient-to-b from-transparent to-slate-50/30">
-                            <div className="relative mb-6 sm:mb-8 scale-90 sm:scale-100">
-                              <div className="absolute inset-0 bg-blue-500 rounded-full blur-[50px] opacity-15 animate-pulse" />
-                              <div className="relative bg-white border border-slate-100 p-6 rounded-[2.5rem] shadow-2xl">
-                                <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-5 rounded-[1.8rem] shadow-inner">
-                                  <CalendarDays
-                                    size={42}
-                                    className="text-white"
-                                    strokeWidth={1.5}
-                                  />
-                                </div>
+                          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                            {/* The high-fidelity glow animation */}
+                            <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+
+                            {/* The nested icon container with large shadows */}
+                            <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                              <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
+                                <CalendarDays
+                                  size={48}
+                                  className="text-white"
+                                  strokeWidth={1.5}
+                                />
                               </div>
                             </div>
-                            <h4 className="text-slate-800 font-black text-lg sm:text-xl tracking-tight">
+
+                            {/* Typography synchronized and corrected */}
+                            <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
                               Everything&apos;s Clear!
-                            </h4>
-                            <p className="text-slate-500 text-sm mt-2 font-medium">
-                              No past leaf history found for this period.
+                            </h3>
+                            <p className="text-slate-400 text-sm mt-2 font-medium text-center">
+                              No past leave history found for this period.
                             </p>
                           </div>
                         )}
