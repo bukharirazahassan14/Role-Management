@@ -38,6 +38,7 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronUp,
+  AlertCircle,
 } from "lucide-react";
 
 import LeaveBalanceView from "./LeaveBalanceView";
@@ -110,7 +111,11 @@ export default function LeaveManagement() {
   const [activeTab, setActiveTab] = useState("Leave Summary");
   const [isLoading, setIsLoading] = useState(true);
   const [isApplying, setIsApplying] = useState(false);
+  const [toast, setToast] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const fromDateRef = useRef(null);
+  const toDateRef = useRef(null);
 
   // Form States
   const todayDate = new Date().toISOString().split("T")[0];
@@ -135,6 +140,46 @@ export default function LeaveManagement() {
   const scrollRef = useRef(null);
   const [isAtBottom, setIsAtBottom] = useState(false);
   const [showArrow, setShowArrow] = useState(false);
+
+  const [isOverlapping, setIsOverlapping] = useState(false);
+  const [overlapDate, setOverlapDate] = useState("");
+
+  useEffect(() => {
+    if (fromDate && toDate && upcomingLeaves) {
+      const start = new Date(fromDate);
+      const end = new Date(toDate);
+
+      const conflict = upcomingLeaves.find((leave) => {
+        const leaveStart = new Date(leave.fromDate);
+        const leaveEnd = new Date(leave.toDate);
+        // Check if any date in the new range falls inside an existing leave range
+        return start <= leaveEnd && end >= leaveStart;
+      });
+
+      if (conflict) {
+        setIsOverlapping(true);
+        setOverlapDate(
+          new Date(conflict.fromDate).toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }),
+        );
+      } else {
+        setIsOverlapping(false);
+      }
+    }
+  }, [fromDate, toDate, upcomingLeaves]);
+
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => {
+        setToast(null);
+      }, 4000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
 
   useEffect(() => {
     const checkScroll = () => {
@@ -285,7 +330,7 @@ export default function LeaveManagement() {
         .reduce((sum, r) => sum + (r.totalDays || 0), 0);
       return {
         type: bal.name,
-        available: bal.balance - booked,
+        available: bal.balance,
         booked,
       };
     });
@@ -300,7 +345,7 @@ export default function LeaveManagement() {
       .filter(
         (r) =>
           r.leavePolicyId === selectedLeaveType &&
-          r.status?.toLowerCase() === "approved",
+          r.status?.toLowerCase() === "pending",
       )
       .reduce((sum, r) => sum + (r.totalDays || 0), 0);
     return selected.balance - pendingDays;
@@ -334,14 +379,40 @@ export default function LeaveManagement() {
   const calculatedDays = dynamicRows.filter((r) => !r.isWeekend).length;
 
   const handleSubmit = async () => {
-    if (!selectedLeaveType) return alert("Please select a leave type");
+    if (!selectedLeaveType) {
+      setToast({
+        type: "error",
+        message: "Please select a leave type.",
+      });
+      return;
+    }
+
+    if (!fromDate || !toDate) {
+      setToast({
+        type: "error",
+        message: "Please select leave dates.",
+      });
+      return;
+    }
+
     const loginID = localStorage.getItem("loginID");
-    if (!loginID) return alert("Employee ID not found.");
+
+    if (!loginID) {
+      setToast({
+        type: "error",
+        message: "Employee ID not found. Please login again.",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
+
     try {
       const response = await fetch("/api/leaves/requestleave", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           employeeId: loginID,
           leavePolicyId: selectedLeaveType,
@@ -353,17 +424,45 @@ export default function LeaveManagement() {
           details: dynamicRows,
         }),
       });
+
       const result = await response.json();
+
+      if (!response.ok) {
+        // ✅ Check if overlapping leave
+        if (result?.error?.includes("already applied for leave")) {
+          const match = result.error.match(/\d{2}\s\w{3}\s\d{4}/);
+          setOverlapDate(match ? match[0] : null);
+          setIsOverlapping(true);
+        } else {
+          setToast({
+            type: "error",
+            message: result.error || "Unable to submit leave request.",
+          });
+        }
+        return;
+      }
+
       if (result.success) {
+        setToast({
+          type: "success",
+          message: result.message || "Leave request submitted successfully.",
+        });
+
         setIsApplying(false);
         setSelectedLeaveType("");
         setReason("");
         setTeamEmail("");
+
         fetchData();
         fetchSummaryStats();
       }
     } catch (error) {
       console.error(error);
+
+      setToast({
+        type: "error",
+        message: "Network error. Please try again.",
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -376,24 +475,6 @@ export default function LeaveManagement() {
       .reduce((acc, char) => acc + char.charCodeAt(0), 0);
     return PALETTES[charCodeSum % PALETTES.length];
   }, []);
-
-  const EmptyState = ({ icon: Icon, title, subtitle }) => (
-    <div className="flex flex-col items-center justify-center py-16 px-4 bg-white border border-slate-100 rounded-[28px] shadow-sm">
-      <div className="relative mb-6">
-        <div className="absolute inset-0 bg-slate-50 rounded-full scale-[1.7] opacity-60"></div>
-        <div className="relative z-10 p-5 bg-white border border-slate-100 rounded-2xl shadow-sm text-slate-300">
-          <Icon size={32} strokeWidth={1.5} />
-        </div>
-        <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-blue-500 rounded-full border-2 border-white"></div>
-      </div>
-      <h4 className="text-[16px] font-bold text-slate-700 mb-1 tracking-tight">
-        {title}
-      </h4>
-      <p className="text-[13px] font-medium text-slate-400 text-center max-w-[280px]">
-        {subtitle}
-      </p>
-    </div>
-  );
 
   if (isLoading) {
     return (
@@ -423,15 +504,21 @@ export default function LeaveManagement() {
       <div className="min-h-screen bg-[#f1f2f4] p-3 md:p-6 lg:p-10 font-sans antialiased animate-in slide-in-from-bottom duration-500">
         <style
           dangerouslySetInnerHTML={{
-            __html: `input[type="date"]::-webkit-calendar-picker-indicator { background: transparent; bottom: 0; color: transparent; cursor: pointer; height: auto; left: 0; position: absolute; right: 0; top: 0; width: auto; }`,
+            __html: `
+            input[type="date"]::-webkit-calendar-picker-indicator {
+              opacity: 0;
+              display: none;
+            }
+          `,
           }}
         />
+
         <div className="max-w-[1400px] mx-auto bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col min-h-[90vh] overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
             <div className="flex items-center gap-4">
               <button
                 onClick={() => setIsApplying(false)}
-                className="p-2 hover:bg-slate-100 rounded-full text-slate-500 transition-colors"
+                className="p-2 hover:bg-slate-100 rounded-full text-slate-500 transition-colors cursor-pointer"
               >
                 <ArrowLeft size={20} />
               </button>
@@ -441,13 +528,33 @@ export default function LeaveManagement() {
             </div>
             <button
               onClick={() => setIsApplying(false)}
-              className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-500 rounded-full transition-all"
+              className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-500 rounded-full transition-all cursor-pointer"
             >
               <X size={20} />
             </button>
           </div>
           <div className="flex-1 flex flex-col lg:flex-row bg-[#F8FAFC]">
             <div className="flex-1 p-6 md:p-10 space-y-8 overflow-y-auto max-h-[calc(100vh-200px)]">
+              {/* Overlap Message Display */}
+              {isOverlapping && (
+                <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
+                    <div className="p-2 bg-rose-100 rounded-xl">
+                      <AlertCircle size={18} className="text-rose-600" />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="text-[13px] font-bold text-rose-800">
+                        Date Conflict
+                      </h4>
+                      <p className="text-[12px] text-rose-600 mt-0.5 font-medium">
+                        You&apos;ve already applied for Leave on{" "}
+                        {overlapDate || "this date"}.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-3">
                 <label className="text-[13px] font-bold text-slate-700 ml-1">
                   Leave type <span className="text-rose-500">*</span>
@@ -478,28 +585,38 @@ export default function LeaveManagement() {
                   Date <span className="text-rose-500">*</span>
                 </label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="relative flex items-center bg-white border border-slate-200 rounded-xl p-3 shadow-sm group focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
+                  <div
+                    className={`relative flex items-center bg-white border rounded-xl p-3 shadow-sm group focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all ${isOverlapping ? "border-rose-300" : "border-slate-200"}`}
+                  >
                     <input
+                      ref={fromDateRef}
                       type="date"
                       value={fromDate}
                       onChange={(e) => setFromDate(e.target.value)}
-                      className="w-full outline-none text-[14px] text-slate-600 bg-transparent relative z-10"
+                      className="w-full outline-none text-[14px] text-slate-600 bg-transparent"
                     />
+
                     <Calendar
                       size={18}
-                      className="text-slate-300 pointer-events-none"
+                      className="text-slate-400 cursor-pointer"
+                      onClick={() => fromDateRef.current?.showPicker()}
                     />
                   </div>
-                  <div className="relative flex items-center bg-white border border-slate-200 rounded-xl p-3 shadow-sm group focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
+                  <div
+                    className={`relative flex items-center bg-white border rounded-xl p-3 shadow-sm group focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all ${isOverlapping ? "border-rose-300" : "border-slate-200"}`}
+                  >
                     <input
+                      ref={toDateRef}
                       type="date"
                       value={toDate}
                       onChange={(e) => setToDate(e.target.value)}
-                      className="w-full outline-none text-[14px] text-slate-600 bg-transparent relative z-10"
+                      className="w-full outline-none text-[14px] text-slate-600 bg-transparent"
                     />
+
                     <Calendar
                       size={18}
-                      className="text-slate-300 pointer-events-none"
+                      className="text-slate-400 cursor-pointer"
+                      onClick={() => toDateRef.current?.showPicker()}
                     />
                   </div>
                 </div>
@@ -636,7 +753,7 @@ export default function LeaveManagement() {
                   </span>
                 </div>
               </div>
-              <button className="w-full flex items-center justify-center gap-2 py-3 border-2 border-blue-100 text-blue-500 font-bold text-[13px] rounded-2xl hover:bg-blue-50 transition-all">
+              <button className="w-full flex items-center justify-center gap-2 py-3 border-2 border-blue-100 text-blue-500 font-bold text-[13px] rounded-2xl hover:bg-blue-50 transition-all cursor-pointer">
                 <FileBarChart size={18} /> View Leave Report
               </button>
             </div>
@@ -644,14 +761,19 @@ export default function LeaveManagement() {
           <div className="p-6 bg-white border-t border-slate-100 flex items-center justify-between">
             <button
               onClick={() => setIsApplying(false)}
-              className="px-8 py-3 rounded-xl font-bold text-slate-400 hover:bg-slate-50 transition-all"
+              className="px-8 py-3 rounded-xl font-bold text-slate-400 hover:bg-slate-50 transition-all cursor-pointer"
             >
               Cancel
             </button>
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting}
-              className="flex items-center gap-2 bg-[#1E90FF] hover:bg-blue-600 text-white px-10 py-3 rounded-xl font-bold text-[14px] shadow-lg shadow-blue-100 transition-all active:scale-95 disabled:opacity-70"
+              disabled={isSubmitting || isOverlapping}
+              className={`flex items-center gap-2 px-10 py-3 rounded-xl font-bold text-[14px] shadow-lg transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed
+                ${
+                  isOverlapping
+                    ? "bg-slate-200 text-slate-400 shadow-none"
+                    : "bg-[#1E90FF] hover:bg-blue-600 text-white shadow-blue-100"
+                }`}
             >
               {isSubmitting ? (
                 <Loader2 size={18} className="animate-spin" />
@@ -667,474 +789,502 @@ export default function LeaveManagement() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f1f2f4] p-3 md:p-8 font-sans antialiased animate-in fade-in duration-700">
-      <div className="max-w-[1600px] mx-auto bg-white border border-slate-200 rounded-2xl md:rounded-[32px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
-        {/* Header Section with consistent gradient background */}
-        <div className="px-4 md:px-10 pt-6 space-y-6 bg-gradient-to-br from-slate-50 via-white to-slate-100/60">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex p-1 bg-white border border-slate-200 rounded-xl shadow-sm">
-              {["Leave Summary", "Leave Balance", "Leave Requests"].map(
-                (tab) => {
-                  const isActive = activeTab === tab;
-                  return (
-                    <button
-                      key={tab}
-                      onClick={() => setActiveTab(tab)}
-                      className={`relative px-5 py-2 text-[13px] font-semibold rounded-lg transition-all duration-200 whitespace-nowrap ${isActive ? "bg-blue-50 text-blue-600" : "text-slate-500 hover:text-slate-700"}`}
-                    >
-                      <div className="flex items-center gap-2">
-                        {isActive && (
-                          <span className="w-1.5 h-1.5 bg-blue-500 rounded-full" />
-                        )}
-                        {tab}
-                      </div>
-                    </button>
-                  );
-                },
+    <>
+      {/* Toast */}
+      {toast && (
+        <div className="fixed top-6 right-6 z-50">
+          <div
+            className={`px-5 py-3 rounded-xl shadow-xl text-sm font-semibold
+          ${
+            toast.type === "error"
+              ? "bg-red-50 text-red-600 border border-red-200"
+              : "bg-emerald-50 text-emerald-600 border border-emerald-200"
+          }`}
+          >
+            {toast.type === "error" ? "⚠️" : "✅"} {toast.message}
+          </div>
+        </div>
+      )}
+
+      {/* YOUR ORIGINAL PAGE */}
+
+      <div className="min-h-screen bg-[#f1f2f4] p-3 md:p-8 font-sans antialiased animate-in fade-in duration-700">
+        <div className="max-w-[1600px] mx-auto bg-white border border-slate-200 rounded-2xl md:rounded-[32px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
+          {/* Header Section with consistent gradient background */}
+          <div className="px-4 md:px-10 pt-6 space-y-6 bg-gradient-to-br from-slate-50 via-white to-slate-100/60">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex p-1 bg-white border border-slate-200 rounded-xl shadow-sm">
+                {["Leave Summary", "Leave Balance", "Leave Requests"].map(
+                  (tab) => {
+                    const isActive = activeTab === tab;
+                    return (
+                      <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab)}
+                        className={`relative px-5 py-2 text-[13px] font-semibold rounded-lg transition-all duration-200 whitespace-nowrap ${isActive ? "bg-blue-50 text-blue-600" : "text-slate-500 hover:text-slate-700"}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          {isActive && (
+                            <span className="w-1.5 h-1.5 bg-blue-500 rounded-full" />
+                          )}
+                          {tab}
+                        </div>
+                      </button>
+                    );
+                  },
+                )}
+              </div>
+              {(activeTab === "Leave Summary" ||
+                activeTab === "Leave Requests") && (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setIsOverlapping(false);
+                      setOverlapDate(null);
+                      setIsApplying(true);
+                    }}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl text-[13px] font-semibold shadow-sm transition active:scale-95"
+                  >
+                    Apply Leave
+                  </button>
+                  <button className="p-2 bg-white border border-slate-200 rounded-xl text-slate-400 hover:bg-slate-50 shadow-sm transition">
+                    <MoreHorizontal size={18} />
+                  </button>
+                </div>
               )}
             </div>
-            {(activeTab === "Leave Summary" ||
-              activeTab === "Leave Requests") && (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setIsApplying(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl text-[13px] font-semibold shadow-sm transition active:scale-95"
-                >
-                  Apply Leave
-                </button>
-                <button className="p-2 bg-white border border-slate-200 rounded-xl text-slate-400 hover:bg-slate-50 shadow-sm transition">
-                  <MoreHorizontal size={18} />
-                </button>
+
+            {activeTab === "Leave Summary" && (
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+                <div className="flex flex-wrap gap-3">
+                  {[
+                    {
+                      label: "Leave Used",
+                      value: `${summaryStats.booked} day(s)`,
+                      icon: (
+                        <BookmarkCheck size={16} className="text-blue-500" />
+                      ),
+                    },
+                    {
+                      label: "Rejected",
+                      value: summaryStats.rejected,
+                      icon: <XCircle size={16} className="text-rose-500" />,
+                    },
+                    {
+                      label: "Approved",
+                      value: summaryStats.approved,
+                      icon: (
+                        <CheckCircle2 size={16} className="text-emerald-500" />
+                      ),
+                    },
+                  ].map((card, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm hover:shadow-md transition min-w-[170px]"
+                    >
+                      <div className="p-2 bg-slate-50 rounded-lg">
+                        {card.icon}
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                          {card.label}
+                        </p>
+                        <p className="text-sm font-bold text-slate-800">
+                          {card.value}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
+                  <button
+                    onClick={handlePrevYear}
+                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition"
+                  >
+                    <ChevronLeft size={16} strokeWidth={2.5} />
+                  </button>
+                  <div className="flex items-center gap-2 px-4 text-[13px] font-semibold text-slate-700 border-x border-slate-200">
+                    <Calendar size={14} className="text-blue-600" />
+                    <span>{yearRangeString}</span>
+                  </div>
+                  <button
+                    onClick={handleNextYear}
+                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition"
+                  >
+                    <ChevronRight size={16} strokeWidth={2.5} />
+                  </button>
+                </div>
               </div>
             )}
           </div>
 
-          {activeTab === "Leave Summary" && (
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-              <div className="flex flex-wrap gap-3">
-                {[
-                  {
-                    label: "Leave Used",
-                    value: `${summaryStats.booked} day(s)`,
-                    icon: <BookmarkCheck size={16} className="text-blue-500" />,
-                  },
-                  {
-                    label: "Rejected",
-                    value: summaryStats.rejected,
-                    icon: <XCircle size={16} className="text-rose-500" />,
-                  },
-                  {
-                    label: "Approved",
-                    value: summaryStats.approved,
-                    icon: (
-                      <CheckCircle2 size={16} className="text-emerald-500" />
-                    ),
-                  },
-                ].map((card, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm hover:shadow-md transition min-w-[170px]"
-                  >
-                    <div className="p-2 bg-slate-50 rounded-lg">
-                      {card.icon}
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                        {card.label}
-                      </p>
-                      <p className="text-sm font-bold text-slate-800">
-                        {card.value}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
-                <button
-                  onClick={handlePrevYear}
-                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition"
-                >
-                  <ChevronLeft size={16} strokeWidth={2.5} />
-                </button>
-                <div className="flex items-center gap-2 px-4 text-[13px] font-semibold text-slate-700 border-x border-slate-200">
-                  <Calendar size={14} className="text-blue-600" />
-                  <span>{yearRangeString}</span>
-                </div>
-                <button
-                  onClick={handleNextYear}
-                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition"
-                >
-                  <ChevronRight size={16} strokeWidth={2.5} />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+          {/* Content Section */}
+          <div className="flex-1 bg-white">
+            {activeTab === "Leave Balance" ? (
+              <LeaveBalanceView />
+            ) : activeTab === "Leave Requests" ? (
+              <LeaveRequestsView />
+            ) : (
+              <>
+                {/* Grid Section with conditional empty state */}
+                <div className="px-4 md:px-10 py-8 md:py-12 bg-gradient-to-br from-slate-50 to-slate-100 border-b border-slate-200/60">
+                  {leaveStats.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-8">
+                      {leaveStats.map((stat, i) => {
+                        const config = getConfig(stat.type);
+                        const total =
+                          (stat.available || 0) + (stat.booked || 0);
+                        const usedPercentage =
+                          ((stat.booked || 0) / (total || 1)) * 100;
 
-        {/* Content Section */}
-        <div className="flex-1 bg-white">
-          {activeTab === "Leave Balance" ? (
-            <LeaveBalanceView />
-          ) : activeTab === "Leave Requests" ? (
-            <LeaveRequestsView />
-          ) : (
-            <>
-              {/* Grid Section with conditional empty state */}
-              <div className="px-4 md:px-10 py-8 md:py-12 bg-gradient-to-br from-slate-50 to-slate-100 border-b border-slate-200/60">
-                {leaveStats.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-8">
-                    {leaveStats.map((stat, i) => {
-                      const config = getConfig(stat.type);
-                      const total = (stat.available || 0) + (stat.booked || 0);
-                      const usedPercentage =
-                        ((stat.booked || 0) / (total || 1)) * 100;
-
-                      return (
-                        <div
-                          key={i}
-                          className="group relative overflow-hidden rounded-3xl bg-white/80 backdrop-blur-xl border border-white/40 shadow-[0_15px_40px_rgba(0,0,0,0.06)] hover:shadow-[0_25px_60px_rgba(0,0,0,0.12)] transition-all duration-500 hover:-translate-y-2"
-                        >
+                        return (
                           <div
-                            className={`absolute top-0 left-0 w-full h-1 ${config.accent}`}
-                          />
-                          <div
-                            className={`absolute -top-10 -right-10 w-32 h-32 rounded-full ${config.bg} opacity-30 blur-3xl group-hover:scale-125 transition-all duration-700`}
-                          />
-                          <div className="relative p-6 flex flex-col gap-5">
-                            <div className="flex justify-between items-start">
-                              <div
-                                className={`p-3 rounded-2xl ${config.bg} ${config.color} shadow-inner`}
-                              >
-                                {config.icon}
+                            key={i}
+                            className="group relative overflow-hidden rounded-3xl bg-white/80 backdrop-blur-xl border border-white/40 shadow-[0_15px_40px_rgba(0,0,0,0.06)] hover:shadow-[0_25px_60px_rgba(0,0,0,0.12)] transition-all duration-500 hover:-translate-y-2"
+                          >
+                            <div
+                              className={`absolute top-0 left-0 w-full h-1 ${config.accent}`}
+                            />
+                            <div
+                              className={`absolute -top-10 -right-10 w-32 h-32 rounded-full ${config.bg} opacity-30 blur-3xl group-hover:scale-125 transition-all duration-700`}
+                            />
+                            <div className="relative p-6 flex flex-col gap-5">
+                              <div className="flex justify-between items-start">
+                                <div
+                                  className={`p-3 rounded-2xl ${config.bg} ${config.color} shadow-inner`}
+                                >
+                                  {config.icon}
+                                </div>
+                                <Info
+                                  size={16}
+                                  className="text-slate-300 group-hover:text-slate-500 transition-colors duration-300"
+                                />
                               </div>
-                              <Info
-                                size={16}
-                                className="text-slate-300 group-hover:text-slate-500 transition-colors duration-300"
-                              />
-                            </div>
-                            <div>
-                              <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] mb-1">
-                                {stat.type}
-                              </h4>
-                              <div className="flex items-end gap-2">
-                                <span className="text-4xl font-extrabold text-slate-800 tracking-tight leading-none">
-                                  {stat.available}
-                                </span>
-                                <span className="text-xs font-semibold text-slate-400 mb-1">
-                                  Days Available
+                              <div>
+                                <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] mb-1">
+                                  {stat.type}
+                                </h4>
+                                <div className="flex items-end gap-2">
+                                  <span className="text-4xl font-extrabold text-slate-800 tracking-tight leading-none">
+                                    {stat.available}
+                                  </span>
+                                  <span className="text-xs font-semibold text-slate-400 mb-1">
+                                    Days Available
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="flex justify-between text-xs font-semibold text-slate-500">
+                                <span>Used: {stat.booked}</span>
+                                <span className="opacity-60">
+                                  {Math.round(usedPercentage)}%
                                 </span>
                               </div>
-                            </div>
-                            <div className="flex justify-between text-xs font-semibold text-slate-500">
-                              <span>Used: {stat.booked}</span>
-                              <span className="opacity-60">
-                                {Math.round(usedPercentage)}%
-                              </span>
-                            </div>
-                            <div className="relative w-full h-2 bg-slate-200/60 rounded-full overflow-hidden">
-                              <div
-                                className={`absolute left-0 top-0 h-full ${config.accent} rounded-full transition-all duration-1000 ease-out`}
-                                style={{ width: `${usedPercentage}%` }}
-                              />
-                            </div>
-                            <div className="flex justify-end">
-                              <span
-                                className={`text-xs font-bold ${config.color}`}
-                              >
-                                Total: {total} Days
-                              </span>
+                              <div className="relative w-full h-2 bg-slate-200/60 rounded-full overflow-hidden">
+                                <div
+                                  className={`absolute left-0 top-0 h-full ${config.accent} rounded-full transition-all duration-1000 ease-out`}
+                                  style={{ width: `${usedPercentage}%` }}
+                                />
+                              </div>
+                              <div className="flex justify-end">
+                                <span
+                                  className={`text-xs font-bold ${config.color}`}
+                                >
+                                  Total: {total} Days
+                                </span>
+                              </div>
                             </div>
                           </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* MATCHED MODERN EMPTY STATE FOR GRID SECTION */
+                    <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                      {/* The high-fidelity glow animation */}
+                      <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+
+                      {/* The nested icon container with large shadows */}
+                      <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                        <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
+                          <CalendarDays
+                            size={48}
+                            className="text-white"
+                            strokeWidth={1.5}
+                          />
                         </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  /* MATCHED MODERN EMPTY STATE FOR GRID SECTION */
-                  <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
-                    {/* The high-fidelity glow animation */}
-                    <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
-
-                    {/* The nested icon container with large shadows */}
-                    <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
-                      <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
-                        <CalendarDays
-                          size={48}
-                          className="text-white"
-                          strokeWidth={1.5}
-                        />
                       </div>
+
+                      {/* Typography aligned with the leavebalance style */}
+                      <h3 className="text-slate-800 font-black text-xl tracking-tight">
+                        No Leave Policies
+                      </h3>
+                      <p className="text-slate-400 text-sm mt-2 font-medium">
+                        There are no leave policies assigned to your profile
+                        yet.
+                      </p>
                     </div>
-
-                    {/* Typography aligned with the leavebalance style */}
-                    <h3 className="text-slate-800 font-black text-xl tracking-tight">
-                      No Leave Policies
-                    </h3>
-                    <p className="text-slate-400 text-sm mt-2 font-medium">
-                      There are no leave policies assigned to your profile yet.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Lists Section with consistent background */}
-              <div className="px-4 md:px-10 py-10 space-y-12 bg-gradient-to-br from-slate-50 to-slate-100/60">
-                {/* UPCOMING SECTION */}
-                <div className="space-y-6">
-                  <div className="flex items-center gap-4">
-                    <h3 className="text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
-                      Upcoming Leaves & Holidays
-                    </h3>
-                    <div className="h-[1px] flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
-                  </div>
-
-                  <div className="relative group/container">
-                    <div className="bg-white/80 backdrop-blur-md border border-slate-200 rounded-[24px] sm:rounded-[32px] shadow-lg overflow-hidden">
-                      <div
-                        ref={scrollRef}
-                        onScroll={handleScroll}
-                        className="max-h-[420px] overflow-y-auto no-scrollbar scroll-smooth"
-                        style={{
-                          scrollbarWidth: "none",
-                          msOverflowStyle: "none",
-                        }}
-                      >
-                        {upcomingLeaves && upcomingLeaves.length > 0 ? (
-                          upcomingLeaves.map((leave, index) => {
-                            const palette = PALETTES[index % PALETTES.length];
-                            return (
-                              <div
-                                key={leave._id}
-                                className="px-4 py-5 sm:px-8 sm:py-6 border-b last:border-0 border-slate-100 hover:bg-slate-50/80 transition-all duration-300 group"
-                              >
-                                <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-14">
-                                  <div className="flex items-center justify-between sm:justify-start gap-3 sm:gap-6 sm:w-[340px] shrink-0">
-                                    <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
-                                      {new Date(
-                                        leave.fromDate,
-                                      ).toLocaleDateString("en-GB", {
-                                        day: "2-digit",
-                                        month: "short",
-                                        year: "numeric",
-                                      })}
-                                    </span>
-                                    <div className="flex items-center gap-2 opacity-40 group-hover:opacity-100 transition-all duration-500">
-                                      <div
-                                        className={`w-8 sm:w-12 h-[2px] rounded-full ${palette.accent}`}
-                                      />
-                                      <ChevronRight
-                                        size={16}
-                                        className={palette.color}
-                                      />
-                                    </div>
-                                    <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
-                                      {new Date(
-                                        leave.toDate,
-                                      ).toLocaleDateString("en-GB", {
-                                        day: "2-digit",
-                                        month: "short",
-                                        year: "numeric",
-                                      })}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center flex-wrap gap-3 border-t sm:border-0 pt-3 sm:pt-0">
-                                    <div
-                                      className={`${palette.color} opacity-80`}
-                                    >
-                                      {palette.icon}
-                                    </div>
-                                    <span className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">
-                                      {leave.name}
-                                    </span>
-                                    <span className="hidden sm:inline text-slate-200 font-light">
-                                      |
-                                    </span>
-                                    <span className="text-[12px] sm:text-[13px] text-slate-500 font-semibold bg-slate-100 sm:bg-transparent px-2 py-0.5 sm:p-0 rounded-md">
-                                      {leave.totalDays}{" "}
-                                      {leave.totalDays > 1 ? "days" : "day"}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })
-                        ) : (
-                          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
-                            {/* High-fidelity glow animation */}
-                            <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
-
-                            {/* Large nested icon container */}
-                            <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
-                              <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
-                                <CalendarDays
-                                  size={48}
-                                  className="text-white"
-                                  strokeWidth={1.5}
-                                />
-                              </div>
-                            </div>
-
-                            {/* Typography synchronized with leavebalanceview */}
-                            <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
-                              Everything&apos;s Clear!
-                            </h3>
-                            <p className="text-slate-400 text-sm mt-2 font-medium text-center">
-                              No upcoming leaves or holidays scheduled.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    {showArrow && (
-                      <button
-                        onClick={scrollToggle}
-                        className="absolute -bottom-6 left-1/2 -translate-x-1/2 p-3 sm:p-3.5 rounded-full shadow-[0_10px_25px_-5px_rgba(59,130,246,0.5)] z-20 bg-gradient-to-br from-indigo-600 to-blue-500 text-white hover:scale-110 transition-transform duration-200 border-2 border-white"
-                      >
-                        {isAtBottom ? (
-                          <ChevronUp size={20} />
-                        ) : (
-                          <ChevronDown size={20} className="animate-bounce" />
-                        )}
-                      </button>
-                    )}
-                  </div>
+                  )}
                 </div>
 
-                {/* PAST SECTION */}
-                <div className="space-y-6">
-                  <div className="flex items-center gap-4">
-                    <h3 className="text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
-                      Past Leaves & Holidays
-                    </h3>
-                    <div className="h-[1px] flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
-                  </div>
+                {/* Lists Section with consistent background */}
+                <div className="px-4 md:px-10 py-10 space-y-12 bg-gradient-to-br from-slate-50 to-slate-100/60">
+                  {/* UPCOMING SECTION */}
+                  <div className="space-y-6">
+                    <div className="flex items-center gap-4">
+                      <h3 className="text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
+                        Upcoming Leaves & Holidays
+                      </h3>
+                      <div className="h-[1px] flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
+                    </div>
 
-                  <div className="relative group/container">
-                    <div className="bg-white/80 backdrop-blur-md border border-slate-200 rounded-[24px] sm:rounded-[32px] shadow-lg overflow-hidden">
-                      <div
-                        ref={scrollRefPast}
-                        onScroll={handleScrollPast}
-                        className="max-h-[420px] overflow-y-auto no-scrollbar scroll-smooth"
-                        style={{
-                          scrollbarWidth: "none",
-                          msOverflowStyle: "none",
-                        }}
-                      >
-                        {pastLeaves && pastLeaves.length > 0 ? (
-                          pastLeaves.map((leave, index) => {
-                            const palette = PALETTES[index % PALETTES.length];
-                            return (
-                              <div
-                                key={leave._id}
-                                className="px-4 py-5 sm:px-8 sm:py-6 border-b last:border-0 border-slate-100 hover:bg-slate-50/80 transition-all duration-300 group"
-                              >
-                                <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-14">
-                                  <div className="flex items-center justify-between sm:justify-start gap-3 sm:gap-6 sm:w-[340px] shrink-0">
-                                    <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
-                                      {new Date(
-                                        leave.fromDate,
-                                      ).toLocaleDateString("en-GB", {
-                                        day: "2-digit",
-                                        month: "short",
-                                        year: "numeric",
-                                      })}
-                                    </span>
-                                    <div className="flex items-center gap-2 opacity-40 group-hover:opacity-100 transition-all duration-500">
+                    <div className="relative group/container">
+                      <div className="bg-white/80 backdrop-blur-md border border-slate-200 rounded-[24px] sm:rounded-[32px] shadow-lg overflow-hidden">
+                        <div
+                          ref={scrollRef}
+                          onScroll={handleScroll}
+                          className="max-h-[420px] overflow-y-auto no-scrollbar scroll-smooth"
+                          style={{
+                            scrollbarWidth: "none",
+                            msOverflowStyle: "none",
+                          }}
+                        >
+                          {upcomingLeaves && upcomingLeaves.length > 0 ? (
+                            upcomingLeaves.map((leave, index) => {
+                              const palette = PALETTES[index % PALETTES.length];
+                              return (
+                                <div
+                                  key={leave._id}
+                                  className="px-4 py-5 sm:px-8 sm:py-6 border-b last:border-0 border-slate-100 hover:bg-slate-50/80 transition-all duration-300 group"
+                                >
+                                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-14">
+                                    <div className="flex items-center justify-between sm:justify-start gap-3 sm:gap-6 sm:w-[340px] shrink-0">
+                                      <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
+                                        {new Date(
+                                          leave.fromDate,
+                                        ).toLocaleDateString("en-GB", {
+                                          day: "2-digit",
+                                          month: "short",
+                                          year: "numeric",
+                                        })}
+                                      </span>
+                                      <div className="flex items-center gap-2 opacity-40 group-hover:opacity-100 transition-all duration-500">
+                                        <div
+                                          className={`w-8 sm:w-12 h-[2px] rounded-full ${palette.accent}`}
+                                        />
+                                        <ChevronRight
+                                          size={16}
+                                          className={palette.color}
+                                        />
+                                      </div>
+                                      <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
+                                        {new Date(
+                                          leave.toDate,
+                                        ).toLocaleDateString("en-GB", {
+                                          day: "2-digit",
+                                          month: "short",
+                                          year: "numeric",
+                                        })}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center flex-wrap gap-3 border-t sm:border-0 pt-3 sm:pt-0">
                                       <div
-                                        className={`w-8 sm:w-12 h-[2px] rounded-full ${palette.accent}`}
-                                      />
-                                      <ChevronRight
-                                        size={16}
-                                        className={palette.color}
-                                      />
+                                        className={`${palette.color} opacity-80`}
+                                      >
+                                        {palette.icon}
+                                      </div>
+                                      <span className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">
+                                        {leave.name}
+                                      </span>
+                                      <span className="hidden sm:inline text-slate-200 font-light">
+                                        |
+                                      </span>
+                                      <span className="text-[12px] sm:text-[13px] text-slate-500 font-semibold bg-slate-100 sm:bg-transparent px-2 py-0.5 sm:p-0 rounded-md">
+                                        {leave.totalDays}{" "}
+                                        {leave.totalDays > 1 ? "days" : "day"}
+                                      </span>
                                     </div>
-                                    <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
-                                      {new Date(
-                                        leave.toDate,
-                                      ).toLocaleDateString("en-GB", {
-                                        day: "2-digit",
-                                        month: "short",
-                                        year: "numeric",
-                                      })}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center flex-wrap gap-3 border-t sm:border-0 pt-3 sm:pt-0">
-                                    <div
-                                      className={`${palette.color} opacity-80`}
-                                    >
-                                      {palette.icon}
-                                    </div>
-                                    <span className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">
-                                      {leave.name}
-                                    </span>
-                                    <span className="hidden sm:inline text-slate-200 font-light">
-                                      |
-                                    </span>
-                                    <span className="text-[12px] sm:text-[13px] text-slate-500 font-semibold bg-slate-100 sm:bg-transparent px-2 py-0.5 sm:p-0 rounded-md">
-                                      {leave.totalDays}{" "}
-                                      {leave.totalDays > 1 ? "days" : "day"}
-                                    </span>
                                   </div>
                                 </div>
-                              </div>
-                            );
-                          })
-                        ) : (
-                          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
-                            {/* The high-fidelity glow animation */}
-                            <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+                              );
+                            })
+                          ) : (
+                            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                              {/* High-fidelity glow animation */}
+                              <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
 
-                            {/* The nested icon container with large shadows */}
-                            <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
-                              <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
-                                <CalendarDays
-                                  size={48}
-                                  className="text-white"
-                                  strokeWidth={1.5}
-                                />
+                              {/* Large nested icon container */}
+                              <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                                <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
+                                  <CalendarDays
+                                    size={48}
+                                    className="text-white"
+                                    strokeWidth={1.5}
+                                  />
+                                </div>
                               </div>
+
+                              {/* Typography synchronized with leavebalanceview */}
+                              <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
+                                Everything&apos;s Clear!
+                              </h3>
+                              <p className="text-slate-400 text-sm mt-2 font-medium text-center">
+                                No upcoming leaves or holidays scheduled.
+                              </p>
                             </div>
-
-                            {/* Typography synchronized and corrected */}
-                            <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
-                              Everything&apos;s Clear!
-                            </h3>
-                            <p className="text-slate-400 text-sm mt-2 font-medium text-center">
-                              No past leave history found for this period.
-                            </p>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
+                      {showArrow && (
+                        <button
+                          onClick={scrollToggle}
+                          className="absolute -bottom-6 left-1/2 -translate-x-1/2 p-3 sm:p-3.5 rounded-full shadow-[0_10px_25px_-5px_rgba(59,130,246,0.5)] z-20 bg-gradient-to-br from-indigo-600 to-blue-500 text-white hover:scale-110 transition-transform duration-200 border-2 border-white"
+                        >
+                          {isAtBottom ? (
+                            <ChevronUp size={20} />
+                          ) : (
+                            <ChevronDown size={20} className="animate-bounce" />
+                          )}
+                        </button>
+                      )}
                     </div>
-                    {showArrowPast && (
-                      <button
-                        onClick={scrollTogglePast}
-                        className="absolute -bottom-6 left-1/2 -translate-x-1/2 p-3 sm:p-3.5 rounded-full shadow-[0_10px_25px_-5px_rgba(59,130,246,0.5)] z-20 bg-gradient-to-br from-indigo-600 to-blue-500 text-white hover:scale-110 transition-transform duration-200 border-2 border-white"
-                      >
-                        {isAtBottomPast ? (
-                          <ChevronUp size={20} />
-                        ) : (
-                          <ChevronDown size={20} className="animate-bounce" />
-                        )}
-                      </button>
-                    )}
                   </div>
-                </div>
 
-                <style jsx global>{`
-                  .no-scrollbar::-webkit-scrollbar {
-                    display: none;
-                  }
-                  .no-scrollbar {
-                    -ms-overflow-style: none;
-                    scrollbar-width: none;
-                  }
-                `}</style>
-              </div>
-            </>
-          )}
+                  {/* PAST SECTION */}
+                  <div className="space-y-6">
+                    <div className="flex items-center gap-4">
+                      <h3 className="text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
+                        Past Leaves & Holidays
+                      </h3>
+                      <div className="h-[1px] flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
+                    </div>
+
+                    <div className="relative group/container">
+                      <div className="bg-white/80 backdrop-blur-md border border-slate-200 rounded-[24px] sm:rounded-[32px] shadow-lg overflow-hidden">
+                        <div
+                          ref={scrollRefPast}
+                          onScroll={handleScrollPast}
+                          className="max-h-[420px] overflow-y-auto no-scrollbar scroll-smooth"
+                          style={{
+                            scrollbarWidth: "none",
+                            msOverflowStyle: "none",
+                          }}
+                        >
+                          {pastLeaves && pastLeaves.length > 0 ? (
+                            pastLeaves.map((leave, index) => {
+                              const palette = PALETTES[index % PALETTES.length];
+                              return (
+                                <div
+                                  key={leave._id}
+                                  className="px-4 py-5 sm:px-8 sm:py-6 border-b last:border-0 border-slate-100 hover:bg-slate-50/80 transition-all duration-300 group"
+                                >
+                                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-14">
+                                    <div className="flex items-center justify-between sm:justify-start gap-3 sm:gap-6 sm:w-[340px] shrink-0">
+                                      <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
+                                        {new Date(
+                                          leave.fromDate,
+                                        ).toLocaleDateString("en-GB", {
+                                          day: "2-digit",
+                                          month: "short",
+                                          year: "numeric",
+                                        })}
+                                      </span>
+                                      <div className="flex items-center gap-2 opacity-40 group-hover:opacity-100 transition-all duration-500">
+                                        <div
+                                          className={`w-8 sm:w-12 h-[2px] rounded-full ${palette.accent}`}
+                                        />
+                                        <ChevronRight
+                                          size={16}
+                                          className={palette.color}
+                                        />
+                                      </div>
+                                      <span className="text-[13px] sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
+                                        {new Date(
+                                          leave.toDate,
+                                        ).toLocaleDateString("en-GB", {
+                                          day: "2-digit",
+                                          month: "short",
+                                          year: "numeric",
+                                        })}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center flex-wrap gap-3 border-t sm:border-0 pt-3 sm:pt-0">
+                                      <div
+                                        className={`${palette.color} opacity-80`}
+                                      >
+                                        {palette.icon}
+                                      </div>
+                                      <span className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">
+                                        {leave.name}
+                                      </span>
+                                      <span className="hidden sm:inline text-slate-200 font-light">
+                                        |
+                                      </span>
+                                      <span className="text-[12px] sm:text-[13px] text-slate-500 font-semibold bg-slate-100 sm:bg-transparent px-2 py-0.5 sm:p-0 rounded-md">
+                                        {leave.totalDays}{" "}
+                                        {leave.totalDays > 1 ? "days" : "day"}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
+                              {/* The high-fidelity glow animation */}
+                              <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
+
+                              {/* The nested icon container with large shadows */}
+                              <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
+                                <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
+                                  <CalendarDays
+                                    size={48}
+                                    className="text-white"
+                                    strokeWidth={1.5}
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Typography synchronized and corrected */}
+                              <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
+                                Everything&apos;s Clear!
+                              </h3>
+                              <p className="text-slate-400 text-sm mt-2 font-medium text-center">
+                                No past leave history found for this period.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {showArrowPast && (
+                        <button
+                          onClick={scrollTogglePast}
+                          className="absolute -bottom-6 left-1/2 -translate-x-1/2 p-3 sm:p-3.5 rounded-full shadow-[0_10px_25px_-5px_rgba(59,130,246,0.5)] z-20 bg-gradient-to-br from-indigo-600 to-blue-500 text-white hover:scale-110 transition-transform duration-200 border-2 border-white"
+                        >
+                          {isAtBottomPast ? (
+                            <ChevronUp size={20} />
+                          ) : (
+                            <ChevronDown size={20} className="animate-bounce" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <style jsx global>{`
+                    .no-scrollbar::-webkit-scrollbar {
+                      display: none;
+                    }
+                    .no-scrollbar {
+                      -ms-overflow-style: none;
+                      scrollbar-width: none;
+                    }
+                  `}</style>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

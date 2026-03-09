@@ -3,11 +3,16 @@ const nextConfig = {
   reactStrictMode: false,
 
   images: {
-    // Allows external images from pravatar
+    // Allows external images from pravatar and unsplash
     remotePatterns: [
       {
         protocol: 'https',
         hostname: 'i.pravatar.cc',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com', // ✅ Added Unsplash
         pathname: '/**',
       },
     ],
