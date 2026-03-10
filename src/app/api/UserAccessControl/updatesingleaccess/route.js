@@ -15,7 +15,7 @@ export async function PUT(req) {
     if (!formId || !userIds) {
       return new Response(
         JSON.stringify({ error: "❌ Missing required fields" }),
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -37,6 +37,9 @@ export async function PUT(req) {
       userDashboard: false,
       hrDashboard: false,
       adminPanel: false,
+      leaveBalance: false,
+      leavePolicy: false,
+      leaves: false,
       employeePanel: true,
     };
     let enabled = true; // ✅ Always true for partial access updates
@@ -60,6 +63,9 @@ export async function PUT(req) {
         userDashboard: userAccessValue,
         hrDashboard: userAccessValue,
         adminPanel: userAccessValue,
+        leaveBalance: userAccessValue,
+        leavePolicy: userAccessValue,
+        leaves: userAccessValue,
         employeePanel: userAccessValue,
       };
     }
@@ -83,6 +89,9 @@ export async function PUT(req) {
         userDashboard: !!userAccessValue.userDashboard,
         hrDashboard: !!userAccessValue.hrDashboard,
         adminPanel: userAccessValue.adminPanel,
+        leaveBalance: userAccessValue.leaveBalance,
+        leavePolicy: userAccessValue.leavePolicy,
+        leaves: userAccessValue.leaves,
         employeePanel: userAccessValue.employeePanel,
       };
       // Force enabled = true (you requested it should always be true)
@@ -110,7 +119,7 @@ export async function PUT(req) {
         userId: new ObjectId(userIds),
         "formAccess.formId": new ObjectId(formId),
       },
-      updateDoc
+      updateDoc,
     );
 
     if (result.modifiedCount > 0) {
@@ -120,14 +129,14 @@ export async function PUT(req) {
           enabled,
           permissions,
         }),
-        { status: 200 }
+        { status: 200 },
       );
     }
 
     console.warn("⚠️ No matching document found or no changes made");
     return new Response(
       JSON.stringify({ message: "⚠️ No matching document found" }),
-      { status: 404 }
+      { status: 404 },
     );
   } catch (error) {
     console.error("❌ Update failed:", error);

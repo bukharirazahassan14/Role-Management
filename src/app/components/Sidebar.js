@@ -70,9 +70,11 @@ export default function Sidebar() {
 
   // ✅ Leave Permissions
   const [leavePermissions, setLeavePermissions] = useState({
-    leaves: false,
-    showMenuIcon: false,
-  });
+  leaves: false,
+  leaveBalance: false,
+  leavePolicy: false,
+  showMenuIcon: false,
+});
 
   const [activeItem, setActiveItem] = useState(
     typeof window !== "undefined" ? localStorage.getItem("activeForm") : null
@@ -107,7 +109,7 @@ export default function Sidebar() {
         if (!res.ok) throw new Error("Failed to fetch forms");
         const data = await res.json();
         setForms(data);
-
+       
         const accessData = JSON.parse(
           localStorage.getItem("userAccess") || "{}"
         );
@@ -239,17 +241,37 @@ export default function Sidebar() {
 
         // LEAVE MANAGEMENT PERMISSIONS
         const leaveForm = data.find((f) => f.name === "Leave Management");
-        if (leaveForm) {
-          const access = formAccess.find(
-            (fa) => String(fa.formId) === String(leaveForm._id)
-          );
-          if (access) {
-            setLeavePermissions({
-              leaves: access.fullAccess || access.partialAccess?.enabled,
-              showMenuIcon: access.fullAccess || access.partialAccess?.enabled,
-            });
-          }
-        }
+if (leaveForm) {
+  const access = formAccess.find(
+    (fa) => String(fa.formId) === String(leaveForm._id)
+  );
+  if (access) {
+    if (access.fullAccess) {
+      setLeavePermissions({
+        leaves: true,
+        leaveBalance: true,
+        leavePolicy: true,
+        showMenuIcon: true,
+      });
+    } else if (access.partialAccess?.enabled) {
+      const perms = access.partialAccess.permissions || {};
+      setLeavePermissions({
+        leaves: perms.leaves || false,
+        leaveBalance: perms.leaveBalance || false,
+        leavePolicy: perms.leavePolicy || false,
+        // Shows the main Sidebar Icon if ANY sub-permission is true
+        showMenuIcon: perms.leaves || perms.leaveBalance || perms.leavePolicy,
+      });
+    } else {
+      setLeavePermissions({
+        leaves: false,
+        leaveBalance: false,
+        leavePolicy: false,
+        showMenuIcon: false,
+      });
+    }
+  }
+}
       } catch (error) {
         console.error("❌ Error loading forms:", error);
       }
@@ -671,45 +693,53 @@ export default function Sidebar() {
                 openLeave &&
                 !isCollapsed && (
                   <div className="ml-7 mt-2 space-y-2 border-l border-white/20 pl-4">
+                    {/* Check for 'leaves' permission */}
                     {leavePermissions.leaves && (
-                      <>
-                        <button
-                          onClick={() => handleItemClick(item, "Leaves")}
-                          className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                            activeItem === "Leaves"
-                              ? "bg-indigo-600 text-white"
-                              : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                          }`}
-                        >
-                          <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
-                          <span className="ml-2">Leaves</span>
-                        </button>
-                        <button
-                          onClick={() => handleItemClick(item, "LeaveBalance")}
-                          className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                            activeItem === "LeaveBalance"
-                              ? "bg-indigo-600 text-white"
-                              : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                          }`}
-                        >
-                          <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
-                          <span className="ml-2">Leave Balance</span>
-                        </button>
-                        <button
-                          onClick={() => handleItemClick(item, "LeavePolicyList")}
-                          className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
-                            activeItem === "LeavePolicyList"
-                              ? "bg-indigo-600 text-white"
-                              : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
-                          }`}
-                        >
-                          <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
-                          <span className="ml-2">Leave Policy</span>
-                        </button>
-                      </>
+                      <button
+                        onClick={() => handleItemClick(item, "Leaves")}
+                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
+                          activeItem === "Leaves"
+                            ? "bg-indigo-600 text-white"
+                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
+                        }`}
+                      >
+                        <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                        <span className="ml-2">Leaves</span>
+                      </button>
+                    )}
+
+                    {/* Check for 'leaveBalance' permission */}
+                    {leavePermissions.leaveBalance && (
+                      <button
+                        onClick={() => handleItemClick(item, "LeaveBalance")}
+                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
+                          activeItem === "LeaveBalance"
+                            ? "bg-indigo-600 text-white"
+                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
+                        }`}
+                      >
+                        <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                        <span className="ml-2">Leave Balance</span>
+                      </button>
+                    )}
+
+                    {/* Check for 'leavePolicy' permission */}
+                    {leavePermissions.leavePolicy && (
+                      <button
+                        onClick={() => handleItemClick(item, "LeavePolicyList")}
+                        className={`w-full flex items-center text-left text-sm px-3 py-2 rounded-lg ${
+                          activeItem === "LeavePolicyList"
+                            ? "bg-indigo-600 text-white"
+                            : "text-gray-300 hover:text-white hover:bg-indigo-600/30"
+                        }`}
+                      >
+                        <div className="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></div>
+                        <span className="ml-2">Leave Policy</span>
+                      </button>
                     )}
                   </div>
                 )}
+                
             </div>
           );
         })}

@@ -158,6 +158,16 @@ export default function LeaveBalanceView() {
   );
 
   const handleSubmit = async () => {
+    if (!selectedLeaveType) {
+      showNotification("Please select leave type", "error");
+      return;
+    }
+
+    if (!fromDate || !toDate) {
+      showNotification("Please select leave dates", "error");
+      return;
+    }
+
     if (calculatedDays > effectiveBalance) {
       showNotification(
         "Insufficient balance (Pending requests included)",
@@ -167,11 +177,15 @@ export default function LeaveBalanceView() {
     }
 
     const loginID = localStorage.getItem("loginID");
+
     setIsSubmitting(true);
+
     try {
       const response = await fetch("/api/leaves/requestleave", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           employeeId: loginID,
           leavePolicyId: selectedLeaveType,
@@ -183,13 +197,21 @@ export default function LeaveBalanceView() {
           details: dynamicRows,
         }),
       });
+
       const result = await response.json();
+
+      if (!response.ok) {
+        showNotification(
+          result.error || "Unable to submit leave request",
+          "error",
+        );
+        return;
+      }
+
       if (result.success) {
         showNotification("Application Submitted!");
         setIsApplying(false);
         fetchData();
-      } else {
-        showNotification(result.error || "Error submitting", "error");
       }
     } catch (error) {
       showNotification("Network error", "error");
@@ -284,26 +306,39 @@ export default function LeaveBalanceView() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="relative flex items-center bg-white border border-slate-200 rounded-xl p-3 shadow-sm group focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
                       <input
+                        id="fromDateInput"
                         type="date"
+                        min={new Date().toISOString().split("T")[0]}
                         value={fromDate}
                         onChange={(e) => setFromDate(e.target.value)}
                         className="w-full outline-none text-[14px] text-slate-600 bg-transparent relative z-10"
                       />
+
                       <Calendar
                         size={18}
-                        className="text-slate-300 group-hover:text-blue-500 transition-colors pointer-events-none"
+                        className="text-slate-300 group-hover:text-blue-500 transition-colors cursor-pointer"
+                        onClick={() =>
+                          document.getElementById("fromDateInput")?.showPicker()
+                        }
                       />
                     </div>
+
                     <div className="relative flex items-center bg-white border border-slate-200 rounded-xl p-3 shadow-sm group focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
                       <input
+                        id="toDateInput"
                         type="date"
+                        min={fromDate || new Date().toISOString().split("T")[0]}
                         value={toDate}
                         onChange={(e) => setToDate(e.target.value)}
                         className="w-full outline-none text-[14px] text-slate-600 bg-transparent relative z-10"
                       />
+
                       <Calendar
                         size={18}
-                        className="text-slate-300 group-hover:text-blue-500 transition-colors pointer-events-none"
+                        className="text-slate-300 group-hover:text-blue-500 transition-colors cursor-pointer"
+                        onClick={() =>
+                          document.getElementById("toDateInput")?.showPicker()
+                        }
                       />
                     </div>
                   </div>
@@ -379,11 +414,14 @@ export default function LeaveBalanceView() {
                     <span className="text-[13px] font-bold text-slate-700">
                       As on{" "}
                       <span className="font-medium text-slate-500">
-                        {new Date(fromDate).toLocaleDateString("en-GB", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {new Date(fromDate || new Date()).toLocaleDateString(
+                          "en-GB",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          },
+                        )}
                       </span>
                     </span>
                     <span className="text-[11px] font-bold text-slate-400 uppercase tracking-tighter">
@@ -458,8 +496,12 @@ export default function LeaveBalanceView() {
               </button>
               <button
                 onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="flex items-center gap-2 bg-[#1E90FF] hover:bg-blue-600 text-white px-10 py-3 rounded-xl font-bold text-[14px] shadow-lg shadow-blue-100 transition-all active:scale-95 disabled:opacity-70"
+                disabled={
+                  isSubmitting ||
+                  (fromDate &&
+                    fromDate < new Date().toISOString().split("T")[0])
+                }
+                className="flex items-center gap-2 bg-[#1E90FF] hover:bg-blue-600 text-white px-10 py-3 rounded-xl font-bold text-[14px] shadow-lg shadow-blue-100 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <Loader2 size={18} className="animate-spin" />
@@ -504,7 +546,7 @@ export default function LeaveBalanceView() {
                           Total
                         </span>
                         <span className="text-[14px] font-bold text-slate-800">
-                          {item.openingBalance}
+                          {item.currentBalance}
                         </span>
                       </div>
                       <div className="flex flex-col items-center min-w-[60px]">

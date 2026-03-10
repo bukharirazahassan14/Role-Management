@@ -107,7 +107,7 @@ export async function PUT(req) {
           noAccess: false,
           partialAccess: {
             enabled: true,
-            permissions: { view: true, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false , setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: false, hrDashboard: false, adminPanel: false, employeePanel: true},
+            permissions: { view: true, edit: false, add: false, delete: false, applyKpi: false, applyIncrement: false, applyGAP: false, applyRPT: false , setSalary: false, payslipHistory: false, payslipGenerate: false, monthlySetup: false,adminDashboard: false, userDashboard: false, hrDashboard: false, adminPanel: false, employeePanel: true, leaveBalance: false, leavePolicy: false, leaves: true},
           },
         };
       }

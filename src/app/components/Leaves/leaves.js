@@ -500,6 +500,9 @@ export default function LeaveManagement() {
   }
 
   if (isApplying) {
+    // Get today's date in YYYY-MM-DD format for the 'min' attribute
+    const today = new Date().toISOString().split("T")[0];
+
     return (
       <div className="min-h-screen bg-[#f1f2f4] p-3 md:p-6 lg:p-10 font-sans antialiased animate-in slide-in-from-bottom duration-500">
         <style
@@ -591,6 +594,7 @@ export default function LeaveManagement() {
                     <input
                       ref={fromDateRef}
                       type="date"
+                      min={today}
                       value={fromDate}
                       onChange={(e) => setFromDate(e.target.value)}
                       className="w-full outline-none text-[14px] text-slate-600 bg-transparent"
@@ -608,6 +612,7 @@ export default function LeaveManagement() {
                     <input
                       ref={toDateRef}
                       type="date"
+                      min={fromDate || today}
                       value={toDate}
                       onChange={(e) => setToDate(e.target.value)}
                       className="w-full outline-none text-[14px] text-slate-600 bg-transparent"
@@ -687,11 +692,14 @@ export default function LeaveManagement() {
                   <span className="text-[13px] font-bold text-slate-700">
                     As on{" "}
                     <span className="font-medium text-slate-500">
-                      {new Date(fromDate).toLocaleDateString("en-GB", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {new Date(fromDate || new Date()).toLocaleDateString(
+                        "en-GB",
+                        {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        },
+                      )}
                     </span>
                   </span>
                   <span className="text-[11px] font-bold text-slate-400 uppercase tracking-tighter">
@@ -767,10 +775,10 @@ export default function LeaveManagement() {
             </button>
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting || isOverlapping}
+              disabled={isSubmitting || isOverlapping || fromDate < today}
               className={`flex items-center gap-2 px-10 py-3 rounded-xl font-bold text-[14px] shadow-lg transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed
                 ${
-                  isOverlapping
+                  isOverlapping || fromDate < today
                     ? "bg-slate-200 text-slate-400 shadow-none"
                     : "bg-[#1E90FF] hover:bg-blue-600 text-white shadow-blue-100"
                 }`}
