@@ -10,19 +10,16 @@ export async function GET(req) {
 
     // 2️⃣ Run aggregation
     const usersWithLeaves = await usersCollection.aggregate([
+
       // Only active users
       { $match: { isActive: true } },
 
-      // Base user fields (include _id)
+      // Base user fields
       {
         $project: {
-          _id: 1, // ✅ keep original ObjectId
+          _id: 1,
           employeeId: { $toString: "$_id" },
-          name: {
-            $trim: {
-              input: { $concat: ["$firstName", " ", "$lastName"] }
-            }
-          },
+          name: { $trim: { input: { $concat: ["$firstName", " ", "$lastName"] } } },
           jd: 1
         }
       },
@@ -37,24 +34,17 @@ export async function GET(req) {
         }
       },
 
-      // Join leave policies to get names
+      // Join leave policies
       {
         $lookup: {
           from: "leavepolicies",
-          let: { policyIds: "$balances.leavePolicyId" },
           pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $in: [{ $toString: "$_id" }, "$$policyIds"]
-                }
-              }
-            },
-            {
+            { 
               $project: {
                 _id: 0,
                 policyId: { $toString: "$_id" },
-                name: 1
+                name: 1,
+                expirationDate: 1
               }
             }
           ],
@@ -62,59 +52,69 @@ export async function GET(req) {
         }
       },
 
-      // Convert leave balances → flat key-value pairs
+      // Map policies to dynamicLeaves
       {
         $addFields: {
           dynamicLeaves: {
             $map: {
-              input: "$balances",
-              as: "b",
+              input: "$policies",
+              as: "p",
               in: {
-                k: {
+                k: "$$p.name",
+                v: {
                   $let: {
                     vars: {
-                      policy: {
+                      balance: {
                         $arrayElemAt: [
                           {
                             $filter: {
-                              input: "$policies",
-                              as: "p",
-                              cond: {
-                                $eq: ["$$p.policyId", "$$b.leavePolicyId"]
-                              }
+                              input: "$balances",
+                              as: "b",
+                              cond: { $eq: ["$$b.leavePolicyId", "$$p.policyId"] }
                             }
                           },
                           0
                         ]
                       }
                     },
-                    in: "$$policy.name"
+                    in: {
+                      $cond: [
+                        { $not: ["$$balance"] }, // No policy assigned
+                        "-",
+                        {
+                          $cond: [
+                            {
+                              $and: [
+                                { $ne: ["$$p.expirationDate", null] },
+                                { $lt: ["$$p.expirationDate", "$$NOW"] } // expired
+                              ]
+                            },
+                            "Expired",
+                            "$$balance.currentBalance" // active
+                          ]
+                        }
+                      ]
+                    }
                   }
-                },
-                v: "$$b.currentBalance"
+                }
               }
             }
           }
         }
       },
 
-      // Merge dynamic leave fields into root document (include _id)
+      // Merge dynamicLeaves into root
       {
         $replaceRoot: {
           newRoot: {
             $mergeObjects: [
-              {
-                _id: "$_id",   // ✅ now included
-                name: "$name",
-                jd: "$jd"
-              },
-              {
-                $arrayToObject: "$dynamicLeaves"
-              }
+              { _id: "$_id", name: "$name", jd: "$jd" },
+              { $arrayToObject: "$dynamicLeaves" }
             ]
           }
         }
       }
+
     ]).toArray();
 
     // 3️⃣ Return the data

@@ -42,8 +42,6 @@ function EditLeavePolicyContent() {
 
   // State for Form Logic
   const [entitlementCycle, setEntitlementCycle] = useState("yearly");
-  const [allowHalfDay, setAllowHalfDay] = useState(false);
-  const [allowShortLeave, setAllowShortLeave] = useState(false);
 
   // Reset Card States
   const [isResetEnabled, setIsResetEnabled] = useState(true);
@@ -51,7 +49,6 @@ function EditLeavePolicyContent() {
     `${new Date().getFullYear()}-12-31`,
   );
   const [carryForwardUnused, setCarryForwardUnused] = useState(false);
-  const [encashUnused, setEncashUnused] = useState(false);
 
   // Experience Based Slabs State
   const [experienceSlabs, setExperienceSlabs] = useState([
@@ -126,8 +123,6 @@ function EditLeavePolicyContent() {
                 );
               }
 
-              setAllowHalfDay(!!policy.features?.allowHalfDay);
-              setAllowShortLeave(!!policy.features?.allowShortLeave);
               setIsResetEnabled(!!policy.resetConfiguration?.isEnabled);
               if (policy.resetConfiguration?.resetDate) {
                 const rDate = policy.resetConfiguration.resetDate.$date
@@ -139,7 +134,7 @@ function EditLeavePolicyContent() {
                 setResetDate(`${new Date().getFullYear()}-12-31`);
               }
               setCarryForwardUnused(!!policy.resetConfiguration?.carryForward);
-              setEncashUnused(!!policy.resetConfiguration?.encashment);
+              
               setApplyTo(policy.applicability || "all");
 
               if (policy.effectiveDate) {
@@ -217,12 +212,10 @@ function EditLeavePolicyContent() {
         description: policyDescription,
         calculationMethod,
         rules,
-        features: { allowHalfDay, allowShortLeave },
         resetConfiguration: {
           isEnabled: isResetEnabled,
           resetDate: resetDate, // 🔥 Single Date Field
           carryForward: carryForwardUnused,
-          encashment: encashUnused,
         },
         applicability: applyTo,
         effectiveDate,
@@ -694,51 +687,6 @@ function EditLeavePolicyContent() {
                         </select>
                       </div>
                     </div>
-
-                    <div className="space-y-8 pt-8 border-t border-gray-100">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="text-[15px] font-bold">
-                            Half-Day Requests
-                          </h4>
-                          <p className="text-[13px] text-[#86868B] mt-1">
-                            Allow employees to book 0.5 unit morning or
-                            afternoon
-                          </p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={allowHalfDay}
-                            onChange={() => setAllowHalfDay(!allowHalfDay)}
-                          />
-                          <div className="w-12 h-6 bg-[#D1D1D6] rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-6"></div>
-                        </label>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="text-[15px] font-bold">
-                            Short Leaves
-                          </h4>
-                          <p className="text-[13px] text-[#86868B] mt-1">
-                            Enable hourly-based time off for quick appointments
-                          </p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={allowShortLeave}
-                            onChange={() =>
-                              setAllowShortLeave(!allowShortLeave)
-                            }
-                          />
-                          <div className="w-12 h-6 bg-[#D1D1D6] rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-6"></div>
-                        </label>
-                      </div>
-                    </div>
                   </div>
                 )}
               </div>
@@ -807,33 +755,6 @@ function EditLeavePolicyContent() {
                     </span>
                   </div>
 
-                  <div
-                    onClick={() => setEncashUnused(!encashUnused)}
-                    className={`flex items-center gap-4 p-6 rounded-[24px] border cursor-pointer transition-all ${encashUnused ? "bg-indigo-50 border-indigo-200" : "bg-[#FBFBFD] border-gray-100"}`}
-                  >
-                    <div
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center border ${encashUnused ? "bg-[#5B51EF] border-[#5B51EF]" : "bg-white border-gray-300"}`}
-                    >
-                      {encashUnused && (
-                        <svg
-                          className="w-4 h-4 text-white"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="4"
-                            d="M5 13l4 4L19 7"
-                          />
-                        </svg>
-                      )}
-                    </div>
-                    <span className="text-[15px] font-bold text-[#1C1C1E]">
-                      Encashment Option
-                    </span>
-                  </div>
                 </div>
               </div>
             )}

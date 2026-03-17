@@ -25,7 +25,6 @@ export async function PUT(req) {
         description: body.description,
         calculationMethod: body.calculationMethod,
         rules: body.rules,
-        features: body.features,
         resetConfiguration: body.resetConfiguration,
         applicability: body.applicability,
         effectiveDate: new Date(body.effectiveDate),

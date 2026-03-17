@@ -19,9 +19,9 @@ export async function POST(req) {
       description,
       calculationMethod,
       rules,
-      features,
       resetConfiguration,
       applicability,
+      selectedUsers,
       effectiveDate,
       expirationDate,
     } = body;
@@ -93,11 +93,6 @@ export async function POST(req) {
         }),
       },
 
-      features: {
-        allowHalfDay: Boolean(features?.allowHalfDay),
-        allowShortLeave: Boolean(features?.allowShortLeave),
-      },
-
       resetConfiguration: {
         isEnabled: Boolean(resetConfiguration?.isEnabled),
         // We save the full date now for precise resetting
@@ -105,11 +100,10 @@ export async function POST(req) {
           ? new Date(resetConfiguration.resetDate)
           : new Date(`${new Date().getFullYear()}-12-31`),
         carryForward: Boolean(resetConfiguration?.carryForward),
-        encashment: Boolean(resetConfiguration?.encashment),
       },
 
       applicability: applicability || "all",
-
+      selectedUsers: selectedUsers || [],
       effectiveDate: new Date(effectiveDate),
       expirationDate: expirationDate ? new Date(expirationDate) : null,
 

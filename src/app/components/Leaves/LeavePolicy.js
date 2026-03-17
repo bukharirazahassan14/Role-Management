@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 export default function LeavePolicy() {
@@ -26,8 +26,6 @@ export default function LeavePolicy() {
 
   // State for Form Logic
   const [entitlementCycle, setEntitlementCycle] = useState("yearly");
-  const [allowHalfDay, setAllowHalfDay] = useState(false);
-  const [allowShortLeave, setAllowShortLeave] = useState(false);
 
   // Reset Card States
   const [isResetEnabled, setIsResetEnabled] = useState(true);
@@ -35,7 +33,6 @@ export default function LeavePolicy() {
     `${new Date().getFullYear()}-12-31`,
   );
   const [carryForwardUnused, setCarryForwardUnused] = useState(false);
-  const [encashUnused, setEncashUnused] = useState(false);
 
   // Experience Based Slabs State
   const [experienceSlabs, setExperienceSlabs] = useState([
@@ -54,6 +51,11 @@ export default function LeavePolicy() {
 
   // Applicability State
   const [applyTo, setApplyTo] = useState("all");
+  const [employeesData, setEmployeesData] = useState([]); // ✅ Now dynamic
+  const [selectedEmployees, setSelectedEmployees] = useState([]);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const dropdownRef = useRef(null);
 
   const menuItems = [
     {
@@ -169,19 +171,16 @@ export default function LeavePolicy() {
 
         rules,
 
-        features: {
-          allowHalfDay,
-          allowShortLeave,
-        },
-
         resetConfiguration: {
           isEnabled: isResetEnabled,
           resetDate: resetDate || `${new Date().getFullYear()}-12-31`, // Defaults to Dec 31
           carryForward: carryForwardUnused,
-          encashment: encashUnused,
         },
 
-        applicability: applyTo,
+       applicability: applyTo,
+        // ✅ Send array of IDs if specific, otherwise empty array
+        selectedUsers: applyTo === "specific" ? selectedEmployees.map(emp => emp.id) : [],
+
         effectiveDate,
         expirationDate: expirationDate || null,
       };
@@ -231,6 +230,8 @@ export default function LeavePolicy() {
           leavePolicyId: data.id || data._id,
           cycle: new Date(effectiveDate).getFullYear().toString(),
           openingBalance,
+          targetUsers: payload.selectedUsers,
+          applicability: applyTo
         }),
       });
 
@@ -264,6 +265,49 @@ export default function LeavePolicy() {
 
     return () => clearTimeout(timer);
   }, [toastKey, showToast]);
+
+  // ✅ Fetch Active Users from API
+  useEffect(() => {
+    async function fetchUsers() {
+      try {
+        const res = await fetch("/api/leave-policy/getactiveusers");
+        if (res.ok) {
+          const data = await res.json();
+          setEmployeesData(data);
+        }
+      } catch (error) {
+        console.error("⚠️ Failed to load employees:", error);
+      }
+    }
+    fetchUsers();
+  }, []);
+
+  const toggleEmployee = (emp) => {
+    const isSelected = selectedEmployees.some((e) => e.id === emp.id);
+    if (isSelected) {
+      setSelectedEmployees(selectedEmployees.filter((e) => e.id !== emp.id));
+    } else {
+      setSelectedEmployees([...selectedEmployees, emp]);
+    }
+  };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  // ✅ Updated to use fullName from API
+  const filteredEmployees = employeesData.filter(
+    (emp) =>
+      emp.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      emp.id.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
 
   return (
     <div className="flex w-full min-h-screen bg-[#FBFBFD] text-[#1C1C1E] font-sans relative selection:bg-indigo-100">
@@ -367,7 +411,6 @@ export default function LeavePolicy() {
             {currentItem.headerDesc}
           </p>
         </div>
-
         <div className="px-20 space-y-10 max-w-[1000px] pb-24">
           {/* PRIMARY INFO */}
           <div className="bg-white rounded-[32px] p-10 shadow-[0_4px_24px_rgba(0,0,0,0.02)] border border-white/80">
@@ -508,22 +551,7 @@ export default function LeavePolicy() {
                         : "Leave Entitlement"}
                 </h4>
               </div>
-              <div className="flex items-center gap-4 bg-[#F5F5F7] px-5 py-2.5 rounded-[18px]">
-                <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#636366]">
-                  Status
-                </span>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="sr-only peer"
-                    checked={isEntitlementEnabled}
-                    onChange={() =>
-                      setIsEntitlementEnabled(!isEntitlementEnabled)
-                    }
-                  />
-                  <div className="w-11 h-6 bg-[#D1D1D6] rounded-full peer peer-checked:bg-[#5B51EF] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
-                </label>
-              </div>
+              
             </div>
 
             {isEntitlementEnabled && (
@@ -722,51 +750,6 @@ export default function LeavePolicy() {
                         </select>
                       </div>
                     </div>
-
-                    <div className="space-y-8 pt-8 border-t border-gray-100">
-                      <div className="flex items-center justify-between group">
-                        <div>
-                          <h4 className="text-[15px] font-bold text-[#1C1C1E]">
-                            Half-Day Requests
-                          </h4>
-                          <p className="text-[13px] text-[#86868B] font-medium mt-1">
-                            Allow employees to book 0.5 unit morning or
-                            afternoon
-                          </p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={allowHalfDay}
-                            onChange={() => setAllowHalfDay(!allowHalfDay)}
-                          />
-                          <div className="w-12 h-6 bg-[#D1D1D6] rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-6"></div>
-                        </label>
-                      </div>
-
-                      <div className="flex items-center justify-between group">
-                        <div>
-                          <h4 className="text-[15px] font-bold text-[#1C1C1E]">
-                            Short Leaves
-                          </h4>
-                          <p className="text-[13px] text-[#86868B] font-medium mt-1">
-                            Enable hourly-based time off for quick appointments
-                          </p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={allowShortLeave}
-                            onChange={() =>
-                              setAllowShortLeave(!allowShortLeave)
-                            }
-                          />
-                          <div className="w-12 h-6 bg-[#D1D1D6] rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-6"></div>
-                        </label>
-                      </div>
-                    </div>
                   </div>
                 )}
               </div>
@@ -847,33 +830,8 @@ export default function LeavePolicy() {
                     </span>
                   </div>
 
-                  <div
-                    onClick={() => setEncashUnused(!encashUnused)}
-                    className={`flex items-center gap-4 p-6 rounded-[24px] border transition-all duration-300 cursor-pointer ${encashUnused ? "bg-indigo-50/50 border-indigo-200" : "bg-[#FBFBFD] border-gray-100 hover:border-gray-200"}`}
-                  >
-                    <div
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-all ${encashUnused ? "bg-[#5B51EF] border-[#5B51EF]" : "bg-white border-gray-300"}`}
-                    >
-                      {encashUnused && (
-                        <svg
-                          className="w-4 h-4 text-white"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="4"
-                            d="M5 13l4 4L19 7"
-                          />
-                        </svg>
-                      )}
-                    </div>
-                    <span className="text-[15px] font-bold text-[#1C1C1E]">
-                      Encashment Option
-                    </span>
-                  </div>
+                 
+
                 </div>
               </div>
             )}
@@ -882,7 +840,7 @@ export default function LeavePolicy() {
           {/* APPLICABILITY */}
           <div className="bg-white rounded-[32px] p-10 shadow-[0_4px_24px_rgba(0,0,0,0.02)] border border-white/80">
             <h4 className="text-[17px] font-bold text-[#1C1C1E] mb-8">
-              Applicability
+              Applicable to
             </h4>
             <div className="flex p-1.5 bg-[#F5F5F7] rounded-[22px] w-fit mb-8">
               <button
@@ -898,6 +856,7 @@ export default function LeavePolicy() {
                 Custom Selection
               </button>
             </div>
+
             {applyTo === "all" ? (
               <div className="p-6 rounded-[20px] bg-indigo-50/30 border border-indigo-100/50 flex items-center gap-4">
                 <div className="w-2.5 h-2.5 rounded-full bg-[#5B51EF] animate-pulse"></div>
@@ -906,11 +865,14 @@ export default function LeavePolicy() {
                 </span>
               </div>
             ) : (
-              <div className="relative group">
+              <div className="relative group" ref={dropdownRef}>
                 <input
                   type="text"
-                  placeholder="Search by department, role, or location..."
-                  className="w-full h-14 pl-14 pr-6 rounded-[20px] bg-[#F5F5F7] border-2 border-transparent focus:bg-white focus:border-[#5B51EF]/40 outline-none text-[15px] font-medium transition-all"
+                  readOnly
+                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                  value={selectedEmployees.map((e) => e.id).join(", ")}
+                  placeholder="Select employees..."
+                  className="w-full h-14 pl-14 pr-6 rounded-[20px] bg-[#F5F5F7] border-2 border-transparent focus:bg-white focus:border-[#5B51EF]/40 outline-none text-[15px] font-medium transition-all cursor-pointer"
                 />
                 <svg
                   className="w-6 h-6 absolute left-5 top-1/2 -translate-y-1/2 text-[#86868B] group-focus-within:text-[#5B51EF] transition-colors"
@@ -925,6 +887,50 @@ export default function LeavePolicy() {
                     d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                   />
                 </svg>
+
+                {/* Custom Professional Dropdown */}
+                {isDropdownOpen && (
+                  <div className="absolute z-10 mt-3 w-full bg-white rounded-[24px] shadow-[0_10px_40px_rgba(0,0,0,0.08)] border border-gray-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                    <div className="p-4 border-b border-gray-50">
+                      <input
+                        type="text"
+                        placeholder="Search name or ID..."
+                        className="w-full bg-[#F5F5F7] rounded-xl px-4 py-2 text-sm outline-none focus:ring-1 ring-[#5B51EF]/30"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                      />
+                    </div>
+                    <div className="max-h-[280px] overflow-y-auto p-2">
+                      {filteredEmployees.map((emp) => {
+                        const isChecked = selectedEmployees.some(
+                          (e) => e.id === emp.id,
+                        );
+                        return (
+                          <label
+                            key={emp.id}
+                            className="flex items-center justify-between p-3 hover:bg-[#F5F5F7] rounded-[16px] cursor-pointer transition-colors"
+                          >
+                            <div className="flex flex-col">
+                              {/* ✅ Corrected to show fullName */}
+                              <span className="text-[14px] font-bold text-[#1C1C1E]">
+                                {emp.fullName}
+                              </span>
+                              <span className="text-[12px] text-[#86868B]">
+                                {emp.id}
+                              </span>
+                            </div>
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleEmployee(emp)}
+                              className="w-5 h-5 rounded-lg border-2 border-[#86868B] checked:bg-[#5B51EF] checked:border-[#5B51EF] transition-all appearance-none cursor-pointer relative checked:after:content-['✓'] checked:after:absolute checked:after:text-white checked:after:text-[12px] checked:after:left-[3px] checked:after:top-[-1px]"
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

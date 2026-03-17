@@ -9,6 +9,9 @@ export async function GET(req) {
     const db = mongoose.connection.db;
     const leaveBalanceCollection = db.collection("leavebalance");
 
+    // ✅ Get current year
+    const currentYear = new Date().getFullYear().toString();
+
     // 1️⃣ Get employeeId from query params
     const { searchParams } = new URL(req.url);
     const employeeId = searchParams.get("employeeId");
@@ -23,7 +26,11 @@ export async function GET(req) {
     // 2️⃣ Aggregation
     const history = await leaveBalanceCollection.aggregate([
       {
-        $match: { employeeId: employeeId }
+        // ✅ Match employee AND current cycle year
+        $match: { 
+          employeeId: employeeId,
+          cycle: currentYear
+        }
       },
       {
         $addFields: {
