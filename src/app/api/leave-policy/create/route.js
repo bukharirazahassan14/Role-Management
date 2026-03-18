@@ -66,8 +66,7 @@ export async function POST(req) {
         ...(rules?.standard && {
           standard: {
             allowance: Number(rules.standard.allowance),
-            cycle: rules.standard.cycle,
-          },
+           },
         }),
 
         ...(rules?.experienceSlabs && {
@@ -95,10 +94,7 @@ export async function POST(req) {
 
       resetConfiguration: {
         isEnabled: Boolean(resetConfiguration?.isEnabled),
-        // We save the full date now for precise resetting
-        resetDate: resetConfiguration?.resetDate
-          ? new Date(resetConfiguration.resetDate)
-          : new Date(`${new Date().getFullYear()}-12-31`),
+        cycle: resetConfiguration?.cycle || "yearly",
         carryForward: Boolean(resetConfiguration?.carryForward),
       },
 

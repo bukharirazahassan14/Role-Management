@@ -29,9 +29,7 @@ export default function LeavePolicy() {
 
   // Reset Card States
   const [isResetEnabled, setIsResetEnabled] = useState(true);
-  const [resetDate, setResetDate] = useState(
-    `${new Date().getFullYear()}-12-31`,
-  );
+
   const [carryForwardUnused, setCarryForwardUnused] = useState(false);
 
   // Experience Based Slabs State
@@ -135,7 +133,7 @@ export default function LeavePolicy() {
           allowance: Number(
             document.querySelector("input[placeholder='0']")?.value || 0,
           ),
-          cycle: entitlementCycle,
+          
         };
       }
 
@@ -173,13 +171,14 @@ export default function LeavePolicy() {
 
         resetConfiguration: {
           isEnabled: isResetEnabled,
-          resetDate: resetDate || `${new Date().getFullYear()}-12-31`, // Defaults to Dec 31
+          cycle: entitlementCycle,
           carryForward: carryForwardUnused,
         },
 
-       applicability: applyTo,
+        applicability: applyTo,
         // ✅ Send array of IDs if specific, otherwise empty array
-        selectedUsers: applyTo === "specific" ? selectedEmployees.map(emp => emp.id) : [],
+        selectedUsers:
+          applyTo === "specific" ? selectedEmployees.map((emp) => emp.id) : [],
 
         effectiveDate,
         expirationDate: expirationDate || null,
@@ -231,7 +230,7 @@ export default function LeavePolicy() {
           cycle: new Date(effectiveDate).getFullYear().toString(),
           openingBalance,
           targetUsers: payload.selectedUsers,
-          applicability: applyTo
+          applicability: applyTo,
         }),
       });
 
@@ -551,7 +550,6 @@ export default function LeavePolicy() {
                         : "Leave Entitlement"}
                 </h4>
               </div>
-              
             </div>
 
             {isEntitlementEnabled && (
@@ -738,16 +736,8 @@ export default function LeavePolicy() {
                           className="w-24 h-12 text-center rounded-[16px] bg-white border-none font-bold text-[#5B51EF] outline-none shadow-sm"
                         />
                         <span className="text-[16px] font-bold text-[#636366]">
-                          days granted
+                          days.
                         </span>
-                        <select
-                          value={entitlementCycle}
-                          onChange={(e) => setEntitlementCycle(e.target.value)}
-                          className="h-12 px-6 rounded-[16px] bg-white border-none font-bold text-[14px] cursor-pointer shadow-sm text-[#1C1C1E]"
-                        >
-                          <option value="yearly">Yearly</option>
-                          <option value="monthly">Monthly</option>
-                        </select>
                       </div>
                     </div>
                   </div>
@@ -764,10 +754,6 @@ export default function LeavePolicy() {
                 checked={isResetEnabled}
                 onChange={() => {
                   setIsResetEnabled(!isResetEnabled);
-                  // Default to end of current year if enabled
-                  if (!resetDate) {
-                    setResetDate(`${new Date().getFullYear()}-12-31`);
-                  }
                 }}
                 className="mt-1 w-6 h-6 rounded-lg border-gray-300 text-[#5B51EF] focus:ring-[#5B51EF] cursor-pointer"
               />
@@ -783,22 +769,24 @@ export default function LeavePolicy() {
 
             {isResetEnabled && (
               <div className="mt-8 space-y-6 animate-in fade-in slide-in-from-top-2 duration-400">
-                {/* MODERN DATE PICKER FIELD */}
+                {/* MODERN dropbox get monthly or yearly */}
                 <div className="flex flex-col gap-2 p-6 rounded-[24px] bg-[#F5F5F7] border border-gray-100/50">
-                  <label className="text-[12px] font-bold text-[#636366] uppercase tracking-widest ml-1">
-                    Policy Reset Date
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="date"
-                      value={resetDate}
-                      onChange={(e) => setResetDate(e.target.value)}
-                      className="w-full h-12 px-5 rounded-[16px] bg-white border-none font-bold text-[15px] outline-none shadow-sm text-[#1C1C1E] cursor-pointer focus:ring-2 focus:ring-indigo-100 transition-all"
-                    />
+                  <div className="flex items-center gap-3">
+                    <select
+                      value={entitlementCycle}
+                      onChange={(e) => setEntitlementCycle(e.target.value)}
+                      className="h-12 px-6 rounded-[16px] bg-white border-none font-bold text-[14px] cursor-pointer shadow-sm text-[#1C1C1E] outline-none"
+                    >
+                      <option value="yearly">yearly</option>
+                      <option value="monthly">monthly</option>
+                    </select>
+
+                    <span className="text-[14px] font-medium text-[#1C1C1E]">
+                      {entitlementCycle === "monthly"
+                        ? "on last day of month"
+                        : "on last day of Dec"}
+                    </span>
                   </div>
-                  <p className="text-[11px] text-[#8E8E93] font-medium ml-1">
-                    Balances will automatically reset at the start of this date.
-                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -829,9 +817,6 @@ export default function LeavePolicy() {
                       Carry Forward Unused
                     </span>
                   </div>
-
-                 
-
                 </div>
               </div>
             )}

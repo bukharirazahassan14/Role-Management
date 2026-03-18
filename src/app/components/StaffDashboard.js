@@ -867,18 +867,13 @@ export default function StaffDashboard() {
   }
 
   // --- Main Dashboard Layout Render ---
-  return (
-    <div className="bg-gray-100 min-h-screen py-4 font-['Inter']">
-      {" "}
-      {/* Reduced top/bottom padding */}
-      <div className="w-full px-3 sm:px-4 lg:px-6">
-        {" "}
-        {/* Reduced horizontal padding */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
-          {" "}
-          {/* Column 1: Profile & Stats */}
-          <div className="space-y-4 flex flex-col">
-            {" "}
+return (
+    <div className="bg-gray-100 min-h-screen py-6 font-['Inter']">
+      <div className="w-full px-4 sm:px-6 lg:px-8 max-w-[1600px] mx-auto">
+        <div className="flex flex-col gap-6">
+          
+          {/* ROW 1: PRIMARY ACTION CARDS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             <ProfileCard
               user={{
                 name: staffData.fullName,
@@ -887,63 +882,62 @@ export default function StaffDashboard() {
                 jd: staffData.jd,
               }}
             />
-            {/* Stats */}
-            <div className="space-y-3">
-              <StatCard
-                title="Leave Balance"
-                value={STATS_DATA.leaveBalance}
-                unit="Days Left"
-                icon={Calendar}
-                iconBg="bg-indigo-500"
-                progressPercentage={
-                  (STATS_DATA.leaveBalance / STATS_DATA.totalLeaveDays) * 100
-                }
-                progressColor="#16a34a"
-              />
-              <StatCard
-                title="Monthly Attendance"
-                value={STATS_DATA.attendancePercentage}
-                unit="%"
-                icon={CheckCircle}
-                iconBg="bg-teal-500"
-                progressPercentage={attendanceProgress}
-                progressColor="#16a34a"
-              />
-              <StatCard
-                title={`Current Week Score Rating`}
-                value={(staffData?.currentWeekRating ?? 0).toFixed(2)}
-                unit="/5"
-                icon={TrendingUp}
-                iconBg="bg-orange-500"
-                progressPercentage={Math.round(scoreProgress)}
-                progressColor={scoreColor} // ✅ pass raw color value
-              />
-            </div>
-          </div>
-          {/* Column 2: Score & Performance */}
-          <div className="space-y-4 flex flex-col">
-            {" "}
             <ScoreSummaryCard
               currentScore={staffData.currentMonthAvg}
               maxScore={5}
               performance={staffData.performance}
             />
-            <MonthPerformanceChart
-              monthlyAverages={staffData.lastSixMonths}
-              className="flex-grow"
+            <AttendanceCard />
+          </div>
+
+          {/* ROW 2: STATS ROW (Horizontal & Equal) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <StatCard
+              title="Leave Balance"
+              value={STATS_DATA.leaveBalance}
+              unit="Days Left"
+              icon={Calendar}
+              iconBg="bg-indigo-500"
+              progressPercentage={(STATS_DATA.leaveBalance / STATS_DATA.totalLeaveDays) * 100}
+              progressColor="#16a34a"
+            />
+            <StatCard
+              title="Monthly Attendance"
+              value={STATS_DATA.attendancePercentage}
+              unit="%"
+              icon={CheckCircle}
+              iconBg="bg-teal-500"
+              progressPercentage={attendanceProgress}
+              progressColor="#16a34a"
+            />
+            <StatCard
+              title={`Current Week Rating`}
+              value={(staffData?.currentWeekRating ?? 0).toFixed(2)}
+              unit="/5"
+              icon={TrendingUp}
+              iconBg="bg-orange-500"
+              progressPercentage={Math.round(scoreProgress)}
+              progressColor={scoreColor}
             />
           </div>
-          {/* Column 3: Attendance & KPIs */}
-          <div className="space-y-4 flex flex-col">
-            <AttendanceCard /> {/* <--- Put here instead of NotificationCard */}
+
+          {/* ROW 3: DETAILED ANALYTICS */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            <MonthPerformanceChart
+              monthlyAverages={staffData.lastSixMonths}
+              className="w-full h-full"
+            />
             <KpiBreakdownCard
               data={staffData.scoringRates || []}
               staffData={staffData}
+              className="w-full h-full"
             />
           </div>
+
         </div>
+
         {/* Footer */}
-        <footer className="text-center text-xs text-gray-500 mt-6 pt-3 border-t border-gray-200">
+        <footer className="text-center text-xs text-gray-500 mt-10 pt-4 border-t border-gray-200">
           Evaluation data current as of{" "}
           {new Date().toLocaleString("en-US", {
             month: "long",
