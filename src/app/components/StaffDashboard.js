@@ -19,6 +19,32 @@ import {
   Play,
 } from "lucide-react";
 
+import {
+  Waves,
+  Palmtree,
+  Stethoscope,
+  PartyPopper,
+  Umbrella,
+  Sun,
+  Heart,
+  Compass,
+  Coffee,
+} from "lucide-react";
+
+export const PALETTES = [
+  { color: "text-cyan-600", bg: "bg-cyan-50", accent: "#22d3ee", icon: Waves },
+  { color: "text-emerald-600", bg: "bg-emerald-50", accent: "#10b981", icon: Palmtree },
+  { color: "text-amber-600", bg: "bg-amber-50", accent: "#fbbf24", icon: Briefcase },
+  { color: "text-rose-600", bg: "bg-rose-50", accent: "#f43f5e", icon: Stethoscope },
+  { color: "text-indigo-600", bg: "bg-indigo-50", accent: "#818cf8", icon: PartyPopper },
+  { color: "text-purple-600", bg: "bg-purple-50", accent: "#c084fc", icon: Umbrella },
+  { color: "text-orange-600", bg: "bg-orange-50", accent: "#fb923c", icon: Sun },
+  { color: "text-pink-600", bg: "bg-pink-50", accent: "#f472b6", icon: Heart },
+  { color: "text-blue-600", bg: "bg-blue-50", accent: "#60a5fa", icon: Compass },
+  { color: "text-teal-600", bg: "bg-teal-50", accent: "#2dd4bf", icon: Coffee },
+];
+
+
 const Image = ({ src, alt, width, height, className, onError }) => (
   // eslint-disable-next-line @next/next/no-img-element
   <img
@@ -44,11 +70,50 @@ const handleImageError = (e) => {
   e.target.src = DEFAULT_AVATAR;
 };
 
-// --- 2. MOCK & STATIC DATA ---
-const STATS_DATA = {
-  leaveBalance: 12,
-  totalLeaveDays: 12,
-  attendancePercentage: 100,
+
+
+// Get current date details
+const now = new Date();
+const currentMonth = now.getMonth();
+const currentYear = now.getFullYear();
+const today = now.getDate();
+
+// Get total days in March (31)
+const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+const currentMonthDays = Array.from({ length: daysInMonth }, (_, i) => {
+  const day = i + 1;
+  const dateObj = new Date(currentYear, currentMonth, day);
+  const dayOfWeek = dateObj.getDay(); // 0 = Sunday, 6 = Saturday
+
+  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+  
+  let status = 'present';
+
+  if (day > today) {
+    status = 'future';
+  } else if (isWeekend) {
+    status = 'holiday';
+  } else if (day === 10) { 
+    status = 'absent'; // Explicitly set March 10th as Absent
+  } else if (day === 5 || day === 15) {
+    status = 'late';
+  } else if (day === 7) {
+    status = 'absent';
+  } else if (day === 12) {
+    status = 'leave';
+  }
+  
+  return { day, status };
+});
+
+const statusColors = {
+  present: "bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.3)]",
+  late: "bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.3)]",
+  absent: "bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.3)]",
+  leave: "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]",
+  holiday: "bg-gray-400 shadow-sm", // Weekend
+  future: "bg-gray-100",
 };
 
 // --- UPDATED ATTENDANCE CARD WITH 9H + OVERTIME LOGIC ---
@@ -417,13 +482,15 @@ const StatCard = ({
   unit,
   icon: Icon,
   iconBg,
+  iconColor, // Added for icon visibility
   progressPercentage,
   progressColor,
 }) => (
   <div className="cursor-default select-none bg-white p-5 rounded-2xl shadow-md border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4 transition-all duration-300 hover:shadow-lg hover:scale-[1.02]">
     <div className="flex items-center gap-4">
-      <div className={`p-3 rounded-xl ${iconBg} shadow-md`}>
-        <Icon className="h-5 w-5 text-white" />
+      {/* Updated to use iconColor and rounded-xl */}
+      <div className={`p-3 rounded-xl ${iconBg} ${iconColor || 'text-white'} shadow-sm flex items-center justify-center`}>
+        <Icon className="h-5 w-5" />
       </div>
       <div>
         <p className="text-sm font-medium text-gray-500">{title}</p>
@@ -823,9 +890,7 @@ const KpiBreakdownCard = ({ data, staffData }) => {
 // --- 5. MAIN STAFF DASHBOARD COMPONENT ---
 export default function StaffDashboard() {
   const [staffData, setStaffData] = useState(null);
-
-  // --- Derived State and Dynamic Styling Logic ---
-  const attendanceProgress = STATS_DATA.attendancePercentage;
+  const [leaveTypes, setLeaveTypes] = useState([]);
   const scoreProgress = staffData ? (staffData.currentWeekRating / 5) * 100 : 0;
 
   let scoreColor = "#d1d5db"; // default gray-300
@@ -861,6 +926,22 @@ export default function StaffDashboard() {
       .catch((err) => console.error("❌ API call failed:", err));
   }, []);
 
+  useEffect(() => {
+    const loginId = localStorage.getItem("loginID");
+    const year = new Date().getFullYear();
+
+    fetch(
+      `/api/UserAccessControl/leavebalance?employeeId=${loginId}&year=${year}`,
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          setLeaveTypes(data.data); // bind API result
+        }
+      })
+      .catch((err) => console.error("Leave Balance API Error:", err));
+  }, []);
+
   // --- Loading State Render ---
   if (!staffData) {
     return <div className="text-center py-10">Loading...</div>;
@@ -868,84 +949,155 @@ export default function StaffDashboard() {
 
   // --- Main Dashboard Layout Render ---
 return (
-    <div className="bg-gray-100 min-h-screen py-6 font-['Inter']">
-      <div className="w-full px-4 sm:px-6 lg:px-8 max-w-[1600px] mx-auto">
-        <div className="flex flex-col gap-6">
-          
-          {/* ROW 1: PRIMARY ACTION CARDS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-            <ProfileCard
-              user={{
-                name: staffData.fullName,
-                email: staffData.primaryEmail,
-                role: staffData.roleDesc,
-                jd: staffData.jd,
-              }}
-            />
-            <ScoreSummaryCard
-              currentScore={staffData.currentMonthAvg}
-              maxScore={5}
-              performance={staffData.performance}
-            />
-            <AttendanceCard />
-          </div>
+  <div className="bg-gray-100 min-h-screen py-6 font-['Inter']">
+    <div className="w-full px-4 sm:px-6 lg:px-8 max-w-[1500px] mx-auto">
+      <div className="flex flex-col gap-6">
 
-          {/* ROW 2: STATS ROW (Horizontal & Equal) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <StatCard
-              title="Leave Balance"
-              value={STATS_DATA.leaveBalance}
-              unit="Days Left"
-              icon={Calendar}
-              iconBg="bg-indigo-500"
-              progressPercentage={(STATS_DATA.leaveBalance / STATS_DATA.totalLeaveDays) * 100}
-              progressColor="#16a34a"
-            />
-            <StatCard
-              title="Monthly Attendance"
-              value={STATS_DATA.attendancePercentage}
-              unit="%"
-              icon={CheckCircle}
-              iconBg="bg-teal-500"
-              progressPercentage={attendanceProgress}
-              progressColor="#16a34a"
-            />
-            <StatCard
-              title={`Current Week Rating`}
-              value={(staffData?.currentWeekRating ?? 0).toFixed(2)}
-              unit="/5"
-              icon={TrendingUp}
-              iconBg="bg-orange-500"
-              progressPercentage={Math.round(scoreProgress)}
-              progressColor={scoreColor}
-            />
-          </div>
-
-          {/* ROW 3: DETAILED ANALYTICS */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-            <MonthPerformanceChart
-              monthlyAverages={staffData.lastSixMonths}
-              className="w-full h-full"
-            />
-            <KpiBreakdownCard
-              data={staffData.scoringRates || []}
-              staffData={staffData}
-              className="w-full h-full"
-            />
-          </div>
-
+        {/* ROW 1: PRIMARY ACTION CARDS */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+          <ProfileCard
+            user={{
+              name: staffData.fullName,
+              email: staffData.primaryEmail,
+              role: staffData.roleDesc,
+              jd: staffData.jd,
+            }}
+          />
+          <ScoreSummaryCard
+            currentScore={staffData.currentMonthAvg}
+            maxScore={5}
+            performance={staffData.performance}
+          />
+          <AttendanceCard />
         </div>
 
-        {/* Footer */}
-        <footer className="text-center text-xs text-gray-500 mt-10 pt-4 border-t border-gray-200">
-          Evaluation data current as of{" "}
-          {new Date().toLocaleString("en-US", {
-            month: "long",
-            year: "numeric",
-          })}
-          .
-        </footer>
+        {/* ROW 2: LEAVE TYPES (ULTRA PREMIUM) */}
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-200 overflow-hidden relative">
+          <div className="flex items-center justify-between mb-3 px-2">
+            <h2 className="text-sm font-semibold text-gray-700">Leave Balances</h2>
+          </div>
+
+          <div className="relative w-full overflow-hidden">
+            {leaveTypes.length > 3 && (
+              <>
+                <div className="pointer-events-none absolute left-0 top-0 h-full w-16 bg-gradient-to-r from-white to-transparent z-10" />
+                <div className="pointer-events-none absolute right-0 top-0 h-full w-16 bg-gradient-to-l from-white to-transparent z-10" />
+              </>
+            )}
+
+            <div
+              className={`flex gap-4 py-2 ${
+                leaveTypes.length > 3
+                  ? "animate-scroll whitespace-nowrap hover:[animation-play-state:paused]"
+                  : "justify-center flex-wrap"
+              }`}
+            >
+              {(leaveTypes.length > 3 ? [...leaveTypes, ...leaveTypes] : leaveTypes).map(
+                (leave, idx) => {
+                  const palette = PALETTES[idx % PALETTES.length];
+                  return (
+                    <div
+                      key={idx}
+                      className={`${
+                        leaveTypes.length <= 3
+                          ? "flex-1 min-w-[200px] max-w-[260px]"
+                          : "min-w-[220px]"
+                      } flex-shrink-0 transition-transform duration-300 hover:scale-[1.03]`}
+                    >
+                      <StatCard
+                        title={`${leave.name} Leave`}
+                        value={`${leave.value} / ${leave.total}`}
+                        unit=""
+                        icon={palette.icon}
+                        iconBg={palette.bg}
+                        iconColor={palette.color}
+                        progressPercentage={(leave.value / leave.total) * 100}
+                        progressColor={palette.accent}
+                      />
+                    </div>
+                  );
+                }
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ROW 3: MONTHLY ATTENDANCE (SINGLE ROW SCROLL) */}
+        <div className="w-full bg-white p-6 rounded-2xl shadow-md border border-gray-100 transition-all duration-300 hover:shadow-lg">
+          <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4 px-1">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-teal-50 rounded-xl">
+                <CheckCircle className="text-teal-600 w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-800 leading-tight">Monthly Attendance Tracking</h2>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                  {new Date(currentYear, currentMonth).toLocaleString('default', { month: 'long' })} {currentYear} Log
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 text-[10px] font-black uppercase tracking-wider text-gray-400">
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Present</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span> Late</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-rose-500"></span> Absent</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-400"></span> Leave</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-gray-400"></span> Weekend</div>
+            </div>
+          </div>
+
+          {/* Activity Grid (Scrollable Single Row) */}
+          <div className="overflow-x-auto pb-4 scrollbar-hide">
+            <div className="flex gap-3 min-w-max px-1">
+              {currentMonthDays.map((d) => (
+                <div key={d.day} className="flex flex-col items-center gap-2 group relative">
+                  <div 
+                    className={`w-8 h-8 rounded-lg transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-1 cursor-default shadow-sm flex-shrink-0
+                    ${statusColors[d.status] || "bg-gray-100"}`}
+                  />
+                  <span className={`text-[9px] font-black transition-colors uppercase tabular-nums 
+                    ${d.day === today ? 'text-teal-600' : 'text-gray-400 group-hover:text-gray-900'}`}>
+                    {d.day.toString().padStart(2, '0')}
+                  </span>
+                  {d.day === today && <div className="absolute -top-1 -right-1 w-2 h-2 bg-teal-500 rounded-full border border-white" />}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* ROW 4: CURRENT WEEK RATING (FULL WIDTH) */}
+        <div className="w-full">
+          <StatCard
+            title="Current Week Rating"
+            value={(staffData?.currentWeekRating ?? 0).toFixed(2)}
+            unit="/5"
+            icon={TrendingUp}
+            iconBg="bg-orange-50"
+            iconColor="text-orange-600"
+            progressPercentage={Math.round(scoreProgress)}
+            progressColor={scoreColor}
+          />
+        </div>
+
+        {/* ROW 5: DETAILED ANALYTICS */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          <MonthPerformanceChart
+            monthlyAverages={staffData.lastSixMonths}
+            className="w-full h-full"
+          />
+          <KpiBreakdownCard
+            data={staffData.scoringRates || []}
+            staffData={staffData}
+            className="w-full h-full"
+          />
+        </div>
       </div>
+
+      <footer className="text-center text-xs text-gray-500 mt-10 pt-4 border-t border-gray-200">
+        Evaluation data current as of {new Date(currentYear, currentMonth).toLocaleString("en-US", { month: "long", year: "numeric" })}.
+      </footer>
     </div>
-  );
+  </div>
+);
 }
