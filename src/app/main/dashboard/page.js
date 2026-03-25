@@ -69,9 +69,12 @@ export default function MainPage() {
 
   // 1. Handle Full Access Case
   if (isFullAccess) {
-    // If fullAccess is true: Super Admin sees MainLayout, everyone else sees StaffDashboard
-    return userRole === "Super Admin" ? <MainLayout /> : <StaffDashboard />;
-  }
+  const allowedRoles = ["Super Admin", "HR", "Management"];
+
+  return allowedRoles.includes(userRole)
+    ? <MainLayout />
+    : <StaffDashboard />;
+}
 
   // 2. Handle Partial Access Case (Dashboard Flags)
   if (permissions.adminDashboard) {
