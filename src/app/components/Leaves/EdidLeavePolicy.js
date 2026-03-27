@@ -188,7 +188,6 @@ function EditLeavePolicyContent() {
       if (calculationMethod === "standard") {
         rules.standard = {
           allowance: Number(standardAllowance),
-          
         };
       }
 
@@ -199,6 +198,19 @@ function EditLeavePolicyContent() {
         };
       }
 
+      // --- 📅 CALCULATE RESET DATE LOGIC ---
+      let calculatedResetDate = null;
+      if (isResetEnabled) {
+        const now = new Date();
+        if (entitlementCycle === "yearly") {
+          // Get current year and set to Dec 31st
+          calculatedResetDate = new Date(now.getFullYear(), 11, 31);
+        } else if (entitlementCycle === "monthly") {
+          // Get last day of current month
+          calculatedResetDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        }
+      }
+
       const payload = {
         description: policyDescription,
         calculationMethod,
@@ -207,6 +219,7 @@ function EditLeavePolicyContent() {
           isEnabled: isResetEnabled,
           carryForward: carryForwardUnused,
           cycle: entitlementCycle,
+          resetDate: calculatedResetDate, // ✅ Added for Edit
         },
         applicability: applyTo,
         effectiveDate,
@@ -225,6 +238,8 @@ function EditLeavePolicyContent() {
       let res;
 
       if (isStandardChanged || isGrantChanged) {
+        // NOTE: This API route likely needs to handle the payload if it updates 
+        // the metadata too, but keeping your original logic exactly as is.
         res = await fetch(`/api/leaveallowance?id=${policyId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -234,6 +249,8 @@ function EditLeavePolicyContent() {
               calculationMethod === "standard"
                 ? Number(standardAllowance)
                 : Number(totalDaysGranted),
+            // Including payload if leaveallowance needs metadata updates
+            ...payload 
           }),
         });
       } else {

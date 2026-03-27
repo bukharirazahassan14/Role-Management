@@ -111,7 +111,7 @@ export default function LeavePolicy() {
     );
   };
 
-  const handleSave = async () => {
+const handleSave = async () => {
     setIsLoading(true);
 
     try {
@@ -133,7 +133,6 @@ export default function LeavePolicy() {
           allowance: Number(
             document.querySelector("input[placeholder='0']")?.value || 0,
           ),
-          
         };
       }
 
@@ -159,6 +158,19 @@ export default function LeavePolicy() {
         };
       }
 
+      // --- 📅 CALCULATE RESET DATE LOGIC ---
+      let calculatedResetDate = null;
+      if (isResetEnabled) {
+        const now = new Date();
+        if (entitlementCycle === "yearly") {
+          // Get current year and set to Dec 31st
+          calculatedResetDate = new Date(now.getFullYear(), 11, 31);
+        } else if (entitlementCycle === "monthly") {
+          // Get last day of current month
+          calculatedResetDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        }
+      }
+
       // 📦 Payload
       const payload = {
         name: policyName,
@@ -172,6 +184,7 @@ export default function LeavePolicy() {
         resetConfiguration: {
           isEnabled: isResetEnabled,
           cycle: entitlementCycle,
+          resetDate: calculatedResetDate, // ✅ Dynamically calculated
           carryForward: carryForwardUnused,
         },
 

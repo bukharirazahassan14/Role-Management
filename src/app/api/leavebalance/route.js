@@ -3,18 +3,16 @@ import mongoose from "mongoose";
 
 export async function GET(req) {
   try {
-    // 1️⃣ Connect to Database
+    // 1️⃣ Connect to DB
     await connectToDB();
     const db = mongoose.connection.db;
     const usersCollection = db.collection("users");
 
-    // 2️⃣ Run aggregation
+    // 2️⃣ Run your aggregation exactly as provided
     const usersWithLeaves = await usersCollection.aggregate([
 
-      // Only active users
       { $match: { isActive: true } },
 
-      // Base user fields
       {
         $project: {
           _id: 1,
@@ -24,7 +22,6 @@ export async function GET(req) {
         }
       },
 
-      // Join leave balances
       {
         $lookup: {
           from: "leavebalance",
@@ -34,12 +31,12 @@ export async function GET(req) {
         }
       },
 
-      // Join leave policies
       {
         $lookup: {
           from: "leavepolicies",
           pipeline: [
-            { 
+            { $match: { status: "active" } },
+            {
               $project: {
                 _id: 0,
                 policyId: { $toString: "$_id" },
@@ -52,7 +49,6 @@ export async function GET(req) {
         }
       },
 
-      // Map policies to dynamicLeaves
       {
         $addFields: {
           dynamicLeaves: {
@@ -79,18 +75,18 @@ export async function GET(req) {
                     },
                     in: {
                       $cond: [
-                        { $not: ["$$balance"] }, // No policy assigned
+                        { $not: ["$$balance"] },
                         "-",
                         {
                           $cond: [
                             {
                               $and: [
                                 { $ne: ["$$p.expirationDate", null] },
-                                { $lt: ["$$p.expirationDate", "$$NOW"] } // expired
+                                { $lt: ["$$p.expirationDate", "$$NOW"] }
                               ]
                             },
                             "Expired",
-                            "$$balance.currentBalance" // active
+                            "$$balance.currentBalance"
                           ]
                         }
                       ]
@@ -103,7 +99,6 @@ export async function GET(req) {
         }
       },
 
-      // Merge dynamicLeaves into root
       {
         $replaceRoot: {
           newRoot: {
@@ -117,20 +112,16 @@ export async function GET(req) {
 
     ]).toArray();
 
-    // 3️⃣ Return the data
+    // 3️⃣ Return results
     return new Response(
       JSON.stringify({ success: true, data: usersWithLeaves }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
 
   } catch (err) {
-    console.error("User Leave Aggregation Error:", err);
+    console.error("Aggregation Error:", err);
     return new Response(
-      JSON.stringify({
-        success: false,
-        error: "Failed to fetch users with leaves",
-        details: err.message
-      }),
+      JSON.stringify({ success: false, error: err.message }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
   }

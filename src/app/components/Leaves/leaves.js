@@ -331,7 +331,7 @@ export default function LeaveManagement() {
       return {
         type: bal.name,
         available: bal.balance,
-        booked,
+        booked:bal.used,
       };
     });
   }, [leaveBalances, requests]);

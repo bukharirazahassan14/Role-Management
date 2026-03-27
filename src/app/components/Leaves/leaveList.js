@@ -14,6 +14,7 @@ import {
   Activity,
   Loader2,
   CalendarDays,
+  RefreshCcw,
 } from "lucide-react";
 
 export default function LeavePolicyConfiguration() {
@@ -67,7 +68,7 @@ export default function LeavePolicyConfiguration() {
     router.push("/main/LeavePolicy");
   };
 
-  // 3️⃣ Edit Logic - Calls your specific Edit page with ID
+  // 3️⃣ Edit Logic
   const handleEditPolicy = (id) => {
     router.push(`/main/EditLeavePolicy?id=${id}`);
   };
@@ -76,14 +77,13 @@ export default function LeavePolicyConfiguration() {
   const handleToggleStatus = async (id, currentStatus) => {
     const newStatus = currentStatus === "active" ? "inactive" : "active";
 
-    // Optimistic UI Update
     setPolicies((prev) =>
       prev.map((p) => (p._id === id ? { ...p, status: newStatus } : p)),
     );
 
     try {
       const res = await fetch(`/api/leave-policy/update?id=${id}`, {
-        method: "PATCH", // 🔥 Changed from PUT to PATCH
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
@@ -97,12 +97,11 @@ export default function LeavePolicyConfiguration() {
       setToastKey((prev) => prev + 1);
       setShowToast(true);
     } catch (err) {
-      // Revert UI on error...
+      fetchPolicies(); // Revert on error
     }
   };
 
   const handleDeletePolicy = async (id) => {
-    // Simple confirmation before deleting
     if (!confirm("Are you sure you want to delete this policy?")) return;
 
     try {
@@ -117,8 +116,6 @@ export default function LeavePolicyConfiguration() {
         setToastMessage("Policy deleted successfully");
         setToastKey((prev) => prev + 1);
         setShowToast(true);
-
-        // Refresh the local state instead of a full page reload for better UX
         setPolicies((prev) => prev.filter((p) => p._id !== id));
       } else {
         throw new Error(data.error || "Failed to delete");
@@ -131,7 +128,30 @@ export default function LeavePolicyConfiguration() {
     }
   };
 
-  // 4️⃣ Modern Icon Mapping (Matches your MongoDB 'calculationMethod')
+  const handleResetPolicyBalance = async (id) => {
+    try {
+      const res = await fetch(`/api/leavebalance/reset?id=${id}`, {
+        method: "PUT",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error);
+
+      setToastType("success");
+      setToastMessage("Balance reset successfully");
+      setToastKey((prev) => prev + 1);
+      setShowToast(true);
+
+      fetchPolicies(); // refresh
+    } catch (err) {
+      setToastType("error");
+      setToastMessage(err.message);
+      setToastKey((prev) => prev + 1);
+      setShowToast(true);
+    }
+  };
+
   const getPolicyTheme = (method) => {
     switch (method) {
       case "standard":
@@ -179,7 +199,6 @@ export default function LeavePolicyConfiguration() {
 
   return (
     <div className="min-h-screen bg-[#FDFDFF] p-4 md:p-10 font-sans antialiased text-slate-900 relative">
-      {/* Toast Notification */}
       {showToast && (
         <div
           key={toastKey}
@@ -215,7 +234,6 @@ export default function LeavePolicyConfiguration() {
       )}
 
       <div className="w-full mx-auto">
-        {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10 px-2">
           <div className="relative group flex-1 max-w-md">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -242,7 +260,6 @@ export default function LeavePolicyConfiguration() {
           </button>
         </div>
 
-        {/* Main Table Container */}
         <div className="w-full bg-white rounded-[48px] shadow-[0_40px_100px_rgba(0,0,0,0.03)] border border-slate-100/80 overflow-hidden min-h-[400px]">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
@@ -287,10 +304,7 @@ export default function LeavePolicyConfiguration() {
                   <tr>
                     <td colSpan="5" className="p-8">
                       <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden">
-                        {/* High-fidelity glow animation */}
                         <div className="absolute inset-0 bg-blue-500 rounded-full blur-[100px] opacity-5 animate-pulse" />
-
-                        {/* Large nested icon container */}
                         <div className="relative bg-white border border-slate-100 p-8 rounded-[3rem] shadow-2xl mb-6">
                           <div className="bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 p-6 rounded-[2.5rem] shadow-inner">
                             <CalendarDays
@@ -300,8 +314,6 @@ export default function LeavePolicyConfiguration() {
                             />
                           </div>
                         </div>
-
-                        {/* Typography synchronized with LeaveBalanceView */}
                         <h3 className="text-slate-800 font-black text-xl tracking-tight text-center">
                           No Policies Found
                         </h3>
@@ -315,6 +327,16 @@ export default function LeavePolicyConfiguration() {
                 ) : (
                   filteredPolicies.map((policy) => {
                     const theme = getPolicyTheme(policy.calculationMethod);
+
+                    // ✅ LOGIC FOR RESET BUTTON STATUS
+                    const today = new Date();
+                    const resetDate = policy.resetConfiguration?.resetDate
+                      ? new Date(policy.resetConfiguration.resetDate)
+                      : null;
+                    const isResetEnabled = policy.resetConfiguration?.isEnabled;
+                    const canReset =
+                      isResetEnabled && resetDate && today >= resetDate;
+
                     return (
                       <tr
                         key={policy._id}
@@ -338,11 +360,7 @@ export default function LeavePolicyConfiguration() {
 
                         <td className="px-8 py-8">
                           <span
-                            className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border ${
-                              policy.type === "paid"
-                                ? "bg-emerald-50 text-emerald-600 border-emerald-100"
-                                : "bg-slate-100 text-slate-500 border-slate-200"
-                            }`}
+                            className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border ${policy.type === "paid" ? "bg-emerald-50 text-emerald-600 border-emerald-100" : "bg-slate-100 text-slate-500 border-slate-200"}`}
                           >
                             {policy.type}
                           </span>
@@ -376,19 +394,51 @@ export default function LeavePolicyConfiguration() {
                         </td>
 
                         <td className="px-12 py-8 text-right">
-                          <div className="flex items-center justify-end gap-3">
+                          <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => handleEditPolicy(policy._id)}
-                              className="flex items-center gap-2 px-5 py-2.5 text-blue-600 bg-white border border-slate-200 hover:border-blue-600 hover:bg-blue-600 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-sm"
+                              className="group/btn flex items-center gap-2 px-4 py-2.5 text-blue-600 bg-white border border-slate-200 hover:border-blue-600 hover:bg-blue-600 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-sm cursor-pointer"
                             >
-                              <Pencil size={14} />
+                              <Pencil
+                                size={14}
+                                className="group-hover/btn:scale-110 transition-transform"
+                              />
                               Edit
                             </button>
+
+                            {/* MODERN RESET BALANCE BUTTON - UPDATED WITH DISABLED LOGIC */}
+                            <button
+                              disabled={!canReset}
+                              onClick={() =>
+                                handleResetPolicyBalance(policy._id)
+                              }
+                              className={`group/btn flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all shadow-sm 
+                                ${
+                                  canReset
+                                    ? "text-amber-600 bg-white border border-slate-200 hover:border-amber-500 hover:bg-amber-500 hover:text-white cursor-pointer active:scale-95"
+                                    : "text-slate-300 bg-slate-50 border border-slate-100 cursor-not-allowed opacity-60"
+                                }`}
+                              title={
+                                canReset
+                                  ? "Reset Policy Balance"
+                                  : `Available on or after ${resetDate?.toLocaleDateString() || "N/A"}`
+                              }
+                            >
+                              <RefreshCcw
+                                size={14}
+                                className={`${canReset ? "group-hover/btn:rotate-180 transition-transform duration-500" : ""}`}
+                              />
+                              Reset
+                            </button>
+
                             <button
                               onClick={() => handleDeletePolicy(policy._id)}
-                              className="flex items-center gap-2 px-5 py-2.5 text-rose-500 bg-white border border-slate-200 hover:border-rose-600 hover:bg-rose-600 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-sm"
+                              className="group/btn flex items-center gap-2 px-4 py-2.5 text-rose-500 bg-white border border-slate-200 hover:border-rose-600 hover:bg-rose-600 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-sm cursor-pointer"
                             >
-                              <Trash2 size={14} />
+                              <Trash2
+                                size={14}
+                                className="group-hover/btn:rotate-12 transition-transform"
+                              />
                               Delete
                             </button>
                           </div>
@@ -401,7 +451,6 @@ export default function LeavePolicyConfiguration() {
             </table>
           </div>
 
-          {/* Footer Detail Bar */}
           <div className="px-12 py-6 bg-slate-50/30 border-t border-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div

@@ -230,7 +230,6 @@ export default function LeaveBalance() {
 
   useEffect(() => {
     if (isHistoryOpen && selectedUser?._id && selectedHistoryLeaveType) {
-     
       fetchHistoryData(
         selectedUser._id,
         selectedHistoryLeaveType,
@@ -593,76 +592,100 @@ export default function LeaveBalance() {
 
       {/* ================= MOBILE VIEW ================= */}
       <div className="block lg:hidden p-4 space-y-3">
-        {currentRecords.map((row, index) => (
-          <div
-            key={index}
-            className="bg-white rounded-[24px] border border-slate-100 overflow-hidden shadow-sm"
-          >
-            <div
-              onClick={() => toggleExpand(index)}
-              className="p-4 flex items-center justify-between cursor-pointer active:bg-slate-50 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-xl bg-blue-600 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-md">
-                  {getInitials(row.name)}
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-slate-900">
-                    {row.name}
-                  </span>
-                  <span className="text-[10px] font-medium text-slate-400 uppercase">
-                    {row.jd}
-                  </span>
-                </div>
-              </div>
-              <div className="p-2 bg-slate-50 rounded-full text-slate-400">
-                {expandedId === index ? (
-                  <ChevronUp size={16} />
-                ) : (
-                  <ChevronDown size={16} />
-                )}
-              </div>
-            </div>
+        {currentRecords.map((row, index) => {
+          // Check if any leave type is "Expired" for this row
+          const isExpired = leaveTypes.some((type) => row[type] === "Expired");
 
-            {expandedId === index && (
-              <div className="px-4 pb-4 animate-in fade-in slide-in-from-top-2">
-                <div className="grid grid-cols-2 gap-2 mb-4">
-                  {leaveTypes.map((type) => (
-                    <div
-                      key={type}
-                      className="flex justify-between items-center p-3 rounded-xl bg-slate-50/50 border border-slate-100/50"
-                    >
-                      <span className="text-[9px] text-slate-500 uppercase font-bold">
-                        {type}
-                      </span>
-                      <span
-                        className={`text-xs font-black ${row[type] === 0 || row[type] === "-" || row[type] === undefined ? "text-slate-400 opacity-60" : "text-blue-600"}`}
-                      >
-                        {row[type] ?? "-"}
-                      </span>
-                    </div>
-                  ))}
+          return (
+            <div
+              key={index}
+              className={`bg-white rounded-[24px] border border-slate-100 overflow-hidden shadow-sm transition-opacity ${isExpired ? "opacity-90" : ""}`}
+            >
+              <div
+                onClick={() => toggleExpand(index)}
+                className="p-4 flex items-center justify-between cursor-pointer active:bg-slate-50 transition-all"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`size-10 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-md ${isExpired ? "bg-slate-400" : "bg-blue-600"}`}
+                  >
+                    {getInitials(row.name)}
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-bold text-slate-900">
+                      {row.name}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-400 uppercase">
+                      {row.jd}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => openDrawer(row)}
-                    title="Edit Record"
-                    className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
-                  >
-                    <Settings2 size={14} /> Edit
-                  </button>
-                  <button
-                    title="View History"
-                    onClick={() => openHistory(row)}
-                    className="px-4 py-3 bg-blue-50 text-blue-600 rounded-xl transition-all active:scale-95"
-                  >
-                    <History size={14} />
-                  </button>
+                <div className="p-2 bg-slate-50 rounded-full text-slate-400">
+                  {expandedId === index ? (
+                    <ChevronUp size={16} />
+                  ) : (
+                    <ChevronDown size={16} />
+                  )}
                 </div>
               </div>
-            )}
-          </div>
-        ))}
+
+              {expandedId === index && (
+                <div className="px-4 pb-4 animate-in fade-in slide-in-from-top-2">
+                  <div className="grid grid-cols-2 gap-2 mb-4">
+                    {leaveTypes.map((type) => (
+                      <div
+                        key={type}
+                        className={`flex justify-between items-center p-3 rounded-xl border ${
+                          row[type] === "Expired"
+                            ? "bg-red-50 border-red-100"
+                            : "bg-slate-50/50 border-slate-100/50"
+                        }`}
+                      >
+                        <span className="text-[9px] text-slate-500 uppercase font-bold">
+                          {type}
+                        </span>
+                        <span
+                          className={`text-xs font-black ${
+                            row[type] === 0 ||
+                            row[type] === "-" ||
+                            row[type] === undefined
+                              ? "text-slate-400 opacity-60"
+                              : row[type] === "Expired"
+                                ? "text-red-600"
+                                : "text-blue-600"
+                          }`}
+                        >
+                          {row[type] ?? "-"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      disabled={isExpired}
+                      onClick={() => openDrawer(row)}
+                      title="Edit Record"
+                      className={`flex-1 py-3 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                        isExpired
+                          ? "bg-slate-300 cursor-not-allowed"
+                          : "bg-blue-600 active:scale-95 shadow-md"
+                      }`}
+                    >
+                      <Settings2 size={14} /> Edit
+                    </button>
+                    <button
+                      title="View History"
+                      onClick={() => openHistory(row)}
+                      className="px-4 py-3 bg-blue-50 text-blue-600 rounded-xl transition-all active:scale-95 cursor-pointer hover:bg-blue-100"
+                    >
+                      <History size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* ================= DESKTOP TABLE ================= */}
@@ -700,54 +723,83 @@ export default function LeaveBalance() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {currentRecords.map((row) => (
-                    <tr
-                      key={row._id}
-                      onClick={() => openDrawer(row)}
-                      className="group hover:bg-gradient-to-r hover:from-blue-50/40 hover:to-indigo-50/30 transition-all duration-300 cursor-pointer"
-                    >
-                      <td className="px-8 py-4 sticky left-0 bg-white group-hover:bg-blue-50/30 z-30 border-r border-slate-100">
-                        <div className="flex items-center gap-4">
-                          <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs font-bold">
-                            {getInitials(row.name)}
+                  {currentRecords.map((row) => {
+                    const isExpired = leaveTypes.some(
+                      (type) => row[type] === "Expired",
+                    );
+
+                    return (
+                      <tr
+                        key={row._id}
+                        onClick={() => !isExpired && openDrawer(row)}
+                        className={`group transition-all duration-300 ${
+                          isExpired
+                            ? "bg-slate-50/50 cursor-not-allowed"
+                            : "hover:bg-gradient-to-r hover:from-blue-50/40 hover:to-indigo-50/30 cursor-pointer"
+                        }`}
+                      >
+                        <td className="px-8 py-4 sticky left-0 bg-white group-hover:bg-blue-50/30 z-30 border-r border-slate-100">
+                          <div className="flex items-center gap-4">
+                            <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs font-bold">
+                              {getInitials(row.name)}
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-sm font-bold text-slate-900 truncate">
+                                {row.name}
+                              </span>
+                              <span className="text-xs text-slate-400 truncate uppercase">
+                                {row.jd}
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-bold text-slate-900 truncate">
-                              {row.name}
-                            </span>
-                            <span className="text-xs text-slate-400 truncate uppercase">
-                              {row.jd}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                      {leaveTypes.map((type) => (
-                        <td key={type} className="px-4 py-4 text-center">
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[40px] h-8 px-2 rounded-lg text-xs font-bold ${row[type] === 0 || row[type] === "-" || row[type] === undefined ? "text-slate-300" : "bg-blue-50 text-blue-700 border border-blue-100"}`}
-                          >
-                            {row[type] ?? "-"}
-                          </span>
                         </td>
-                      ))}
-                      <td className="px-8 py-4 sticky right-0 bg-white group-hover:bg-blue-50/30 z-30 border-l border-slate-100">
-                        <div className="flex items-center justify-end gap-2">
-                          <button className="px-3 py-2 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all">
-                            <Settings2 size={14} />
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openHistory(row);
-                            }}
-                            className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100"
-                          >
-                            <History size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        {leaveTypes.map((type) => (
+                          <td key={type} className="px-4 py-4 text-center">
+                            <span
+                              className={`inline-flex items-center justify-center min-w-[40px] h-8 px-2 rounded-lg text-xs font-bold ${
+                                row[type] === 0 ||
+                                row[type] === "-" ||
+                                row[type] === undefined
+                                  ? "text-slate-300"
+                                  : row[type] === "Expired"
+                                    ? "bg-red-50 text-red-600 border border-red-100"
+                                    : "bg-blue-50 text-blue-700 border border-blue-100"
+                              }`}
+                            >
+                              {row[type] ?? "-"}
+                            </span>
+                          </td>
+                        ))}
+                        <td className="px-8 py-4 sticky right-0 bg-white group-hover:bg-blue-50/30 z-30 border-l border-slate-100">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              disabled={isExpired}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDrawer(row);
+                              }}
+                              className={`px-3 py-2 text-white rounded-xl text-xs font-bold transition-all ${
+                                isExpired
+                                  ? "bg-slate-300 shadow-none cursor-not-allowed"
+                                  : "bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-md hover:shadow-lg active:scale-95"
+                              }`}
+                            >
+                              <Settings2 size={14} />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openHistory(row);
+                              }}
+                              className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100 cursor-pointer hover:bg-blue-100 transition-colors"
+                            >
+                              <History size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -95,6 +95,7 @@ export async function POST(req) {
       resetConfiguration: {
         isEnabled: Boolean(resetConfiguration?.isEnabled),
         cycle: resetConfiguration?.cycle || "yearly",
+        resetDate: resetConfiguration?.resetDate ? new Date(resetConfiguration.resetDate) : null,
         carryForward: Boolean(resetConfiguration?.carryForward),
       },
 

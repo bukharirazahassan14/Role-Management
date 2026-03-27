@@ -13,19 +13,13 @@ export async function POST(req) {
 
     const body = await req.json();
 
-    const {
-      leaveBalanceId,
-      employeeId,
-      leavePolicyId,
-      type,
-      value,
-      reason,
-    } = body;
+    const { leaveBalanceId, employeeId, leavePolicyId, type, value, reason } =
+      body;
 
     if (!leaveBalanceId || !employeeId || !type || !value) {
       return new Response(
         JSON.stringify({ success: false, error: "Missing required fields" }),
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -37,7 +31,7 @@ export async function POST(req) {
     if (!balance) {
       return new Response(
         JSON.stringify({ success: false, error: "Balance record not found" }),
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -46,23 +40,22 @@ export async function POST(req) {
     let used = balance.used || 0;
     let adjusted = balance.adjusted || 0;
 
+    let delta = 0; // 🔥 important
+
     if (type === "Accrued") {
       accrued += Number(value);
+      delta = Number(value); // ➕ add
     }
 
     if (type === "Used") {
       used += Number(value);
+      delta = -Number(value); // ➖ subtract
     }
 
     if (type === "Adjusted") {
       adjusted += Number(value);
+      delta = Number(value); // ➕ or ➖ automatically
     }
-
-    const newCurrent =
-      balance.openingBalance +
-      accrued -
-      used +
-      adjusted;
 
     // 3️⃣ Update leavebalance
     await leaveBalanceCollection.updateOne(
@@ -72,10 +65,12 @@ export async function POST(req) {
           accrued,
           used,
           adjusted,
-          currentBalance: newCurrent,
           updatedAt: new Date(),
         },
-      }
+        $inc: {
+          currentBalance: delta, // 🔥 ONLY CHANGE
+        },
+      },
     );
 
     // 4️⃣ Insert trail record
@@ -91,9 +86,8 @@ export async function POST(req) {
 
     return new Response(
       JSON.stringify({ success: true, message: "Leave updated successfully" }),
-      { status: 200 }
+      { status: 200 },
     );
-
   } catch (error) {
     console.error("Leave Update Error:", error);
 
@@ -103,7 +97,7 @@ export async function POST(req) {
         error: "Failed to update leave balance",
         details: error.message,
       }),
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

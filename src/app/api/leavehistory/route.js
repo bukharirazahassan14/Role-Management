@@ -37,6 +37,35 @@ export async function POST(req) {
         },
       },
       { $unwind: "$policy" },
+
+      // 4️⃣ Lookup leavebalance
+      {
+        $lookup: {
+          from: "leavebalance",
+          let: {
+            empId: "$employeeId",
+            policyId: "$leavePolicyId",
+          },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$employeeId", "$$empId"] },
+                    { $eq: ["$leavePolicyId", "$$policyId"] },
+                  ],
+                },
+              },
+            },
+          ],
+          as: "balanceDoc",
+        },
+      },
+      {
+        $addFields: {
+          balanceDoc: { $arrayElemAt: ["$balanceDoc", 0] },
+        },
+      },
     ];
 
     // ✅ Apply leaveType filter ONLY if provided
@@ -49,12 +78,17 @@ export async function POST(req) {
     }
 
     pipeline.push(
-      // 4️⃣ Calculate added & used based on action
+      // 5️⃣ Calculate added & used per row
       {
         $addFields: {
           added: {
             $cond: [
-              { $in: ["$action", ["Initiated", "Accrued", "Adjusted", "Allowance Updated"]] },
+              {
+                $in: [
+                  "$action",
+                  ["Initiated", "Accrued", "Adjusted", "Allowance Updated", "Reset Policy"],
+                ],
+              },
               "$value",
               0,
             ],
@@ -62,35 +96,73 @@ export async function POST(req) {
           used: {
             $cond: [
               { $eq: ["$action", "Used"] },
-              { $multiply: ["$value", -1] },
+              { $abs: "$value" },
               0,
             ],
           },
         },
       },
 
-      // 5️⃣ Sort by createdAt ascending
+      // 6️⃣ Sort by date to ensure sequence is correct
       { $sort: { createdAt: 1 } },
 
-      // 6️⃣ Running balance
+      // 7️⃣ Group everything to calculate the complex running balance
+      // We use $group + $reduce to handle the "Reset" overwrite logic
       {
-        $setWindowFields: {
-          sortBy: { createdAt: 1 },
-          output: {
-            balance: {
-              $sum: { $add: ["$added", "$used"] },
-              window: { documents: ["unbounded", "current"] },
-            },
-          },
+        $group: {
+          _id: "$employeeId",
+          items: { $push: "$$ROOT" },
         },
       },
+      {
+        $addFields: {
+          items: {
+            $reduce: {
+              input: "$items",
+              initialValue: { currentBal: 0, results: [] },
+              in: {
+                currentBal: {
+                  $cond: [
+                    { $eq: ["$$this.action", "Reset Policy"] },
+                    "$$this.value", // Overwrite balance on Reset
+                    { $subtract: [{ $add: ["$$value.currentBal", "$$this.added"] }, "$$this.used"] }
+                  ]
+                },
+                results: {
+                  $concatArrays: [
+                    "$$value.results",
+                    [
+                      {
+                        $mergeObjects: [
+                          "$$this",
+                          {
+                            calculatedBalance: {
+                              $cond: [
+                                { $eq: ["$$this.action", "Reset Policy"] },
+                                "$$this.value",
+                                { $subtract: [{ $add: ["$$value.currentBal", "$$this.added"] }, "$$this.used"] }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      { $unwind: "$items.results" },
+      { $replaceRoot: { newRoot: "$items.results" } },
 
-      // 7️⃣ Final projection
+      // 8️⃣ Final projection
       {
         $project: {
           _id: 0,
           remarks: 1,
-          added: 1,
+          added: { $cond: [{ $eq: ["$action", "Reset Policy"] }, 0, "$added"] }, // UI fix: don't show reset as "added"
           used: 1,
           date: {
             $dateToString: {
@@ -99,8 +171,8 @@ export async function POST(req) {
               timezone: "Asia/Karachi",
             },
           },
-          type: "$action", // <-- changed from policy.name to action
-          balance: 1,
+          type: "$action",
+          balance: "$calculatedBalance",
         },
       }
     );
@@ -111,11 +183,12 @@ export async function POST(req) {
       .toArray();
 
     return NextResponse.json({ success: true, data });
+
   } catch (error) {
     console.error(error);
     return NextResponse.json(
       { success: false, message: "Something went wrong" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
